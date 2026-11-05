@@ -66,30 +66,25 @@ describe('leave (PostgreSQL)', () => {
   after(() => t.stop());
 
   test('HR sets up leave types; others cannot', async () => {
-    const cl = await t.request('POST', '/leave/types', hr.token, {
-      code: 'cl',
-      name: 'Casual Leave',
-      yearlyQuota: 12,
-      allowHalfDay: true,
+    // Institutional leave types are pre-seeded by reference data
+    const initialTypes = (await t.request('GET', '/leave/types', asha.token)).data;
+    const seededCL = initialTypes.find((x: { code: string }) => x.code === 'CL');
+    const seededEL = initialTypes.find((x: { code: string }) => x.code === 'EL');
+    assert.ok(seededCL, 'CL must be seeded');
+    assert.ok(seededEL, 'EL must be seeded');
+    types.CL = seededCL.id;
+    types.EL = seededEL.id;
+
+    // HR adds custom / supplemental leave types
+    const lop = await t.request('POST', '/leave/types', hr.token, {
+      code: 'lop',
+      name: 'Loss of Pay',
+      yearlyQuota: null,
     });
-    assert.equal(cl.status, 201);
-    assert.equal(cl.data.code, 'CL');
-    types.CL = cl.data.id;
-    types.EL = (
-      await t.request('POST', '/leave/types', hr.token, {
-        code: 'EL',
-        name: 'Earned Leave',
-        yearlyQuota: 10,
-        carryForwardMax: 5,
-      })
-    ).data.id;
-    types.LOP = (
-      await t.request('POST', '/leave/types', hr.token, {
-        code: 'LOP',
-        name: 'Loss of Pay',
-        yearlyQuota: null,
-      })
-    ).data.id;
+    assert.equal(lop.status, 201);
+    assert.equal(lop.data.code, 'LOP');
+    types.LOP = lop.data.id;
+
     assert.equal(
       (
         await t.request('POST', '/leave/types', asha.token, {
@@ -121,7 +116,17 @@ describe('leave (PostgreSQL)', () => {
       400,
     );
     const list = await t.request('GET', '/leave/types', asha.token);
-    assert.equal(list.data.length, 3);
+    assert.equal(list.data.length, initialTypes.length + 1);
+
+    // Ensure notice days do not block fixed calendar test dates
+    const clPolicies = (
+      await t.request('GET', '/leave-policies?code=CL&policyYear=2026', hr.token)
+    ).data;
+    for (const pol of clPolicies) {
+      await t.request('PATCH', `/leave-policies/${pol.id}`, hr.token, {
+        minimumNoticeDays: 0,
+      });
+    }
   });
 
   test('applying checks dates, half days, overlap and balance', async () => {
@@ -133,6 +138,8 @@ describe('leave (PostgreSQL)', () => {
     assert.equal(created.data.days, 2, 'Sunday 8 November is not counted');
     assert.equal(created.data.pendingRole, 'HOD');
     assert.deepEqual(created.data.approverRoles, ['HOD', 'HR Admin']);
+    assert.ok(created.data.policySnapshot, 'stores immutable policy snapshot at application time');
+    assert.equal(created.data.policyVersion, 2);
     ashaRequest = created.data.id;
 
     const overlap = await apply(asha, {
@@ -164,8 +171,24 @@ describe('leave (PostgreSQL)', () => {
       endDate: '2026-11-28',
     });
     assert.equal(tooMuch.status, 400);
-    assert.equal(tooMuch.error!.code, 'INSUFFICIENT_BALANCE');
-    assert.match(tooMuch.error!.message, /Only 10 days of Casual Leave/);
+    assert.equal(tooMuch.error!.code, 'VALIDATION_ERROR');
+    assert.match(tooMuch.error!.message, /allows at most 3 consecutive days/);
+
+    // Relax consecutive days cap to test balance ceiling
+    const facultyClPolicy = (
+      await t.request('GET', '/leave-policies?code=CL&policyYear=2026', hr.token)
+    ).data.find((p: { employeeCategory: string }) => p.employeeCategory === 'TEACHING');
+    await t.request('PATCH', `/leave-policies/${facultyClPolicy.id}`, hr.token, {
+      maximumConsecutiveDays: 15,
+    });
+
+    const overBalance = await apply(asha, {
+      startDate: '2026-11-16',
+      endDate: '2026-11-28',
+    });
+    assert.equal(overBalance.status, 400);
+    assert.equal(overBalance.error!.code, 'INSUFFICIENT_BALANCE');
+    assert.match(overBalance.error!.message, /Only 10 days of Casual Leave/);
     assert.equal(
       (await apply(asha, { startDate: '2026-12-30', endDate: '2027-01-02' }))
         .status,
@@ -346,7 +369,21 @@ describe('leave (PostgreSQL)', () => {
   });
 
   test('unused earned leave carries into the next year, capped', async () => {
-    // Joined 2020 with 10 EL a year and a carry cap of 5.
+    // Configurable policy engine: HR sets carry forward limit to 5 on the active 2026 EL policy
+    const elPolicies = (
+      await t.request('GET', '/leave-policies?code=EL&policyYear=2026', hr.token)
+    ).data;
+    assert.ok(elPolicies.length > 0, 'EL policy must exist');
+    for (const pol of elPolicies) {
+      const patchRes = await t.request('PATCH', `/leave-policies/${pol.id}`, hr.token, {
+        carryForwardLimit: 5,
+      });
+      assert.equal(patchRes.status, 200);
+      assert.equal(patchRes.data.carryForwardLimit, 5);
+      assert.equal(patchRes.data.carryForwardAllowed, true);
+    }
+
+    // Joined 2020 with 10 EL a year and a configured carry cap of 5.
     const el = (
       await t.request('GET', '/leave/balances?year=2026', asha.token)
     ).data.find(

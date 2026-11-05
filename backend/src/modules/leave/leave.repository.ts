@@ -107,13 +107,30 @@ export function createLeaveRepository(prisma: PrismaClient) {
       data: LeaveTypeInput | LeaveTypeUpdate,
       audit: Audit,
     ) {
+      const sanitized = {
+        ...(data.code !== undefined ? { code: data.code } : {}),
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.yearlyQuota !== undefined ? { yearlyQuota: data.yearlyQuota } : {}),
+        ...(data.allowHalfDay !== undefined ? { allowHalfDay: data.allowHalfDay } : {}),
+        ...(data.carryForwardMax !== undefined ? { carryForwardMax: data.carryForwardMax } : {}),
+        ...(data.active !== undefined ? { active: data.active } : {}),
+      };
       return prisma.$transaction(async (tx) => {
         const previous = before
           ? await tx.leaveType.findUnique({ where: { id: before.id } })
           : null;
         const saved = before
-          ? await tx.leaveType.update({ where: { id: before.id }, data })
-          : await tx.leaveType.create({ data: data as LeaveTypeInput });
+          ? await tx.leaveType.update({ where: { id: before.id }, data: sanitized })
+          : await tx.leaveType.create({
+              data: {
+                code: data.code!,
+                name: data.name!,
+                yearlyQuota: data.yearlyQuota,
+                allowHalfDay: data.allowHalfDay ?? false,
+                carryForwardMax: data.carryForwardMax ?? 0,
+                active: data.active ?? true,
+              },
+            });
         await writeAudit(tx, {
           ...audit,
           resource: 'leave_type',
