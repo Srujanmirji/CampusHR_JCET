@@ -14,8 +14,9 @@
 ## Primary Users
 
 - Faculty
-- Staff
+- Non-Teaching Staff
 - HOD
+- Principal (Executive Governance & Approvals)
 
 ## Screens
 
@@ -53,6 +54,17 @@ Home summaries use authenticated APIs for own regular classes, attendance, casua
 Run `npm run test --workspace @campushr/mobile` for session, schedule, attendance, leave, coverage, notification API and live-lifecycle regression checks.
 
 The protected notification inbox now provides own pagination, confirmed read/read-all, a shared Home unread count and current-token Socket.IO refresh. Safe links open permitted native screens. No employee link is needed for notifications. See [in-app notification verification](ios-docs/NOTIFICATIONS.md); see [IOS-010 remote push implementation and device gate](ios-docs/REMOTE_PUSH.md).
+
+## Role-Based Navigation & Principal Experience (Phase 2)
+
+- **Canonical Roles (`lib/roles.ts`):** Uses exact backend role names (`Super Admin`, `HR Admin`, `Principal`, `HOD`, `Faculty`, `Non-Teaching Staff`).
+- **Tab Matrix (`app/(tabs)/_layout.tsx`):**
+  - `Faculty`: Home, Timetable, Attendance, Leave, Profile
+  - `HOD`: Home, Approvals, Timetable, Workload, Profile
+  - `Principal` / Executive: Home, Approvals, Profile
+  - `Non-Teaching Staff`: Home, Attendance, Leave, Profile
+- **Principal Governance (`components/home/PrincipalHome.tsx`, `lib/principal-api.ts`):** Fetches live institutional KPIs from `GET /api/v1/reports/summary`, pending leave escalations from `GET /api/v1/leaves/requests?awaitingMe=true`, and HOD-recommended On-Duty requests from `GET /api/v1/on-duty?status=RECOMMENDED&view=approvals-queue`.
+- **Remaining Limits:** Physical-device UI walkthroughs for Principal and Non-Teaching Staff accounts, pre-existing `react-native-safe-area-context` / Expo Router typed-route TypeScript warnings, and Phase 3 items (live Academic Calendar in Timetable, HOD Work Assignment dashboard queue) remain open.
 
 ## iOS delivery
 

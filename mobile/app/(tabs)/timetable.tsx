@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useFocusEffect } from 'expo-router';
+import { Redirect, useFocusEffect } from 'expo-router';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { Icon } from '../../components/ui/Icon';
 import { selectionFeedback } from '../../lib/feedback';
@@ -19,6 +19,7 @@ import { Button } from '../../components/ui/Button';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { useAuth } from '../../lib/auth-context';
 import { campusClock, homeUnavailable } from '../../lib/home-api';
+import { canSeeTimetableTab } from '../../lib/roles';
 import {
   classStatus,
   getDatedDuties,
@@ -53,6 +54,7 @@ export default function TimetableScreen() {
   const [swapRequested, setSwapRequested] = useState(false);
   const dates = weekDates(clock.date, offset);
   const date = view === 'TODAY' ? clock.date : dates[selected];
+  const timetableAllowed = canSeeTimetableTab(user);
   const unavailable = homeUnavailable(user, accessToken, 'timetable.read');
   const dutiesUnavailable = homeUnavailable(
     user,
@@ -61,11 +63,12 @@ export default function TimetableScreen() {
   );
 
   const refresh = useCallback(() => {
+    if (!timetableAllowed) return;
     setClock(campusClock());
     void client.invalidateQueries({ queryKey: ['schedule', user?.id] });
     void client.invalidateQueries({ queryKey: ['dated-duties', user?.id] });
     void client.invalidateQueries({ queryKey: ['home', user?.id, 'schedule'] });
-  }, [client, user?.id]);
+  }, [client, timetableAllowed, user?.id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -87,7 +90,7 @@ export default function TimetableScreen() {
   const regular = useQuery({
     queryKey: ['schedule', user?.id, date],
     queryFn: () => getOwnSchedule(user, accessToken, date),
-    enabled: !unavailable,
+    enabled: timetableAllowed && !unavailable,
     retry: false,
     staleTime: 30_000,
   });
@@ -95,10 +98,14 @@ export default function TimetableScreen() {
   const duties = useQuery({
     queryKey: ['dated-duties', user?.id, clock.date],
     queryFn: () => getDatedDuties(user, accessToken),
-    enabled: !unavailable && !dutiesUnavailable,
+    enabled: timetableAllowed && !unavailable && !dutiesUnavailable,
     retry: false,
     staleTime: 30_000,
   });
+
+  if (!timetableAllowed) {
+    return <Redirect href="/(tabs)" />;
+  }
 
   let dutyError = duties.error;
   let entries = regular.data?.entries ?? [];

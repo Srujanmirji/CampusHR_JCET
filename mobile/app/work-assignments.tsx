@@ -18,6 +18,7 @@ import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Alert } from '../lib/dialogs';
 import { useAuth } from '../lib/auth-context';
+import { canAccessApprovals } from '../lib/roles';
 import { theme } from '../lib/theme';
 import {
   createWorkAssignments,
@@ -51,11 +52,7 @@ export default function WorkAssignmentsScreen() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const isAssigner =
-    user?.role === 'SUPER_ADMIN' ||
-    user?.role === 'HR_ADMIN' ||
-    user?.role === 'PRINCIPAL' ||
-    user?.role === 'HOD';
+  const isAssigner = canAccessApprovals(user);
 
   const [activeView, setActiveView] = useState<'assigned-to-me' | 'assigned-by-me' | 'all'>('assigned-to-me');
   const [selectedCategory, setSelectedCategory] = useState('');

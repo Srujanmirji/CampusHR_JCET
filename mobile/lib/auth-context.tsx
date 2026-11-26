@@ -37,7 +37,7 @@ const DEMO_ACCOUNTS: Record<string, AuthUser> = {
   'jcet-cse-021': {
     id: 'demo-faculty-021',
     email: 'asha.patil@jcethbl.edu.in',
-    role: 'FACULTY',
+    role: 'Faculty',
     permissions: [
       'timetable.read',
       'leave.apply',
@@ -52,7 +52,7 @@ const DEMO_ACCOUNTS: Record<string, AuthUser> = {
   'asha.patil@jcethbl.edu.in': {
     id: 'demo-faculty-021',
     email: 'asha.patil@jcethbl.edu.in',
-    role: 'FACULTY',
+    role: 'Faculty',
     permissions: [
       'timetable.read',
       'leave.apply',
@@ -67,7 +67,7 @@ const DEMO_ACCOUNTS: Record<string, AuthUser> = {
   'zeeshan.faculty@jcethbl.edu.in': {
     id: 'demo-faculty-001',
     email: 'zeeshan.faculty@jcethbl.edu.in',
-    role: 'FACULTY',
+    role: 'Faculty',
     permissions: [
       'timetable.read',
       'leave.apply',
@@ -82,7 +82,7 @@ const DEMO_ACCOUNTS: Record<string, AuthUser> = {
   'jcet-cse-001': {
     id: 'demo-faculty-001',
     email: 'zeeshan.faculty@jcethbl.edu.in',
-    role: 'FACULTY',
+    role: 'Faculty',
     permissions: [
       'timetable.read',
       'leave.apply',

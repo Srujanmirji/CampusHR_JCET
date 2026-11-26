@@ -31,8 +31,15 @@ import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { LeaveApplyModal } from '../../components/leave/LeaveApplyModal';
 import { LeaveDecisionModal } from '../../components/leave/LeaveDecisionModal';
 import { useAuth } from '../../lib/auth-context';
+import { Alert } from '../../lib/dialogs';
 import { canReadHome, campusClock, homeUnavailable } from '../../lib/home-api';
+import { isExecutiveRole, isHod } from '../../lib/roles';
 import { getSession } from '../../lib/session';
+import {
+  fetchOnDutyRequests,
+  reviewOnDuty,
+  type MobileOnDutyRequest,
+} from '../../lib/on-duty-api';
 import {
   cancelLeaveRequest,
   getLeaveBalances,
@@ -82,12 +89,15 @@ function LeaveRecords({
   const inApprovals = path.endsWith('/approvals');
   const unavailable = homeUnavailable(user, token, 'leave.read');
   const live = !!user && !!token && !token.startsWith('demo-');
+  const hodApprover = live && isHod(user) && user.departmentId !== null;
+  const executiveApprover = live && isExecutiveRole(user);
+  const canApproveCorrections =
+    live && canReadHome(user, 'attendance_correction.approve');
   const approvals =
     live &&
-    user.role === 'HOD' &&
-    user.departmentId !== null &&
-    canReadHome(user, 'leave.read') &&
-    canReadHome(user, 'leave.approve');
+    (hodApprover || executiveApprover) &&
+    (canReadHome(user, 'leave.approve') ||
+      canReadHome(user, 'on_duty.approve'));
   const [tab, setTab] = useState<'mine' | 'approvals' | 'coverage'>(
     inApprovals && approvals && params.personal !== '1' ? 'approvals' : 'mine',
   );
@@ -99,6 +109,9 @@ function LeaveRecords({
   const [reviewingCorrectionId, setReviewingCorrectionId] = useState<
     string | null
   >(null);
+  const [reviewingOnDutyId, setReviewingOnDutyId] = useState<string | null>(
+    null,
+  );
   const [year, setYear] = useState(String(campusClock().year));
   const validYear = /^20\d{2}$/.test(year) || year === '2100';
   const [filter, setFilter] = useState('ALL');
@@ -145,21 +158,55 @@ function LeaveRecords({
           : { status: approvalFilter },
       );
       if (
-        records.some(
-          (r) =>
-            (approvalFilter === 'PENDING' &&
-              r.employee.id === user?.employeeId) ||
-            r.department.id !== user?.departmentId ||
-            (approvalFilter === 'PENDING' &&
-              (r.pendingRole !== 'HOD' || r.status !== 'PENDING')),
-        )
+        records.some((r) => {
+          if (
+            approvalFilter === 'PENDING' &&
+            r.employee.id === user?.employeeId
+          ) {
+            return true;
+          }
+          if (hodApprover && r.department.id !== user?.departmentId) {
+            return true;
+          }
+          if (
+            approvalFilter === 'PENDING' &&
+            (r.status !== 'PENDING' ||
+              (hodApprover && r.pendingRole !== 'HOD') ||
+              (executiveApprover &&
+                r.pendingRole !== user?.role &&
+                !user?.permissions.includes('leave.approve.all')))
+          ) {
+            return true;
+          }
+          return false;
+        })
       )
         throw new Error(
-          'The approval queue returned requests outside your department or step.',
+          'The approval queue returned requests outside your scope or step.',
         );
       return records.filter((r) => r.employee.id !== user?.employeeId);
     },
-    enabled: approvals,
+    enabled: approvals && canReadHome(user, 'leave.approve'),
+  });
+
+  const onDutyQueue = useQuery({
+    queryKey: ['on-duty', user?.id, 'approvals-queue', approvalFilter],
+    queryFn: () =>
+      fetchOnDutyRequests({
+        view: 'approvals-queue',
+        status:
+          approvalFilter === 'PENDING'
+            ? executiveApprover
+              ? 'RECOMMENDED'
+              : 'PENDING'
+            : approvalFilter,
+        pageSize: 50,
+      }),
+    enabled:
+      approvals &&
+      approvalCategory === 'OOD' &&
+      canReadHome(user, 'on_duty.approve'),
+    staleTime: 30_000,
   });
 
   const departmentCorrections = useQuery({
@@ -173,7 +220,8 @@ function LeaveRecords({
       getDepartmentAttendanceCorrections(user, token, {
         status: approvalFilter as 'PENDING' | 'APPROVED' | 'REJECTED',
       }),
-    enabled: approvals && approvalCategory === 'ATTENDANCE',
+    enabled:
+      approvals && canApproveCorrections && approvalCategory === 'ATTENDANCE',
     staleTime: 30_000,
   });
 
@@ -182,12 +230,61 @@ function LeaveRecords({
       Promise.all([
         client.invalidateQueries({ queryKey: ['leave', user?.id] }),
         client.invalidateQueries({ queryKey: ['coverage', user?.id] }),
+        client.invalidateQueries({ queryKey: ['on-duty', user?.id] }),
+        client.invalidateQueries({ queryKey: ['principal', user?.id] }),
         client.invalidateQueries({
           queryKey: ['attendance', 'department-corrections'],
         }),
       ]),
     [client, user?.id],
   );
+
+  function handleReviewOnDuty(
+    od: MobileOnDutyRequest,
+    decision: 'RECOMMEND' | 'APPROVE' | 'REJECT',
+  ) {
+    if (reviewingOnDutyId) return;
+    const actionLabel =
+      decision === 'APPROVE'
+        ? 'Approve'
+        : decision === 'RECOMMEND'
+          ? 'Recommend'
+          : 'Reject';
+    const empName = od.employee
+      ? `${od.employee.firstName} ${od.employee.lastName}`.trim()
+      : 'Faculty';
+    Alert.alert(
+      `${actionLabel} On-Duty?`,
+      `Confirm ${actionLabel.toLowerCase()} for ${empName} — "${od.title}" (${od.totalDays}d)?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: actionLabel,
+          style: decision === 'REJECT' ? 'destructive' : 'default',
+          onPress: () => {
+            void (async () => {
+              setReviewingOnDutyId(od.id);
+              setNotice('');
+              try {
+                await reviewOnDuty(od.id, { decision, note: null });
+                setNotice(
+                  `${actionLabel}d On-Duty request for ${empName}.`,
+                );
+                void refresh();
+              } catch (err: any) {
+                setNotice(
+                  err?.message ||
+                    `Failed to ${actionLabel.toLowerCase()} On-Duty request.`,
+                );
+              } finally {
+                setReviewingOnDutyId(null);
+              }
+            })();
+          },
+        },
+      ],
+    );
+  }
 
   async function handleReviewCorrection(
     corr: Correction,
@@ -646,8 +743,10 @@ function LeaveRecords({
                 label="Approval category"
                 options={[
                   { value: 'LEAVE', label: 'Leave' },
-                  { value: 'ATTENDANCE', label: 'Attendance' },
-                  { value: 'OOD', label: 'OOD' },
+                  ...(canApproveCorrections
+                    ? [{ value: 'ATTENDANCE', label: 'Attendance' }]
+                    : []),
+                  { value: 'OOD', label: 'On-Duty' },
                 ]}
                 value={approvalCategory}
                 onChange={(val) =>
@@ -655,7 +754,7 @@ function LeaveRecords({
                 }
               />
               <SegmentedControl
-                label="Filter department requests"
+                label="Filter approval requests"
                 options={[
                   { value: 'PENDING', label: 'Pending' },
                   { value: 'APPROVED', label: 'Approved' },
@@ -674,7 +773,115 @@ function LeaveRecords({
           )}
 
           {/* Request List */}
-          {!personal && approvals && approvalCategory === 'ATTENDANCE' ? (
+          {!personal && approvals && approvalCategory === 'OOD' ? (
+            <View style={styles.requestList}>
+              {onDutyQueue.isPending ? (
+                <View style={styles.empty}>
+                  <Text style={styles.subtitle}>
+                    Loading On-Duty requests…
+                  </Text>
+                </View>
+              ) : onDutyQueue.isError ? (
+                <View style={styles.empty}>
+                  <Text
+                    style={[styles.subtitle, { color: theme.colors.coralInk }]}
+                  >
+                    {onDutyQueue.error?.message ||
+                      'Could not load On-Duty requests.'}
+                  </Text>
+                  <Button
+                    variant="outline"
+                    onPress={() => void onDutyQueue.refetch()}
+                    style={{ marginTop: theme.spacing.sm }}
+                  >
+                    Retry
+                  </Button>
+                </View>
+              ) : (onDutyQueue.data?.data ?? []).length === 0 ? (
+                <View style={styles.empty}>
+                  <Icon
+                    name="workload"
+                    color={theme.colors.mintInk}
+                    size={32}
+                  />
+                  <Text style={styles.sectionTitle}>You’re up to date</Text>
+                  <Text style={styles.subtitle}>
+                    No On-Duty requests match this status.
+                  </Text>
+                </View>
+              ) : (
+                (onDutyQueue.data?.data ?? [])
+                  .filter((od) => {
+                    const needle = search.trim().toLocaleLowerCase();
+                    if (!needle) return true;
+                    const name = od.employee
+                      ? `${od.employee.firstName} ${od.employee.lastName}`
+                      : '';
+                    return [name, od.title, od.venue].some((v) =>
+                      v.toLocaleLowerCase().includes(needle),
+                    );
+                  })
+                  .map((od) => {
+                    const facultyName = od.employee
+                      ? `${od.employee.firstName} ${od.employee.lastName}`.trim()
+                      : 'Faculty Member';
+                    const deptCode = od.employee?.department?.code ?? 'JCET';
+                    const canAct =
+                      (hodApprover && od.status === 'PENDING') ||
+                      (executiveApprover &&
+                        (od.status === 'PENDING' ||
+                          od.status === 'RECOMMENDED'));
+                    const isBusy = reviewingOnDutyId === od.id;
+                    return (
+                      <View key={od.id} style={styles.requestRow}>
+                        <FacultyInitials name={facultyName} />
+                        <View style={styles.requestBody}>
+                          <View style={styles.requestMeta}>
+                            <Text style={[styles.requestTitle, styles.grow]}>
+                              {facultyName}
+                            </Text>
+                            <OfficialDutyBadge />
+                          </View>
+                          <Text style={styles.caption}>
+                            {deptCode} · {od.status} · {od.startDate.slice(0, 10)}{' '}
+                            to {od.endDate.slice(0, 10)} ({od.totalDays}d)
+                          </Text>
+                          <Text style={[styles.text, { fontWeight: '600' }]}>
+                            {od.title} · {od.venue}
+                          </Text>
+                          <Text style={styles.caption}>{od.description}</Text>
+                          {canAct && (
+                            <View style={styles.rowActions}>
+                              <Button
+                                variant="primary"
+                                disabled={!!reviewingOnDutyId}
+                                loading={isBusy}
+                                onPress={() =>
+                                  handleReviewOnDuty(
+                                    od,
+                                    executiveApprover ? 'APPROVE' : 'RECOMMEND',
+                                  )
+                                }
+                              >
+                                {executiveApprover ? 'Approve' : 'Recommend'}
+                              </Button>
+                              <Button
+                                variant="outline"
+                                disabled={!!reviewingOnDutyId}
+                                loading={isBusy}
+                                onPress={() => handleReviewOnDuty(od, 'REJECT')}
+                              >
+                                Reject
+                              </Button>
+                            </View>
+                          )}
+                        </View>
+                      </View>
+                    );
+                  })
+              )}
+            </View>
+          ) : !personal && approvals && approvalCategory === 'ATTENDANCE' ? (
             <View style={styles.requestList}>
               {departmentCorrections.isPending ? (
                 <View style={styles.empty}>

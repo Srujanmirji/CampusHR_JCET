@@ -13,6 +13,8 @@ import {
 import { DetailScreen } from '../components/ui/DetailScreen';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { useAuth } from '../lib/auth-context';
+import { Alert } from '../lib/dialogs';
+import { canAccessApprovals, isExecutiveRole, isHod } from '../lib/roles';
 import {
   applyOnDuty,
   cancelOnDuty,
@@ -40,8 +42,8 @@ type ViewFilter = 'my' | 'pending' | 'all';
 
 export default function OnDutyScreen() {
   const { user } = useAuth();
-  const isApprover = user?.role === 'HOD' || user?.role === 'Principal' || user?.role === 'Super Admin' || user?.role === 'HR Admin';
-  const isPrincipal = user?.role === 'Principal' || user?.role === 'Super Admin';
+  const isApprover = canAccessApprovals(user);
+  const isPrincipal = isExecutiveRole(user);
 
   const [activeTab, setActiveTab] = useState<ViewFilter>(isApprover ? 'pending' : 'my');
   const [requests, setRequests] = useState<MobileOnDutyRequest[]>([]);
@@ -76,7 +78,12 @@ export default function OnDutyScreen() {
     try {
       setError(null);
       const res = await fetchOnDutyRequests({
-        view: activeTab === 'pending' ? 'pending' : activeTab === 'my' ? 'my' : undefined,
+        view:
+          activeTab === 'pending'
+            ? 'approvals-queue'
+            : activeTab === 'my'
+              ? 'my-requests'
+              : 'all',
         pageSize: 50,
       });
       setRequests(res.data);
@@ -126,7 +133,7 @@ export default function OnDutyScreen() {
     }
   };
 
-  const handleReview = async () => {
+  const submitReview = async () => {
     if (!selectedRequest) return;
     setSubmitting(true);
     try {
@@ -139,10 +146,32 @@ export default function OnDutyScreen() {
       setReviewNote('');
       loadData();
     } catch (err: any) {
-      alert(err?.message || 'Failed to submit review.');
+      Alert.alert('Review Failed', err?.message || 'Failed to submit review.');
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleReview = () => {
+    if (!selectedRequest || submitting) return;
+    const label =
+      decision === 'APPROVE'
+        ? 'Approve'
+        : decision === 'RECOMMEND'
+          ? 'Recommend'
+          : 'Reject';
+    Alert.alert(
+      `${label} On-Duty?`,
+      `Confirm ${label.toLowerCase()} for "${selectedRequest.title}"?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: label,
+          style: decision === 'REJECT' ? 'destructive' : 'default',
+          onPress: () => void submitReview(),
+        },
+      ],
+    );
   };
 
   const handleUploadCert = async () => {
@@ -155,20 +184,32 @@ export default function OnDutyScreen() {
       setCertificateUrl('');
       loadData();
     } catch (err: any) {
-      alert(err?.message || 'Failed to upload certificate.');
+      Alert.alert(
+        'Upload Failed',
+        err?.message || 'Failed to upload certificate.',
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleCancel = async (id: string) => {
-    if (!confirm('Cancel this pending On-Duty application?')) return;
-    try {
-      await cancelOnDuty(id);
-      loadData();
-    } catch (err: any) {
-      alert(err?.message || 'Could not cancel application.');
-    }
+  const handleCancel = (id: string) => {
+    Alert.alert('Cancel On-Duty?', 'Cancel this pending On-Duty application?', [
+      { text: 'Keep', style: 'cancel' },
+      {
+        text: 'Cancel OD',
+        style: 'destructive',
+        onPress: () =>
+          void cancelOnDuty(id)
+            .then(() => loadData())
+            .catch((err: any) =>
+              Alert.alert(
+                'Error',
+                err?.message || 'Could not cancel application.',
+              ),
+            ),
+      },
+    ]);
   };
 
   const getStatusBadge = (status: OnDutyStatus) => {

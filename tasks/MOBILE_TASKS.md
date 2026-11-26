@@ -73,3 +73,11 @@ See [Profile evidence and limits](../mobile/ios-docs/PROFILE_AND_DOCUMENTS.md).
 - [x] Verify cross-account updates and conflict/unknown-outcome handling (IOS-008); physical cross-device testing remains IOS-013
 
 See [substitution integration](../mobile/ios-docs/SUBSTITUTION.md) for verification and remaining limits.
+
+## MB-010 Role-Based Navigation & Principal Experience (Phase 2 Parity)
+
+- [x] Canonical role helpers matching `backend/src/modules/auth/permissions.ts` (`mobile/lib/roles.ts`)
+- [x] Role-specific Home screens (`PrincipalHome`, `HodHome`, `FacultyHome`, `StaffHome`)
+- [x] Role-gated bottom tabs and deep-link redirects (`Faculty`, `HOD`, `Principal`, `Non-Teaching Staff`)
+- [x] Principal executive summary API (`GET /api/v1/reports/summary`), leave escalation queue, and On-Duty sanction workflow
+- [x] Automated unit tests (`mobile/checks/role-navigation-phase2.test.mjs`); physical-device UI walkthrough remains pending (IOS-013)

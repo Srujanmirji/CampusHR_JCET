@@ -18,6 +18,7 @@ import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Alert } from '../lib/dialogs';
 import { useAuth } from '../lib/auth-context';
+import { canAccessApprovals } from '../lib/roles';
 import { theme } from '../lib/theme';
 import {
   decideDutySwap,
@@ -41,11 +42,7 @@ export default function ExamDutyScreen() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const isManagement =
-    user?.role === 'SUPER_ADMIN' ||
-    user?.role === 'HR_ADMIN' ||
-    user?.role === 'PRINCIPAL' ||
-    user?.role === 'HOD';
+  const isManagement = canAccessApprovals(user);
 
   const [activeTab, setActiveTab] = useState<'my' | 'swaps' | 'all'>('my');
   const [selectedSessionId, setSelectedSessionId] = useState<string>('');

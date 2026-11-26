@@ -83,6 +83,11 @@ function SessionRoutes() {
           <Stack.Screen name="documents/index" />
           <Stack.Screen name="leave/coverage" />
           <Stack.Screen name="leave/[id]" />
+          <Stack.Screen name="on-duty" />
+          <Stack.Screen name="exam-duty" />
+          <Stack.Screen name="work-assignments" />
+          <Stack.Screen name="calendar" />
+          <Stack.Screen name="circulars" />
         </Stack.Protected>
         <Stack.Protected guard={status === 'signedOut'}>
           <Stack.Screen name="(auth)/login" />
