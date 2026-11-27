@@ -81,3 +81,11 @@ See [substitution integration](../mobile/ios-docs/SUBSTITUTION.md) for verificat
 - [x] Role-gated bottom tabs and deep-link redirects (`Faculty`, `HOD`, `Principal`, `Non-Teaching Staff`)
 - [x] Principal executive summary API (`GET /api/v1/reports/summary`), leave escalation queue, and On-Duty sanction workflow
 - [x] Automated unit tests (`mobile/checks/role-navigation-phase2.test.mjs`); physical-device UI walkthrough remains pending (IOS-013)
+
+## MB-011 Live Academic Calendar & HOD Action Queues (Phase 3 Parity)
+
+- [x] Replace hardcoded VTU calendar in `app/(tabs)/timetable.tsx` with `GET /api/v1/academic-calendar/overview` (`getCalendarOverview`, `mergeUpcomingCalendarItems`)
+- [x] Replace hardcoded attendance correction count in `components/home/HodHome.tsx` with real department pending corrections (`getDepartmentAttendanceCorrections`)
+- [x] Add HOD Action Center queues for Leave, Attendance Corrections, On-Duty recommendations, Submitted Work Assignments (`fetchWorkAssignments`), and Faculty Substitution coverage
+- [x] Deep-link query params for `app/work-assignments.tsx` (`view`, `status`) and `app/(tabs)/leave.tsx` (`category`) + focus/foreground refresh
+- [x] Automated unit tests (`mobile/checks/calendar-hod-phase3.test.mjs`); physical-device UI walkthrough remains pending (IOS-013)

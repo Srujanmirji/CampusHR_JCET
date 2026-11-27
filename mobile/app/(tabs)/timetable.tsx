@@ -11,14 +11,19 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Redirect, useFocusEffect } from 'expo-router';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { Icon } from '../../components/ui/Icon';
 import { selectionFeedback } from '../../lib/feedback';
 import { Button } from '../../components/ui/Button';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { useAuth } from '../../lib/auth-context';
-import { campusClock, homeUnavailable } from '../../lib/home-api';
+import { campusClock, canReadHome, homeUnavailable } from '../../lib/home-api';
+import {
+  getCalendarOverview,
+  mergeUpcomingCalendarItems,
+} from '../../lib/calendar-api';
 import { canSeeTimetableTab } from '../../lib/roles';
 import {
   classStatus,
@@ -40,6 +45,7 @@ const label = (value: string, options: Intl.DateTimeFormatOptions) =>
   });
 
 export default function TimetableScreen() {
+  const router = useRouter();
   const { user, accessToken } = useAuth();
   const { width, fontScale } = useWindowDimensions();
   const isTablet = width >= 768;
@@ -55,6 +61,7 @@ export default function TimetableScreen() {
   const dates = weekDates(clock.date, offset);
   const date = view === 'TODAY' ? clock.date : dates[selected];
   const timetableAllowed = canSeeTimetableTab(user);
+  const live = !!user && !!accessToken && !accessToken.startsWith('demo-');
   const unavailable = homeUnavailable(user, accessToken, 'timetable.read');
   const dutiesUnavailable = homeUnavailable(
     user,
@@ -68,6 +75,9 @@ export default function TimetableScreen() {
     void client.invalidateQueries({ queryKey: ['schedule', user?.id] });
     void client.invalidateQueries({ queryKey: ['dated-duties', user?.id] });
     void client.invalidateQueries({ queryKey: ['home', user?.id, 'schedule'] });
+    void client.invalidateQueries({
+      queryKey: ['academic-calendar', 'overview', user?.id],
+    });
   }, [client, timetableAllowed, user?.id]);
 
   useFocusEffect(
@@ -102,6 +112,21 @@ export default function TimetableScreen() {
     retry: false,
     staleTime: 30_000,
   });
+
+  const calendarOverview = useQuery({
+    queryKey: ['academic-calendar', 'overview', user?.id],
+    queryFn: getCalendarOverview,
+    enabled:
+      timetableAllowed &&
+      live &&
+      canReadHome(user, 'academic_calendar.read'),
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const upcomingCalendarItems = mergeUpcomingCalendarItems(
+    calendarOverview.data,
+  );
 
   if (!timetableAllowed) {
     return <Redirect href="/(tabs)" />;
@@ -563,45 +588,64 @@ export default function TimetableScreen() {
             </View>
 
             <View style={styles.card}>
-              <View style={styles.heading}>
-                <Text style={styles.sectionTitle}>VTU Academic Calendar</Text>
-                <Text style={styles.supporting}>
-                  Odd Semester 2026–27 CIE windows and JCET institutional
-                  holidays.
-                </Text>
-              </View>
-              {[
-                {
-                  title: 'CIE-1 Internal Assessment',
-                  window: '28 Sep – 01 Oct',
-                  badge: 'CIE Exam',
-                },
-                {
-                  title: 'Gandhi Jayanti',
-                  window: '02 Oct · Institutional Holiday',
-                  badge: 'Holiday',
-                },
-                {
-                  title: 'CIE-2 Internal Assessment',
-                  window: '02 Nov – 05 Nov',
-                  badge: 'CIE Exam',
-                },
-                {
-                  title: 'CIE-3 & Lab Internals',
-                  window: '07 Dec – 12 Dec',
-                  badge: 'Lab + CIE',
-                },
-              ].map((item) => (
-                <View key={item.title} style={styles.bentoRow}>
-                  <View style={styles.heading}>
-                    <Text style={styles.code}>{item.title}</Text>
-                    <Text style={styles.detail}>{item.window}</Text>
-                  </View>
-                  <View style={styles.calendarBadge}>
-                    <Text style={styles.calendarBadgeText}>{item.badge}</Text>
-                  </View>
+              <View style={styles.header}>
+                <View style={[styles.heading, styles.grow]}>
+                  <Text style={styles.sectionTitle}>Academic Calendar</Text>
+                  <Text style={styles.supporting}>
+                    {calendarOverview.data?.currentSemester
+                      ? `${calendarOverview.data.currentSemester.name}${calendarOverview.data.currentAcademicYear ? ` · ${calendarOverview.data.currentAcademicYear.name}` : ''} · ${calendarOverview.data.semesterWorkingDays} working days`
+                      : calendarOverview.data?.currentAcademicYear
+                        ? `${calendarOverview.data.currentAcademicYear.name} · Upcoming holidays and events`
+                        : 'Institutional holidays, exams and academic events.'}
+                  </Text>
                 </View>
-              ))}
+                <Button
+                  variant="outline"
+                  onPress={() => router.push('/calendar' as any)}
+                >
+                  Full Calendar
+                </Button>
+              </View>
+              {calendarOverview.isPending ? (
+                <Skeleton label="Loading academic calendar" />
+              ) : calendarOverview.isError ? (
+                <View style={styles.bentoItem}>
+                  <Text accessibilityRole="alert" style={styles.error}>
+                    {calendarOverview.error instanceof Error
+                      ? calendarOverview.error.message
+                      : 'Could not load academic calendar.'}
+                  </Text>
+                  <Button
+                    variant="outline"
+                    onPress={() => void calendarOverview.refetch()}
+                  >
+                    Retry
+                  </Button>
+                </View>
+              ) : upcomingCalendarItems.length === 0 ? (
+                <Text style={styles.supporting}>
+                  No upcoming academic calendar events scheduled.
+                </Text>
+              ) : (
+                upcomingCalendarItems.map((item) => (
+                  <View key={item.id} style={styles.bentoRow}>
+                    <View style={[styles.heading, styles.grow]}>
+                      <Text style={styles.code}>{item.title}</Text>
+                      <Text style={styles.detail}>
+                        {label(item.date.slice(0, 10), {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })}{' '}
+                        · {item.isWorkingDay ? 'Working day' : 'Non-working day'}
+                      </Text>
+                    </View>
+                    <View style={styles.calendarBadge}>
+                      <Text style={styles.calendarBadgeText}>{item.badge}</Text>
+                    </View>
+                  </View>
+                ))
+              )}
             </View>
           </View>
         </View>

@@ -64,7 +64,12 @@ The protected notification inbox now provides own pagination, confirmed read/rea
   - `Principal` / Executive: Home, Approvals, Profile
   - `Non-Teaching Staff`: Home, Attendance, Leave, Profile
 - **Principal Governance (`components/home/PrincipalHome.tsx`, `lib/principal-api.ts`):** Fetches live institutional KPIs from `GET /api/v1/reports/summary`, pending leave escalations from `GET /api/v1/leaves/requests?awaitingMe=true`, and HOD-recommended On-Duty requests from `GET /api/v1/on-duty?status=RECOMMENDED&view=approvals-queue`.
-- **Remaining Limits:** Physical-device UI walkthroughs for Principal and Non-Teaching Staff accounts, pre-existing `react-native-safe-area-context` / Expo Router typed-route TypeScript warnings, and Phase 3 items (live Academic Calendar in Timetable, HOD Work Assignment dashboard queue) remain open.
+- **Remaining Limits:** Physical-device UI walkthroughs for Principal and Non-Teaching Staff accounts, pre-existing `react-native-safe-area-context` / Expo Router typed-route TypeScript warnings, and Phase 4 items (Document Expiry badges, Notification deeplinks) remain open.
+
+## Live Academic Calendar & HOD Action Center (Phase 3)
+
+- **Timetable Academic Calendar (`app/(tabs)/timetable.tsx`, `lib/calendar-api.ts`):** Loads active academic year, current semester, working-day count, upcoming holidays, and upcoming academic/exam events from `GET /api/v1/academic-calendar/overview` with UTC date formatting, loading/error/empty states, and navigation to `/calendar`.
+- **HOD Action Center (`components/home/HodHome.tsx`):** Displays live, permission-gated counts and previews for department Leave approvals, Attendance corrections (`GET /api/v1/attendance/corrections?status=PENDING`), On-Duty recommendations (`GET /api/v1/on-duty?view=approvals-queue&status=PENDING`), Submitted Work Assignments (`GET /api/v1/work-assignments?view=assigned-by-me&status=SUBMITTED`), and uncovered classes, with direct navigation and focus/foreground refresh.
 
 ## iOS delivery
 

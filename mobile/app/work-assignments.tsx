@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScreenContainer } from '../components/ui/ScreenContainer';
 import { Button } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icon';
@@ -49,14 +49,19 @@ const VIEW_OPTIONS = [
 
 export default function WorkAssignmentsScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ view?: string; status?: string }>();
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const isAssigner = canAccessApprovals(user);
 
-  const [activeView, setActiveView] = useState<'assigned-to-me' | 'assigned-by-me' | 'all'>('assigned-to-me');
+  const initialView =
+    params.view === 'assigned-by-me' || params.view === 'all'
+      ? params.view
+      : 'assigned-to-me';
+  const [activeView, setActiveView] = useState<'assigned-to-me' | 'assigned-by-me' | 'all'>(initialView);
   const [selectedCategory, setSelectedCategory] = useState('');
-  const [selectedStatus, setSelectedStatus] = useState('');
+  const [selectedStatus, setSelectedStatus] = useState(params.status ?? '');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Modals

@@ -85,7 +85,7 @@ function LeaveRecords({
   const [search, setSearch] = useState('');
   const client = useQueryClient();
   const path = usePathname();
-  const params = useLocalSearchParams<{ personal?: string }>();
+  const params = useLocalSearchParams<{ personal?: string; category?: string }>();
   const inApprovals = path.endsWith('/approvals');
   const unavailable = homeUnavailable(user, token, 'leave.read');
   const live = !!user && !!token && !token.startsWith('demo-');
@@ -102,9 +102,23 @@ function LeaveRecords({
     inApprovals && approvals && params.personal !== '1' ? 'approvals' : 'mine',
   );
   const canCover = !coverageUnavailable(user, token);
+  const initialCategory =
+    params.category === 'ATTENDANCE' || params.category === 'OOD'
+      ? params.category
+      : 'LEAVE';
   const [approvalCategory, setApprovalCategory] = useState<
     'LEAVE' | 'ATTENDANCE' | 'OOD'
-  >('LEAVE');
+  >(initialCategory);
+
+  useEffect(() => {
+    if (
+      params.category === 'LEAVE' ||
+      params.category === 'ATTENDANCE' ||
+      params.category === 'OOD'
+    ) {
+      setApprovalCategory(params.category);
+    }
+  }, [params.category]);
   const [approvalFilter, setApprovalFilter] = useState('PENDING');
   const [reviewingCorrectionId, setReviewingCorrectionId] = useState<
     string | null
@@ -274,7 +288,7 @@ function LeaveRecords({
               } catch (err: any) {
                 setNotice(
                   err?.message ||
-                    `Failed to ${actionLabel.toLowerCase()} On-Duty request.`,
+                  `Failed to ${actionLabel.toLowerCase()} On-Duty request.`,
                 );
               } finally {
                 setReviewingOnDutyId(null);
@@ -927,17 +941,17 @@ function LeaveRecords({
                   const dateStr = corr.date.slice(0, 10);
                   const inTime = corr.requestedCheckIn
                     ? new Date(corr.requestedCheckIn).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        timeZone: 'UTC',
-                      })
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      timeZone: 'UTC',
+                    })
                     : 'None';
                   const outTime = corr.requestedCheckOut
                     ? new Date(corr.requestedCheckOut).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        timeZone: 'UTC',
-                      })
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      timeZone: 'UTC',
+                    })
                     : 'None';
                   const reqDesc = `${inTime} – ${outTime} · ${corr.requestedStatus.replaceAll('_', ' ')}`;
                   const isBusy = reviewingCorrectionId === corr.id;
