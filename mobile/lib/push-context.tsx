@@ -56,7 +56,13 @@ export function PushProvider({ children }: { children: React.ReactNode }) {
     if (EXPO_GO) return;
     const current = startPushSync(
       setState,
-      (route) => router.dismissTo(route),
+      (route) => {
+        if (route.startsWith('/(tabs)')) {
+          router.dismissTo(route);
+        } else {
+          router.push(route);
+        }
+      },
       (userId) => {
         for (const key of ['notifications', 'home', 'dated-duties', 'coverage'])
           void client.invalidateQueries({ queryKey: [key, userId] });

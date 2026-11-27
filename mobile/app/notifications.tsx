@@ -97,11 +97,17 @@ function Inbox({
       await refresh();
       if (open && item) {
         const route = homeNotificationRoute(item.link, getSession().user);
-        if (route) router.dismissTo(route);
-        else
+        if (route) {
+          if (route.startsWith('/(tabs)')) {
+            router.dismissTo(route);
+          } else {
+            router.push(route);
+          }
+        } else {
           setNotice(
             'This notification has no available screen for your account.',
           );
+        }
       } else
         setNotice(
           item ? 'Notification marked read.' : 'Notifications marked read.',

@@ -71,6 +71,13 @@ The protected notification inbox now provides own pagination, confirmed read/rea
 - **Timetable Academic Calendar (`app/(tabs)/timetable.tsx`, `lib/calendar-api.ts`):** Loads active academic year, current semester, working-day count, upcoming holidays, and upcoming academic/exam events from `GET /api/v1/academic-calendar/overview` with UTC date formatting, loading/error/empty states, and navigation to `/calendar`.
 - **HOD Action Center (`components/home/HodHome.tsx`):** Displays live, permission-gated counts and previews for department Leave approvals, Attendance corrections (`GET /api/v1/attendance/corrections?status=PENDING`), On-Duty recommendations (`GET /api/v1/on-duty?view=approvals-queue&status=PENDING`), Submitted Work Assignments (`GET /api/v1/work-assignments?view=assigned-by-me&status=SUBMITTED`), and uncovered classes, with direct navigation and focus/foreground refresh.
 
+## Refinement, Document Expiry & Notification Deep Links (Phase 4)
+
+- **TypeScript & Tests:** `npm --prefix mobile run typecheck` passes with 0 errors (`types/react-native-safe-area-context.d.ts`, `types/expo-router-routes.d.ts`). `npm --prefix mobile test` runs the 6 Node-compatible test suites (29/29 passing); legacy CJS-mocked `checks/*.test.mjs` files remain under `npm run test:legacy --workspace @campushr/mobile`.
+- **Document Expiry Warnings (`lib/documents-api.ts`, `components/profile/DocumentsPanel.tsx`):** Computes UTC-normalized expiry status (`Valid`, `Expiring Soon` within `DOCUMENT_EXPIRY_WARNING_DAYS = 30`, `Expired`, `No Expiry Date`) with accessible text + color badges.
+- **Notification Deep Links (`lib/home-api.ts`, `lib/push-sync.ts`, `lib/push-context.tsx`, `app/notifications.tsx`):** `homeNotificationRoute()` maps `/leave`, `/attendance`, `/on-duty`, `/exam-duty`, `/work-assignments`, `/documents`, `/substitution`, `/timetable`, `/academic-calendar`, `/circulars`, `/dashboard`, and `/notifications` while enforcing role/permission checks and blocking signed-out/unsafe URLs.
+- **Known Environment Limit:** `expo export` on Windows paths containing `!` (`PRANAV!!`, `Mini Project!`) hits a Metro `exports` file-existence check on `expo-router/entry`; clone into a path without `!` for local Metro bundle exports and device builds.
+
 ## iOS delivery
 
 Use the same Expo app for iPhone. Start with the [iOS documentation](ios-docs/README.md) and [IOS-001–014 tasks](../tasks/IOS_TASKS.md). These track native setup, secure sessions, live integrations, device QA and TestFlight; they do not mark the app as released.

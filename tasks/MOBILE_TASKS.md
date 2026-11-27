@@ -89,3 +89,11 @@ See [substitution integration](../mobile/ios-docs/SUBSTITUTION.md) for verificat
 - [x] Add HOD Action Center queues for Leave, Attendance Corrections, On-Duty recommendations, Submitted Work Assignments (`fetchWorkAssignments`), and Faculty Substitution coverage
 - [x] Deep-link query params for `app/work-assignments.tsx` (`view`, `status`) and `app/(tabs)/leave.tsx` (`category`) + focus/foreground refresh
 - [x] Automated unit tests (`mobile/checks/calendar-hod-phase3.test.mjs`); physical-device UI walkthrough remains pending (IOS-013)
+
+## MB-012 Refinement, TypeScript, Document Expiry & Notification Routing (Phase 4)
+
+- [x] Resolve all mobile TypeScript errors (`types/react-native-safe-area-context.d.ts`, `types/expo-router-routes.d.ts`, `timetable.tsx` style fixes) — `npm --prefix mobile run typecheck` passes with 0 errors
+- [x] Document expiry status indicators (`Valid`, `Expiring Soon` <=30d UTC, `Expired`, `No Expiry Date`) in `lib/documents-api.ts` and `components/profile/DocumentsPanel.tsx`
+- [x] Notification deep-link routing (`homeNotificationRoute` & `NotificationRoute` in `lib/home-api.ts`, `lib/push-sync.ts`, `lib/push-context.tsx`, `app/notifications.tsx`) covering Leave, Attendance, On-Duty, Exam Duty, Work Assignments, Documents, Substitution, Timetable, Academic Calendar, Circulars, and role/permission guards
+- [x] Automated Phase 4 test suite (`mobile/checks/phase4-expiry-notifications-hod.test.mjs`) and supported `npm --prefix mobile test` script (29/29 passing)
+- [ ] Metro JS bundle export on paths containing `!` (`PRANAV!!`/`Mini Project!`) and physical-device QA (`IOS-012`/`IOS-013`) remain open

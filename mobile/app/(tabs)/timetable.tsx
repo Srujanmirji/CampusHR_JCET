@@ -588,8 +588,8 @@ export default function TimetableScreen() {
             </View>
 
             <View style={styles.card}>
-              <View style={styles.header}>
-                <View style={[styles.heading, styles.grow]}>
+              <View style={styles.bentoRow}>
+                <View style={[styles.heading, { flex: 1 }]}>
                   <Text style={styles.sectionTitle}>Academic Calendar</Text>
                   <Text style={styles.supporting}>
                     {calendarOverview.data?.currentSemester
@@ -629,7 +629,7 @@ export default function TimetableScreen() {
               ) : (
                 upcomingCalendarItems.map((item) => (
                   <View key={item.id} style={styles.bentoRow}>
-                    <View style={[styles.heading, styles.grow]}>
+                    <View style={[styles.heading, { flex: 1 }]}>
                       <Text style={styles.code}>{item.title}</Text>
                       <Text style={styles.detail}>
                         {label(item.date.slice(0, 10), {
