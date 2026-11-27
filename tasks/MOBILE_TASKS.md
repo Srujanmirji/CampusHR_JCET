@@ -96,4 +96,11 @@ See [substitution integration](../mobile/ios-docs/SUBSTITUTION.md) for verificat
 - [x] Document expiry status indicators (`Valid`, `Expiring Soon` <=30d UTC, `Expired`, `No Expiry Date`) in `lib/documents-api.ts` and `components/profile/DocumentsPanel.tsx`
 - [x] Notification deep-link routing (`homeNotificationRoute` & `NotificationRoute` in `lib/home-api.ts`, `lib/push-sync.ts`, `lib/push-context.tsx`, `app/notifications.tsx`) covering Leave, Attendance, On-Duty, Exam Duty, Work Assignments, Documents, Substitution, Timetable, Academic Calendar, Circulars, and role/permission guards
 - [x] Automated Phase 4 test suite (`mobile/checks/phase4-expiry-notifications-hod.test.mjs`) and supported `npm --prefix mobile test` script (29/29 passing)
-- [ ] Metro JS bundle export on paths containing `!` (`PRANAV!!`/`Mini Project!`) and physical-device QA (`IOS-012`/`IOS-013`) remain open
+- [x] Metro JS bundle export verified in a clean `!`-free Windows path (`C:\Projects\CampusHR_JCET`); physical-device QA (`IOS-012`/`IOS-013`) remains open
+
+## MB-013 Final Testing, Bundle Verification & Release Readiness (Phase 5)
+
+- [x] Clean Windows clone without `!` (`C:\Projects\CampusHR_JCET`, `npm ci`) resolves monorepo `expo-router/entry` and exports Android (`1886` modules, `5.5MB` `.hbc`) and iOS (`1863` modules, `5.4MB` `.hbc`) Hermes bundles cleanly via `npx expo export --platform android --platform ios`
+- [x] Automated verification: `npm --prefix mobile run typecheck` (0 errors), `npm --prefix mobile test` (29/29 passed), `npm --prefix backend test` (143/143 passed with `backend/.env`)
+- [x] `expo-doctor` and build prerequisite audit: `19/20` checks pass in clean clone (15 minor/patch SDK 58 package version notices); local Android APK compilation unavailable on this machine (no JDK/`JAVA_HOME`, Android SDK/`ANDROID_HOME`, Gradle, or `eas` CLI installed)
+- [ ] Generate internal staging APK via EAS (`eas build --platform android --profile staging-apk`) or local Android SDK (`npx expo prebuild --platform android` + Gradle) and complete physical-device QA (`IOS-012`/`IOS-013`)

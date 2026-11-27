@@ -78,6 +78,17 @@ The protected notification inbox now provides own pagination, confirmed read/rea
 - **Notification Deep Links (`lib/home-api.ts`, `lib/push-sync.ts`, `lib/push-context.tsx`, `app/notifications.tsx`):** `homeNotificationRoute()` maps `/leave`, `/attendance`, `/on-duty`, `/exam-duty`, `/work-assignments`, `/documents`, `/substitution`, `/timetable`, `/academic-calendar`, `/circulars`, `/dashboard`, and `/notifications` while enforcing role/permission checks and blocking signed-out/unsafe URLs.
 - **Known Environment Limit:** `expo export` on Windows paths containing `!` (`PRANAV!!`, `Mini Project!`) hits a Metro `exports` file-existence check on `expo-router/entry`; clone into a path without `!` for local Metro bundle exports and device builds.
 
+## Release Readiness & Bundle Verification (Phase 5)
+
+- **Clean-Path Metro Bundle Export:** Verified in `C:\Projects\CampusHR_JCET\mobile` (after `npm ci`) using `npx expo export --platform android --platform ios`:
+  - iOS Hermes bundle: `1863` modules (`5.4MB` `.hbc`)
+  - Android Hermes bundle: `1886` modules (`5.5MB` `.hbc`)
+  - 36 bundled assets including `@expo-google-fonts/material-symbols` and `assets/jcet-*.png`
+- **APK Build Configuration (`mobile/eas.json`, `mobile/app.json`, `mobile/app.config.ts`):**
+  - Android package: `in.jcet.campushr`; EAS profiles: `staging` and `staging-apk` (`buildType: "apk"`, `APP_VARIANT=staging`, staging Railway API).
+  - Run `eas build --platform android --profile staging-apk` from a `!`-free clone once `eas-cli` is installed and authenticated, or install JDK + Android SDK (`JAVA_HOME`, `ANDROID_HOME`) for local `npx expo prebuild --platform android` + Gradle builds.
+- **SDK & Test Notes:** `npx expo-doctor` passes `19/20` checks in the clean clone (15 minor/patch SDK 58 dependency notices). Legacy `checks/*.test.mjs` scripts remain under `npm run test:legacy --workspace @campushr/mobile` due to Node v24 ESM `mock.module` vs `tsx` CJS compilation when `mobile/package.json` omits `"type": "module"`.
+
 ## iOS delivery
 
 Use the same Expo app for iPhone. Start with the [iOS documentation](ios-docs/README.md) and [IOS-001–014 tasks](../tasks/IOS_TASKS.md). These track native setup, secure sessions, live integrations, device QA and TestFlight; they do not mark the app as released.
