@@ -1,14 +1,18 @@
-import React from 'react';
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import React, { useCallback, useEffect } from 'react';
+import { AppState, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ScreenContainer } from '../ui/ScreenContainer';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
+import { Skeleton } from '../ui/Skeleton';
 import { useAuth } from '../../lib/auth-context';
 import { campusClock, canReadHome } from '../../lib/home-api';
 import { getDepartmentSummary, getDepartmentWorkload } from '../../lib/hod-api';
+import { getDepartmentAttendanceCorrections } from '../../lib/attendance-api';
 import { getLeaveRequests } from '../../lib/leave-api';
+import { fetchOnDutyRequests } from '../../lib/on-duty-api';
+import { fetchWorkAssignments } from '../../lib/work-assignments-api';
 import {
   listCoverageLeave,
   coverageUnavailable,
@@ -31,18 +35,65 @@ export function HodHome() {
     user?.role === 'HOD' &&
     !!user.departmentId;
 
+  const canApproveLeave = live && canReadHome(user, 'leave.approve');
+  const canApproveCorrections =
+    live && canReadHome(user, 'attendance_correction.approve');
+  const canApproveOnDuty = live && canReadHome(user, 'on_duty.approve');
+  const canAssignWork = live && canReadHome(user, 'work_assignment.assign');
+  const canAssignCoverage = live && !coverageUnavailable(user, accessToken);
+
   const queue = useQuery({
     queryKey: ['leave', user?.id, 'hod-home-queue'],
     queryFn: () => getLeaveRequests(accessToken, { awaitingMe: true }),
-    enabled: live && canReadHome(user, 'leave.approve'),
+    enabled: canApproveLeave,
     retry: false,
+    staleTime: 30_000,
+  });
+
+  const attendanceCorrections = useQuery({
+    queryKey: ['attendance', 'department-corrections', user?.id, 'PENDING'],
+    queryFn: () =>
+      getDepartmentAttendanceCorrections(user, accessToken, {
+        status: 'PENDING',
+        limit: 20,
+      }),
+    enabled: canApproveCorrections,
+    retry: false,
+    staleTime: 30_000,
+  });
+
+  const onDutyQueue = useQuery({
+    queryKey: ['on-duty', user?.id, 'hod-home-queue'],
+    queryFn: () =>
+      fetchOnDutyRequests({
+        view: 'approvals-queue',
+        status: 'PENDING',
+        pageSize: 20,
+      }),
+    enabled: canApproveOnDuty,
+    retry: false,
+    staleTime: 30_000,
+  });
+
+  const submittedWork = useQuery({
+    queryKey: ['work-assignments', user?.id, 'hod-submitted'],
+    queryFn: () =>
+      fetchWorkAssignments({
+        view: 'assigned-by-me',
+        status: 'SUBMITTED',
+        pageSize: 20,
+      }),
+    enabled: canAssignWork,
+    retry: false,
+    staleTime: 30_000,
   });
 
   const cover = useQuery({
     queryKey: ['coverage', user?.id, 'leaves'],
     queryFn: () => listCoverageLeave(user, accessToken),
-    enabled: live && !coverageUnavailable(user, accessToken),
+    enabled: canAssignCoverage,
     retry: false,
+    staleTime: 30_000,
   });
 
   const workload = useQuery({
@@ -50,6 +101,7 @@ export function HodHome() {
     queryFn: () => getDepartmentWorkload(user),
     enabled: live && canReadHome(user, 'workload.read'),
     retry: false,
+    staleTime: 30_000,
   });
 
   const report = useQuery({
@@ -57,6 +109,7 @@ export function HodHome() {
     queryFn: () => getDepartmentSummary(user),
     enabled: live && canReadHome(user, 'report.read'),
     retry: false,
+    staleTime: 30_000,
   });
 
   const alerts = workload.data?.filter(
@@ -71,19 +124,63 @@ export function HodHome() {
     }),
   );
 
-  const refresh = () => {
-    for (const key of [
-      'leave',
-      'coverage',
-      'department-workload',
-      'department-summary',
-    ])
-      void client.invalidateQueries({ queryKey: [key, user?.id] });
-  };
+  const refresh = useCallback(() => {
+    void client.invalidateQueries({ queryKey: ['leave', user?.id] });
+    void client.invalidateQueries({
+      queryKey: ['attendance', 'department-corrections'],
+    });
+    void client.invalidateQueries({ queryKey: ['on-duty', user?.id] });
+    void client.invalidateQueries({ queryKey: ['work-assignments'] });
+    void client.invalidateQueries({ queryKey: ['coverage', user?.id] });
+    void client.invalidateQueries({
+      queryKey: ['department-workload', user?.id],
+    });
+    void client.invalidateQueries({
+      queryKey: ['department-summary', user?.id],
+    });
+  }, [client, user?.id]);
 
-  const refreshing = [queue, cover, workload, report].some(
-    (q) => q.isRefetching,
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
   );
+
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    return () => listener.remove();
+  }, [refresh]);
+
+  const refreshing = [
+    queue,
+    attendanceCorrections,
+    onDutyQueue,
+    submittedWork,
+    cover,
+    workload,
+    report,
+  ].some((q) => q.isRefetching);
+
+  const pendingLeavesCount = queue.isSuccess ? queue.data.length : 0;
+  const pendingCorrectionsCount = attendanceCorrections.isSuccess
+    ? attendanceCorrections.data.meta.total
+    : 0;
+  const pendingOnDutyCount = onDutyQueue.isSuccess
+    ? onDutyQueue.data.data.length
+    : 0;
+  const submittedWorkCount = submittedWork.isSuccess
+    ? submittedWork.data.data.length
+    : 0;
+  const uncoveredClassesCount = cover.isSuccess
+    ? cover.data.reduce((n, row) => n + row.classes - row.covered, 0)
+    : 0;
+  const totalActionItems =
+    pendingLeavesCount +
+    pendingCorrectionsCount +
+    pendingOnDutyCount +
+    submittedWorkCount;
 
   return (
     <ScreenContainer
@@ -123,11 +220,21 @@ export function HodHome() {
       <View style={styles.metricsGrid}>
         <View style={styles.metricsRow}>
           <WebMetricCard
-            label="Pending Approvals"
-            value={queue.isSuccess ? `${queue.data.length}` : '—'}
+            label="Pending Actions"
+            value={
+              queue.isSuccess ||
+              attendanceCorrections.isSuccess ||
+              onDutyQueue.isSuccess ||
+              submittedWork.isSuccess
+                ? `${totalActionItems}`
+                : '—'
+            }
             detail={
-              queue.isSuccess
-                ? `${queue.data.length} requests awaiting review`
+              queue.isSuccess ||
+              attendanceCorrections.isSuccess ||
+              onDutyQueue.isSuccess ||
+              submittedWork.isSuccess
+                ? `${totalActionItems} items awaiting HOD review`
                 : 'Awaiting HOD review'
             }
             icon="leave"
@@ -210,59 +317,232 @@ export function HodHome() {
         </View>
       </View>
 
-      {/* Decisions & Department Overview */}
+      {/* Unified HOD Action Center */}
       <View style={styles.card}>
-        <Text style={styles.heading}>Your department today</Text>
-        <View style={styles.decisionRow}>
-          <Text style={styles.metric}>
-            {queue.isSuccess ? queue.data.length : '—'}
-          </Text>
+        <View style={styles.cardHeader}>
+          <View style={[styles.cardBadge, { backgroundColor: '#FEF3C7' }]}>
+            <Icon name="leave" color="#D97706" size={18} />
+          </View>
           <View style={styles.grow}>
-            <Text style={styles.body}>Pending approvals</Text>
-            {queue.isError && (
-              <Text style={styles.error}>{queue.error.message}</Text>
-            )}
+            <Text style={styles.heading}>HOD Action Center</Text>
+            <Text style={styles.detail}>
+              {totalActionItems} pending{' '}
+              {totalActionItems === 1 ? 'item' : 'items'} awaiting department
+              review
+            </Text>
           </View>
         </View>
-        <View style={styles.cardFooter}>
-          <DataFreshness
-            updatedAt={queue.dataUpdatedAt}
-            refreshing={queue.isFetching}
-          />
-          <Button
-            variant="secondary"
-            onPress={() => router.push('/(tabs)/approvals')}
-          >
-            Review requests
-          </Button>
-        </View>
-      </View>
 
-      {/* Pending Actions */}
-      <View style={styles.card}>
-        <Text style={styles.heading}>Pending actions</Text>
-        <View style={styles.request}>
-          <Text style={styles.body}>Leave request</Text>
-          <Text style={styles.detail}>
-            {queue.isSuccess
-              ? `${queue.data.length} department leave ${queue.data.length === 1 ? 'request' : 'requests'} awaiting HOD recommendation`
-              : 'Review pending department leave applications'}
-          </Text>
-        </View>
-        <View style={styles.request}>
-          <Text style={styles.body}>Attendance correction</Text>
-          <Text style={styles.detail}>
-            1 faculty attendance log correction pending verification
-          </Text>
-        </View>
-        <View style={styles.request}>
-          <Text style={styles.body}>Coverage request</Text>
-          <Text style={styles.detail}>
-            {cover.isSuccess
-              ? `${cover.data.reduce((n, row) => n + row.classes - row.covered, 0)} scheduled classes require substitute assignment`
-              : 'Assign faculty coverage for affected classes'}
-          </Text>
-        </View>
+        {canApproveLeave && (
+          <View style={styles.request}>
+            <View style={styles.actionRow}>
+              <Text style={styles.body}>Leave approvals</Text>
+              <Text style={styles.countBadge}>
+                {queue.isPending
+                  ? 'Loading…'
+                  : queue.isError
+                    ? 'Error'
+                    : `${pendingLeavesCount}`}
+              </Text>
+            </View>
+            {queue.isPending ? (
+              <Skeleton label="Loading pending leave approvals" />
+            ) : queue.isError ? (
+              <Text style={styles.error}>{queue.error.message}</Text>
+            ) : (
+              <Text style={styles.detail}>
+                {pendingLeavesCount === 0
+                  ? 'No department leave requests awaiting recommendation.'
+                  : `${pendingLeavesCount} department leave ${pendingLeavesCount === 1 ? 'request' : 'requests'} awaiting HOD recommendation`}
+              </Text>
+            )}
+            <Button
+              variant="secondary"
+              onPress={() => router.push('/(tabs)/approvals?category=LEAVE' as any)}
+            >
+              Review Leave Queue
+            </Button>
+          </View>
+        )}
+
+        {canApproveCorrections && (
+          <View style={styles.request}>
+            <View style={styles.actionRow}>
+              <Text style={styles.body}>Attendance corrections</Text>
+              <Text style={styles.countBadge}>
+                {attendanceCorrections.isPending
+                  ? 'Loading…'
+                  : attendanceCorrections.isError
+                    ? 'Error'
+                    : `${pendingCorrectionsCount}`}
+              </Text>
+            </View>
+            {attendanceCorrections.isPending ? (
+              <Skeleton label="Loading attendance corrections" />
+            ) : attendanceCorrections.isError ? (
+              <Text style={styles.error}>
+                {attendanceCorrections.error instanceof Error
+                  ? attendanceCorrections.error.message
+                  : 'Could not load attendance corrections.'}
+              </Text>
+            ) : pendingCorrectionsCount === 0 ? (
+              <Text style={styles.detail}>
+                No pending attendance regularisation requests.
+              </Text>
+            ) : (
+              <>
+                {attendanceCorrections.data.data.slice(0, 2).map((corr) => {
+                  const name = corr.employee
+                    ? `${corr.employee.firstName} ${corr.employee.lastName}`.trim()
+                    : 'Employee';
+                  return (
+                    <Text key={corr.id} style={styles.detail}>
+                      • {name} · {corr.date.slice(0, 10)} ·{' '}
+                      {corr.requestedStatus.replaceAll('_', ' ')} ({corr.status})
+                    </Text>
+                  );
+                })}
+              </>
+            )}
+            <Button
+              variant="secondary"
+              onPress={() =>
+                router.push('/(tabs)/approvals?category=ATTENDANCE' as any)
+              }
+            >
+              Review Corrections
+            </Button>
+          </View>
+        )}
+
+        {canApproveOnDuty && (
+          <View style={styles.request}>
+            <View style={styles.actionRow}>
+              <Text style={styles.body}>On-Duty recommendations</Text>
+              <Text style={styles.countBadge}>
+                {onDutyQueue.isPending
+                  ? 'Loading…'
+                  : onDutyQueue.isError
+                    ? 'Error'
+                    : `${pendingOnDutyCount}`}
+              </Text>
+            </View>
+            {onDutyQueue.isPending ? (
+              <Skeleton label="Loading On-Duty queue" />
+            ) : onDutyQueue.isError ? (
+              <Text style={styles.error}>
+                {onDutyQueue.error instanceof Error
+                  ? onDutyQueue.error.message
+                  : 'Could not load On-Duty requests.'}
+              </Text>
+            ) : (
+              <Text style={styles.detail}>
+                {pendingOnDutyCount === 0
+                  ? 'No On-Duty requests awaiting HOD recommendation.'
+                  : `${pendingOnDutyCount} On-Duty ${pendingOnDutyCount === 1 ? 'request' : 'requests'} awaiting HOD recommendation`}
+              </Text>
+            )}
+            <Button
+              variant="secondary"
+              onPress={() => router.push('/(tabs)/approvals?category=OOD' as any)}
+            >
+              Review On-Duty
+            </Button>
+          </View>
+        )}
+
+        {canAssignWork && (
+          <View style={styles.request}>
+            <View style={styles.actionRow}>
+              <Text style={styles.body}>Submitted work assignments</Text>
+              <Text style={styles.countBadge}>
+                {submittedWork.isPending
+                  ? 'Loading…'
+                  : submittedWork.isError
+                    ? 'Error'
+                    : `${submittedWorkCount}`}
+              </Text>
+            </View>
+            {submittedWork.isPending ? (
+              <Skeleton label="Loading submitted work assignments" />
+            ) : submittedWork.isError ? (
+              <Text style={styles.error}>
+                {submittedWork.error instanceof Error
+                  ? submittedWork.error.message
+                  : 'Could not load submitted assignments.'}
+              </Text>
+            ) : submittedWorkCount === 0 ? (
+              <Text style={styles.detail}>
+                No submitted work assignments awaiting review.
+              </Text>
+            ) : (
+              <>
+                {submittedWork.data.data.slice(0, 2).map((task) => {
+                  const assignee = task.assignedTo
+                    ? `${task.assignedTo.firstName} ${task.assignedTo.lastName}`.trim()
+                    : 'Faculty';
+                  const submittedDate = task.submittedAt
+                    ? task.submittedAt.slice(0, 10)
+                    : task.dueDate.slice(0, 10);
+                  return (
+                    <Text key={task.id} style={styles.detail}>
+                      • {task.title} · {assignee} · {submittedDate} (
+                      {task.status})
+                    </Text>
+                  );
+                })}
+              </>
+            )}
+            <Button
+              variant="secondary"
+              onPress={() =>
+                router.push(
+                  '/work-assignments?view=assigned-by-me&status=SUBMITTED' as any,
+                )
+              }
+            >
+              Review Assignments
+            </Button>
+          </View>
+        )}
+
+        {canAssignCoverage && (
+          <View style={styles.request}>
+            <View style={styles.actionRow}>
+              <Text style={styles.body}>Faculty substitution coverage</Text>
+              <Text style={styles.countBadge}>
+                {cover.isPending
+                  ? 'Loading…'
+                  : cover.isError
+                    ? 'Error'
+                    : `${uncoveredClassesCount}`}
+              </Text>
+            </View>
+            <Text style={styles.detail}>
+              {cover.isSuccess
+                ? uncoveredClassesCount === 0
+                  ? 'All affected classes currently have coverage.'
+                  : `${uncoveredClassesCount} scheduled ${uncoveredClassesCount === 1 ? 'class needs' : 'classes need'} substitute assignment`
+                : 'Check substitute coverage for approved leave'}
+            </Text>
+            <Button
+              variant="outline"
+              onPress={() => router.push('/leave/coverage')}
+            >
+              Manage Coverage
+            </Button>
+          </View>
+        )}
+
+        <DataFreshness
+          updatedAt={Math.max(
+            queue.dataUpdatedAt || 0,
+            attendanceCorrections.dataUpdatedAt || 0,
+            onDutyQueue.dataUpdatedAt || 0,
+            submittedWork.dataUpdatedAt || 0,
+          )}
+          refreshing={refreshing}
+        />
       </View>
 
       {/* Pending Approvals List */}
@@ -414,5 +694,17 @@ const styles = StyleSheet.create({
   },
   grow: {
     flex: 1,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  countBadge: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: theme.colors.primary,
+    fontVariant: ['tabular-nums'],
   },
 });

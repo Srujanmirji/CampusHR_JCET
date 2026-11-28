@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { apiFetch, type AuthUser } from './session';
 import {
+  canAccessApprovals,
+  canSeePersonalAttendanceAndLeaveTabs,
+  canSeeTimetableTab,
+  isNonTeachingStaff,
+} from './roles';
+import {
   getPeriods,
   getTimetableEntries,
   type DayOfWeek,
@@ -166,32 +172,125 @@ export async function getHomeSchedule(
   return { periods, entries };
 }
 
-// Only protected native destinations; ignore server query strings and never open arbitrary URLs.
-export function homeNotificationRoute(
-  link: string | null,
-  user: AuthUser | null,
-):
+export type NotificationRoute =
+  | '/(tabs)'
+  | '/(tabs)/approvals'
+  | '/(tabs)/approvals?category=ATTENDANCE'
   | '/(tabs)/leave'
   | '/(tabs)/timetable'
   | '/(tabs)/attendance'
   | '/(tabs)/profile'
-  | null {
-  if (!user?.employeeId) return null;
-  const path = link?.split('?')[0];
-  if (
-    path === '/substitution' &&
-    canReadHome(user, 'substitution.read') &&
-    canReadHome(user, 'timetable.read')
-  )
-    return '/(tabs)/timetable';
-  if (path === '/leave' && canReadHome(user, 'leave.read'))
-    return '/(tabs)/leave';
-  if (path === '/documents' && canReadHome(user, 'document.read'))
-    return '/(tabs)/profile';
-  if (path === '/attendance' && canReadHome(user, 'attendance.read'))
-    return '/(tabs)/attendance';
-  if (path === '/timetable' && canReadHome(user, 'timetable.read'))
-    return '/(tabs)/timetable';
+  | '/notifications'
+  | '/documents'
+  | '/on-duty'
+  | '/exam-duty'
+  | '/work-assignments'
+  | '/leave/coverage'
+  | `/leave/${string}`
+  | '/calendar'
+  | '/circulars';
+
+const UUID_PARAM_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// Only protected native destinations; validate query parameters and never open arbitrary URLs.
+export function homeNotificationRoute(
+  link: string | null,
+  user: AuthUser | null,
+): NotificationRoute | null {
+  if (!user || !link) return null;
+  const [rawPath, rawQuery = ''] = link.split('?');
+  const path = rawPath?.trim();
+  if (!path || !path.startsWith('/')) return null;
+
+  const params = new URLSearchParams(rawQuery);
+
+  if (path === '/notifications') {
+    return canReadHome(user, 'notification.read') ? '/notifications' : null;
+  }
+  if (path === '/dashboard') {
+    return '/(tabs)';
+  }
+  if (path === '/substitution') {
+    if (canReadHome(user, 'substitution.assign') && canAccessApprovals(user)) {
+      return '/leave/coverage';
+    }
+    if (
+      user.employeeId &&
+      canSeeTimetableTab(user) &&
+      canReadHome(user, 'substitution.read') &&
+      canReadHome(user, 'timetable.read')
+    ) {
+      return '/(tabs)/timetable';
+    }
+    return null;
+  }
+  if (path === '/leave') {
+    const requestId = params.get('request');
+    if (requestId && UUID_PARAM_RE.test(requestId) && canReadHome(user, 'leave.read')) {
+      return `/leave/${requestId}`;
+    }
+    if (canAccessApprovals(user) && canReadHome(user, 'leave.approve')) {
+      return '/(tabs)/approvals';
+    }
+    if (
+      user.employeeId &&
+      canSeePersonalAttendanceAndLeaveTabs(user) &&
+      canReadHome(user, 'leave.read')
+    ) {
+      return '/(tabs)/leave';
+    }
+    return null;
+  }
+  if (path === '/attendance') {
+    if (
+      canAccessApprovals(user) &&
+      canReadHome(user, 'attendance_correction.approve')
+    ) {
+      return '/(tabs)/approvals?category=ATTENDANCE';
+    }
+    if (
+      user.employeeId &&
+      canSeePersonalAttendanceAndLeaveTabs(user) &&
+      canReadHome(user, 'attendance.read')
+    ) {
+      return '/(tabs)/attendance';
+    }
+    return null;
+  }
+  if (path === '/on-duty') {
+    return canReadHome(user, 'on_duty.read') || canReadHome(user, 'on_duty.approve')
+      ? '/on-duty'
+      : null;
+  }
+  if (path === '/exam-duty') {
+    if (isNonTeachingStaff(user)) return null;
+    return canReadHome(user, 'exam_duty.read') ? '/exam-duty' : null;
+  }
+  if (path === '/work-assignments') {
+    return canReadHome(user, 'work_assignment.read') ||
+      canReadHome(user, 'work_assignment.assign')
+      ? '/work-assignments'
+      : null;
+  }
+  if (path === '/documents') {
+    return user.employeeId && canReadHome(user, 'document.read')
+      ? '/documents'
+      : null;
+  }
+  if (path === '/timetable') {
+    return user.employeeId &&
+      canSeeTimetableTab(user) &&
+      canReadHome(user, 'timetable.read')
+      ? '/(tabs)/timetable'
+      : null;
+  }
+  if (path === '/academic-calendar' || path === '/calendar') {
+    return canReadHome(user, 'academic_calendar.read') ? '/calendar' : null;
+  }
+  if (path === '/circulars') {
+    return canReadHome(user, 'circular.read') ? '/circulars' : null;
+  }
   return null;
 }
 

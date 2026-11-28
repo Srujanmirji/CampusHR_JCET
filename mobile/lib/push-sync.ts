@@ -10,6 +10,7 @@ import {
   canReadHome,
   homeNotificationRoute,
   notificationSchema,
+  type NotificationRoute,
 } from './home-api';
 import { pushNative, pushPayloadSchema } from './notifications';
 export interface PushState {
@@ -18,14 +19,7 @@ export interface PushState {
 }
 export function startPushSync(
   show: (state: PushState) => void,
-  open: (
-    route:
-      | '/notifications'
-      | '/(tabs)/leave'
-      | '/(tabs)/attendance'
-      | '/(tabs)/timetable'
-      | '/(tabs)/profile',
-  ) => void,
+  open: (route: NotificationRoute) => void,
   changed: (userId: string) => void,
   adapter = pushNative,
 ) {

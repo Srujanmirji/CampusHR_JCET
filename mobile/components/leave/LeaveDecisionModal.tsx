@@ -131,9 +131,9 @@ export function LeaveDecisionModal({
   if (!request) return null;
   const isReject = choice === 'REJECT';
   const isFinalAuthority =
-    user?.role === 'PRINCIPAL' ||
-    user?.role === 'HR_ADMIN' ||
-    user?.role === 'HR' ||
+    user?.role === 'Principal' ||
+    user?.role === 'HR Admin' ||
+    user?.role === 'Super Admin' ||
     user?.permissions.includes('leave.approve.all');
 
   const canDecide =

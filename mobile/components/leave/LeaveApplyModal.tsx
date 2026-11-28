@@ -1006,7 +1006,7 @@ export function LeaveApplyModal({
                 Submit request
               </Button>
               <Text style={styles.footerNote}>
-                {currentUser.role === 'FACULTY'
+                {currentUser.role === 'Faculty'
                   ? 'Sends to HOD, then HR · Sundays excluded'
                   : 'Follows your approval chain · Sundays excluded'}
               </Text>
