@@ -102,5 +102,15 @@ See [substitution integration](../mobile/ios-docs/SUBSTITUTION.md) for verificat
 
 - [x] Clean Windows clone without `!` (`C:\Projects\CampusHR_JCET`, `npm ci`) resolves monorepo `expo-router/entry` and exports Android (`1886` modules, `5.5MB` `.hbc`) and iOS (`1863` modules, `5.4MB` `.hbc`) Hermes bundles cleanly via `npx expo export --platform android --platform ios`
 - [x] Automated verification: `npm --prefix mobile run typecheck` (0 errors), `npm --prefix mobile test` (29/29 passed), `npm --prefix backend test` (143/143 passed with `backend/.env`)
-- [x] `expo-doctor` and build prerequisite audit: `19/20` checks pass in clean clone (15 minor/patch SDK 58 package version notices); local Android APK compilation unavailable on this machine (no JDK/`JAVA_HOME`, Android SDK/`ANDROID_HOME`, Gradle, or `eas` CLI installed)
-- [ ] Generate internal staging APK via EAS (`eas build --platform android --profile staging-apk`) or local Android SDK (`npx expo prebuild --platform android` + Gradle) and complete physical-device QA (`IOS-012`/`IOS-013`)
+- [x] `expo-doctor` and build prerequisite audit: `20/20` checks pass after `npx expo install --fix` (SDK 58 minor/patch alignment) and removing deprecated top-level `splash` key from `mobile/app.json`
+- [x] Generate internal staging APK via EAS (`eas build --platform android --profile staging-apk` — Build ID `a68f84df-9a1b-4bb6-a431-36cec8a75c54`, `versionCode` `7`, `in.jcet.campushr`, APK artifact published)
+- [ ] Complete physical-device QA (`IOS-012`/`IOS-013`) using the generated staging APK
+
+## MB-014 CampusHR Branding, Dependency Alignment & Staging APK Release
+
+- [x] Integrate CampusHR branding assets (`mobile/assets/campushr-icon.png`, `1024x1024` `icon.png`, `1024x1024` safe-zone `adaptive-icon.png` with `#0B0456` background, and separate `splash-icon.png` via `expo-splash-screen` plugin) while preserving existing `jcet-*.png` assets
+- [x] Update `mobile/app.json` (`icon`, `android.adaptiveIcon`, `expo-splash-screen` plugin) and `.easignore` (exclude heavy `design/` mockups while retaining `design/mobile-v2/tokens.json` for Metro bundling)
+- [x] Align Expo SDK 58 dependencies (`npx expo install --fix`) so `npx expo-doctor` passes `20/20` checks
+- [x] Verify Railway staging HTTPS connectivity (`https://campushr-jcet-staging.up.railway.app/api/v1/health` HTTP 200, `/ready` HTTP 200, `/auth/me` HTTP 401, `POST /auth/login` HTTP 400) and release-mode demo fallback guard
+- [x] Build installable Android APK via EAS (`a68f84df-9a1b-4bb6-a431-36cec8a75c54`, `version` `0.1.0`, `versionCode` `7`, `staging-apk`)
+- [ ] Physical Android device verification (launcher icon, splash screen, login/logout, role dashboards, workflows, deep links, documents, push notifications)

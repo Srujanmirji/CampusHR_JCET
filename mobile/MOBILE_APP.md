@@ -80,14 +80,19 @@ The protected notification inbox now provides own pagination, confirmed read/rea
 
 ## Release Readiness & Bundle Verification (Phase 5)
 
-- **Clean-Path Metro Bundle Export:** Verified in `C:\Projects\CampusHR_JCET\mobile` (after `npm ci`) using `npx expo export --platform android --platform ios`:
-  - iOS Hermes bundle: `1863` modules (`5.4MB` `.hbc`)
-  - Android Hermes bundle: `1886` modules (`5.5MB` `.hbc`)
+- **Clean-Path Metro Bundle Export:** Verified in `C:\Projects\CampusHR_JCET\mobile` (after `npm ci` and branding/dependency updates) using `npx expo export --platform android --platform ios`:
+  - Android Hermes bundle: `1866` modules (`5.5MB` `.hbc`)
+  - iOS Hermes bundle: `1843` modules (`5.3MB` `.hbc`)
   - 36 bundled assets including `@expo-google-fonts/material-symbols` and `assets/jcet-*.png`
-- **APK Build Configuration (`mobile/eas.json`, `mobile/app.json`, `mobile/app.config.ts`):**
-  - Android package: `in.jcet.campushr`; EAS profiles: `staging` and `staging-apk` (`buildType: "apk"`, `APP_VARIANT=staging`, staging Railway API).
-  - Run `eas build --platform android --profile staging-apk` from a `!`-free clone once `eas-cli` is installed and authenticated, or install JDK + Android SDK (`JAVA_HOME`, `ANDROID_HOME`) for local `npx expo prebuild --platform android` + Gradle builds.
-- **SDK & Test Notes:** `npx expo-doctor` passes `19/20` checks in the clean clone (15 minor/patch SDK 58 dependency notices). Legacy `checks/*.test.mjs` scripts remain under `npm run test:legacy --workspace @campushr/mobile` due to Node v24 ESM `mock.module` vs `tsx` CJS compilation when `mobile/package.json` omits `"type": "module"`.
+- **CampusHR Branding & App Config (`mobile/app.json`, `mobile/app.config.ts`, `mobile/assets/`):**
+  - Preserved source logo at `mobile/assets/campushr-icon.png` and existing `jcet-campus.png` / `jcet-logo.png`.
+  - Generated `1024x1024` `mobile/assets/icon.png`, safe-zone `1024x1024` `mobile/assets/adaptive-icon.png` (`backgroundColor: "#0B0456"`), and separate `mobile/assets/splash-icon.png` configured via the `expo-splash-screen` plugin (`resizeMode: "contain"`, `backgroundColor: "#0B0456"`).
+- **APK Build & Railway Verification (`mobile/eas.json`, `.easignore`):**
+  - Android package: `in.jcet.campushr`; EAS profile: `staging-apk` (`buildType: "apk"`, `APP_VARIANT=staging`, `EXPO_PUBLIC_API_URL=https://campushr-jcet-staging.up.railway.app/api/v1`).
+  - Railway staging verified live (`/api/v1/health` HTTP 200, `/api/v1/ready` HTTP 200, `/api/v1/auth/me` HTTP 401, `POST /api/v1/auth/login` HTTP 400); `signInDemo` throws in release builds.
+  - `.easignore` excludes heavy design mockups, `.git/`, `docs/`, and `node_modules/` while keeping `design/mobile-v2/tokens.json` required by `mobile/lib/theme.ts`.
+  - Latest EAS `staging-apk` build: `a68f84df-9a1b-4bb6-a431-36cec8a75c54` (`FINISHED`, `0.1.0`, `versionCode` `7`, `https://expo.dev/artifacts/eas/vDOM2tFRxBD7z7kzMJk34lifjBxiBcMwuuOig_j7yzM.apk`).
+- **SDK & Test Notes:** `npx expo install --fix` aligned 15 SDK 58 packages and `npx expo-doctor` passes `20/20` checks. Legacy `checks/*.test.mjs` scripts remain under `npm run test:legacy --workspace @campushr/mobile` due to Node v24 ESM `mock.module` vs `tsx` CJS compilation when `mobile/package.json` omits `"type": "module"`.
 
 ## iOS delivery
 

@@ -5,6 +5,7 @@
     "scheme": "campushr",
     "version": "0.1.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "experiments": {
       "typedRoutes": true
@@ -13,7 +14,11 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "in.jcet.campushr"
+      "package": "in.jcet.campushr",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0B0456"
+      }
     },
     "web": {
       "bundler": "metro"
@@ -21,7 +26,15 @@
     "plugins": [
       "expo-router",
       "expo-font",
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#0B0456"
+        }
+      ],
       "expo-notifications",
       "expo-secure-store",
       "@react-native-community/datetimepicker",
