@@ -189,6 +189,30 @@ describe('leave (PostgreSQL)', () => {
     assert.equal(overBalance.status, 400);
     assert.equal(overBalance.error!.code, 'INSUFFICIENT_BALANCE');
     assert.match(overBalance.error!.message, /Only 10 days of Casual Leave/);
+
+    const noReservation = await t.request(
+      'PATCH',
+      `/leave-policies/${facultyClPolicy.id}`,
+      hr.token,
+      { reservePendingBalance: false },
+    );
+    assert.equal(noReservation.status, 200);
+    const unreserved = await apply(asha, {
+      startDate: '2026-11-16',
+      endDate: '2026-11-28',
+    });
+    assert.equal(unreserved.status, 201, 'pending leave does not reserve this policy balance');
+    assert.equal(
+      (await t.request('PATCH', `/leave/requests/${unreserved.data.id}/cancel`, asha.token))
+        .status,
+      200,
+    );
+    assert.equal(
+      (await t.request('PATCH', `/leave-policies/${facultyClPolicy.id}`, hr.token, {
+        reservePendingBalance: true,
+      })).status,
+      200,
+    );
     assert.equal(
       (await apply(asha, { startDate: '2026-12-30', endDate: '2027-01-02' }))
         .status,
