@@ -53,7 +53,42 @@ export const createLeavePolicySchema = z.object({
 });
 export type CreateLeavePolicyInput = z.input<typeof createLeavePolicySchema>;
 
-export const updateLeavePolicySchema = createLeavePolicySchema.partial();
+export const updateLeavePolicySchema = z.object({
+  code: z.string().trim().min(1).max(20).transform((s) => s.toUpperCase()).optional(),
+  name: z.string().trim().min(2).max(100).optional(),
+  description: z.string().trim().max(1000).nullable().optional(),
+  policyYear: z.string().trim().min(4).max(20).optional(),
+  employeeCategory: StaffCategoryEnum.optional(),
+  appliesToAllCategories: z.boolean().optional(),
+  employmentType: EmploymentTypeEnum.nullable().optional(),
+  departmentId: z.number().int().positive().nullable().optional(),
+  policyGroupId: z.string().uuid().nullable().optional(),
+  leaveTypeId: z.number().int().positive().nullable().optional(),
+  annualEntitlement: z.number().min(0).max(365).nullable().optional(),
+  entitlementUnit: z.string().optional(),
+  carryForwardAllowed: z.boolean().optional(),
+  carryForwardLimit: z.number().min(0).max(365).nullable().optional(),
+  carryForwardExpiryMonths: z.number().int().positive().nullable().optional(),
+  lapseAtYearEnd: z.boolean().optional(),
+  halfDayAllowed: z.boolean().optional(),
+  minimumNoticeDays: z.number().int().min(0).optional(),
+  maximumConsecutiveDays: z.number().int().min(1).max(365).nullable().optional(),
+  minimumServiceDays: z.number().int().min(0).nullable().optional(),
+  attachmentRequired: z.boolean().optional(),
+  attachmentRequiredAfterDays: z.number().min(0).nullable().optional(),
+  reasonRequired: z.boolean().optional(),
+  attendanceStatus: z.string().optional(),
+  affectsTimetable: z.boolean().optional(),
+  requiresAcademicCoverage: z.boolean().optional(),
+  requiresOperationalCoverage: z.boolean().optional(),
+  reservePendingBalance: z.boolean().optional(),
+  approvalPolicyKey: z.string().optional(),
+  approvalStatus: z.enum(['DRAFT', 'AWAITING_APPROVAL', 'APPROVED']).optional(),
+  calendarPolicyKey: z.string().optional(),
+  active: z.boolean().optional(),
+  effectiveFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD').optional(),
+  effectiveTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD').nullable().optional(),
+});
 export type UpdateLeavePolicyInput = z.input<typeof updateLeavePolicySchema>;
 
 export const queryLeavePolicySchema = z.object({

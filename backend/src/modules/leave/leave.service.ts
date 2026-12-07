@@ -412,6 +412,18 @@ export function createLeaveService(
         }
       }
 
+      let basePolicyBalance: Awaited<
+        ReturnType<NonNullable<typeof policyService>['calculateEmployeeBalance']>
+      > | null = null;
+      if (policyService && resolvedPolicyId) {
+        basePolicyBalance = await policyService.calculateEmployeeBalance(
+          access,
+          employee.id,
+          type.code,
+          String(year),
+        );
+      }
+
       try {
         const created = await repo.submit(
           {
@@ -457,18 +469,24 @@ export function createLeaveService(
                 `You already have leave from ${isoDate(overlap.startDate)} to ${isoDate(overlap.endDate)}.`,
               );
             }
-            if (policyService && resolvedPolicyId) {
-              const balance = await policyService.calculateEmployeeBalance(
-                access,
-                employee.id,
-                type.code,
-                String(year),
-              );
-              if (balance.remaining !== null && days > balance.remaining) {
+            if (basePolicyBalance) {
+              let used = 0;
+              let pending = 0;
+              for (const t of taken) {
+                if (t.startDate.getUTCFullYear() === year && t.leaveTypeId === type.id) {
+                  if (t.status === 'APPROVED') used += t.days;
+                  else if (t.status === 'PENDING') pending += t.days;
+                }
+              }
+              const remaining =
+                basePolicyBalance.entitled !== null
+                  ? basePolicyBalance.entitled - used - pending
+                  : null;
+              if (remaining !== null && days > remaining) {
                 throw new HttpError(
                   400,
                   'INSUFFICIENT_BALANCE',
-                  `Only ${formatDays(balance.remaining)} of ${type.name} left in ${year}; this request needs ${formatDays(days)}.`,
+                  `Only ${formatDays(remaining)} of ${type.name} left in ${year}; this request needs ${formatDays(days)}.`,
                 );
               }
             } else {
