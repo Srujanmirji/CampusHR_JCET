@@ -41,6 +41,15 @@ see [SETUP.md](SETUP.md).
 
 The existing Expo app targets iOS and Android. See the [iOS plan and setup](mobile/ios-docs/README.md) and [delivery tasks](tasks/IOS_TASKS.md). Native session persistence, remaining live integrations, physical-device QA and signing/distribution are still pending.
 
+## Install CampusHR
+
+Open the deployed CampusHR HTTPS address and install it from your browser.
+
+- **Windows:** In Microsoft Edge, select the install icon in the address bar or open **Settings and more → More tools → Apps → Install this site as an app**. You can pin CampusHR to Start or the taskbar.
+- **iPhone:** In Safari, open **Share → Add to Home Screen**.
+
+Sign in with your regular CampusHR account. CampusHR requires a connection for sign-in and HR workflows. If you open the installed app while offline, it shows a reconnect page.
+
 ## Repository layout
 
 See [FILE_STRUCTURE.md](FILE_STRUCTURE.md). Specifications live in `product/`,
