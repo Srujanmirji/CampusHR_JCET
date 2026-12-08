@@ -24,6 +24,7 @@ const workloadRow = z.object({
       name: z.string(),
       code: z.string(),
     }),
+    designation: z.object({ id: z.number().int(), name: z.string() }),
   }),
   totalHours: z.number().nonnegative(),
   minHours: z.number().nullable(),

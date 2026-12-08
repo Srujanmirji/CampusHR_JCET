@@ -83,11 +83,6 @@ function classifyWorkload(r: WorkloadItem): {
   };
 }
 
-function getDesignation(name: string): string {
-  if (name.startsWith('Dr.')) return 'Associate Professor';
-  return 'Assistant Professor';
-}
-
 export default function Workload() {
   const { user, accessToken } = useAuth();
   const { width } = useWindowDimensions();
@@ -138,7 +133,7 @@ export default function Workload() {
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.detailName}>{item.faculty.name}</Text>
             <Text style={styles.secondaryText}>
-              {getDesignation(item.faculty.name)} ·{' '}
+              {item.faculty.designation.name} ·{' '}
               {item.faculty.department.name}
             </Text>
             <Text style={styles.captionText}>{item.faculty.employeeCode}</Text>
@@ -323,7 +318,7 @@ export default function Workload() {
                       <View style={{ flex: 1, gap: 2 }}>
                         <Text style={styles.bodyStrong}>{r.faculty.name}</Text>
                         <Text style={styles.secondaryText}>
-                          {getDesignation(r.faculty.name)} ·{' '}
+                          {r.faculty.designation.name} ·{' '}
                           {r.faculty.department.name}
                         </Text>
                       </View>
