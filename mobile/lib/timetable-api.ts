@@ -86,6 +86,30 @@ export function parseTimeToMinutes(timeStr: string): number {
   return (h || 0) * 60 + (m || 0);
 }
 
+/** Teaching time of `entries`, from each class's first and last period. */
+export function scheduledMinutes(
+  entries: { startPeriod: number; endPeriod: number }[],
+  periods: { number: number; startTime: string; endTime: string }[],
+): number {
+  return entries.reduce((total, entry) => {
+    const start = periods.find((p) => p.number === entry.startPeriod);
+    const end = periods.find((p) => p.number === entry.endPeriod);
+    if (!start || !end) return total;
+    return (
+      total +
+      parseTimeToMinutes(end.endTime) -
+      parseTimeToMinutes(start.startTime)
+    );
+  }, 0);
+}
+
+/** 110 → "1h 50m", 120 → "2h", 0 → "0h". */
+export function formatHours(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours}h ${rest}m` : `${hours}h`;
+}
+
 export function formatPeriodTime(startStr?: string, endStr?: string): string {
   if (!startStr) return '';
   const format12 = (t: string) => {

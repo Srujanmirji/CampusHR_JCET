@@ -26,7 +26,11 @@ import {
   mergeDatedDuties,
   weekDates,
 } from '../../lib/schedule-api';
-import { parseTimeToMinutes } from '../../lib/timetable-api';
+import {
+  formatHours,
+  parseTimeToMinutes,
+  scheduledMinutes,
+} from '../../lib/timetable-api';
 import { WebTopbar } from '../../components/layout/WebTopbar';
 import { WebPageHeader } from '../../components/shared/WebPageHeader';
 import { WebMetricCard } from '../../components/shared/WebMetricCard';
@@ -196,7 +200,9 @@ export default function TimetableScreen() {
           />
           <WebMetricCard
             label="Teaching Load"
-            value={`${entries.length * 2}h`}
+            value={formatHours(
+              scheduledMinutes(entries, regular.data?.periods ?? []),
+            )}
             detail="Hours scheduled today"
             icon="workload"
             accentColor="#F59E0B"
