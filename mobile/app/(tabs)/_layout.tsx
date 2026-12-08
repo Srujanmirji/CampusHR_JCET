@@ -10,12 +10,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/ui/Icon';
 import { selectionFeedback } from '../../lib/feedback';
 import { useAuth } from '../../lib/auth-context';
+import {
+  canAccessApprovals,
+  canSeePersonalAttendanceAndLeaveTabs,
+  canSeeTimetableTab,
+  isHod,
+} from '../../lib/roles';
 import { theme } from '../../lib/theme';
 
 export default function TabsLayout() {
   const { user } = useAuth();
   const { fontScale } = useWindowDimensions();
-  const hod = user?.role === 'HOD';
+  const hod = isHod(user);
+  const showApprovals = canAccessApprovals(user);
+  const showTimetable = canSeeTimetableTab(user);
+  const showPersonalTabs = canSeePersonalAttendanceAndLeaveTabs(user);
   const insets = useSafeAreaInsets();
   const tab = (title: string, icon: IconName, visible = true) => ({
     title,
@@ -62,14 +71,20 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={tab('Home', 'home')} />
       <Tabs.Screen
         name="approvals"
-        options={tab('Approvals', 'attendance', hod)}
+        options={tab('Approvals', 'attendance', showApprovals)}
       />
-      <Tabs.Screen name="timetable" options={tab('Timetable', 'timetable')} />
+      <Tabs.Screen
+        name="timetable"
+        options={tab('Timetable', 'timetable', showTimetable)}
+      />
       <Tabs.Screen
         name="attendance"
-        options={tab('Attendance', 'attendance', !hod)}
+        options={tab('Attendance', 'attendance', showPersonalTabs)}
       />
-      <Tabs.Screen name="leave" options={tab('Leave', 'leave', !hod)} />
+      <Tabs.Screen
+        name="leave"
+        options={tab('Leave', 'leave', showPersonalTabs)}
+      />
       <Tabs.Screen name="workload" options={tab('Workload', 'workload', hod)} />
       <Tabs.Screen name="profile" options={tab('Profile', 'profile')} />
     </Tabs>

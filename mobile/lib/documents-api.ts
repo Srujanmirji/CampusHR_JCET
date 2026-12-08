@@ -3,6 +3,90 @@ import { apiFetch, getSession, type AuthUser } from './session';
 import { API_BASE_URL } from './api-config';
 import { ownAccess } from './profile-api';
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+export const DOCUMENT_EXPIRY_WARNING_DAYS = 30;
+
+export type DocumentExpiryStatus =
+  | 'VALID'
+  | 'EXPIRING_SOON'
+  | 'EXPIRED'
+  | 'NO_EXPIRY';
+
+export interface DocumentExpiryInfo {
+  status: DocumentExpiryStatus;
+  label: string;
+  daysRemaining: number | null;
+  formattedDate: string | null;
+}
+
+export function getDocumentExpiryInfo(
+  expiryDate?: string | null,
+  referenceDate: Date = new Date(),
+): DocumentExpiryInfo {
+  if (!expiryDate || !expiryDate.trim()) {
+    return {
+      status: 'NO_EXPIRY',
+      label: 'No Expiry Date',
+      daysRemaining: null,
+      formattedDate: null,
+    };
+  }
+  const datePart = expiryDate.trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+    return {
+      status: 'NO_EXPIRY',
+      label: 'No Expiry Date',
+      daysRemaining: null,
+      formattedDate: null,
+    };
+  }
+  const [y, m, d] = datePart.split('-').map(Number);
+  const expiryUtc = Date.UTC(y!, m! - 1, d!);
+  const parsedCheck = new Date(expiryUtc);
+  if (
+    Number.isNaN(expiryUtc) ||
+    parsedCheck.getUTCFullYear() !== y ||
+    parsedCheck.getUTCMonth() !== m! - 1 ||
+    parsedCheck.getUTCDate() !== d
+  ) {
+    return {
+      status: 'NO_EXPIRY',
+      label: 'No Expiry Date',
+      daysRemaining: null,
+      formattedDate: null,
+    };
+  }
+  const todayUtc = Date.UTC(
+    referenceDate.getUTCFullYear(),
+    referenceDate.getUTCMonth(),
+    referenceDate.getUTCDate(),
+  );
+  const daysRemaining = Math.round((expiryUtc - todayUtc) / 86_400_000);
+  if (daysRemaining < 0) {
+    return {
+      status: 'EXPIRED',
+      label: 'Expired',
+      daysRemaining,
+      formattedDate: datePart,
+    };
+  }
+  if (daysRemaining <= DOCUMENT_EXPIRY_WARNING_DAYS) {
+    return {
+      status: 'EXPIRING_SOON',
+      label:
+        daysRemaining === 0
+          ? 'Expiring Soon (Today)'
+          : `Expiring Soon (${daysRemaining}d)`,
+      daysRemaining,
+      formattedDate: datePart,
+    };
+  }
+  return {
+    status: 'VALID',
+    label: 'Valid',
+    daysRemaining,
+    formattedDate: datePart,
+  };
+}
 export const categorySchema = z.enum([
   'IDENTITY',
   'ACADEMIC',

@@ -28,6 +28,13 @@ import {
 import { parseTimeToMinutes } from '../../lib/timetable-api';
 import { getDatedDuties, mergeDatedDuties } from '../../lib/schedule-api';
 import { HodHome } from '../../components/home/HodHome';
+import { PrincipalHome } from '../../components/home/PrincipalHome';
+import { StaffHome } from '../../components/home/StaffHome';
+import {
+  isExecutiveRole,
+  isHod,
+  isNonTeachingStaff,
+} from '../../lib/roles';
 import { WebTopbar } from '../../components/layout/WebTopbar';
 import { WebPageHeader } from '../../components/shared/WebPageHeader';
 import { WebWelcomeBanner } from '../../components/shared/WebWelcomeBanner';
@@ -80,7 +87,10 @@ function HomeState({
 
 export default function DashboardScreen() {
   const { user } = useAuth();
-  return user?.role === 'HOD' ? <HodHome /> : <FacultyHome />;
+  if (isExecutiveRole(user)) return <PrincipalHome />;
+  if (isHod(user)) return <HodHome />;
+  if (isNonTeachingStaff(user)) return <StaffHome />;
+  return <FacultyHome />;
 }
 function FacultyHome() {
   const router = useRouter();

@@ -31,7 +31,12 @@ export function Topbar() {
           Campus<Text style={styles.brandAccent}>HR</Text>
         </Text>
         <Text style={styles.subtitle}>
-          JCET, Hubballi{user?.role === 'HOD' ? ' · HOD' : ''}
+          JCET, Hubballi
+          {user?.role === 'HOD'
+            ? ' · HOD'
+            : user?.role === 'Principal'
+              ? ' · Principal'
+              : ''}
         </Text>
       </View>
       <View style={styles.actions}>

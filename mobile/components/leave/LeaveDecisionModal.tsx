@@ -5,6 +5,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
@@ -63,7 +64,7 @@ export function LeaveDecisionModal({
   const reduceMotion = useReducedMotion();
   const { fontScale } = useWindowDimensions();
   const { user } = useAuth();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const [choice, setChoice] = useState<
     'APPROVE' | 'RECOMMEND' | 'RECOMMEND_COVERAGE' | 'REJECT' | null
   >(null);
@@ -130,9 +131,9 @@ export function LeaveDecisionModal({
   if (!request) return null;
   const isReject = choice === 'REJECT';
   const isFinalAuthority =
-    user?.role === 'PRINCIPAL' ||
-    user?.role === 'HR_ADMIN' ||
-    user?.role === 'HR' ||
+    user?.role === 'Principal' ||
+    user?.role === 'HR Admin' ||
+    user?.role === 'Super Admin' ||
     user?.permissions.includes('leave.approve.all');
 
   const canDecide =

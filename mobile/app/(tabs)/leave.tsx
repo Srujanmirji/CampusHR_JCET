@@ -31,8 +31,15 @@ import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { LeaveApplyModal } from '../../components/leave/LeaveApplyModal';
 import { LeaveDecisionModal } from '../../components/leave/LeaveDecisionModal';
 import { useAuth } from '../../lib/auth-context';
+import { Alert } from '../../lib/dialogs';
 import { canReadHome, campusClock, homeUnavailable } from '../../lib/home-api';
+import { isExecutiveRole, isHod } from '../../lib/roles';
 import { getSession } from '../../lib/session';
+import {
+  fetchOnDutyRequests,
+  reviewOnDuty,
+  type MobileOnDutyRequest,
+} from '../../lib/on-duty-api';
 import {
   cancelLeaveRequest,
   getLeaveBalances,
@@ -42,6 +49,11 @@ import {
   uncertainLeaveWrite,
   type LeaveRequestDto,
 } from '../../lib/leave-api';
+import {
+  getDepartmentAttendanceCorrections,
+  reviewAttendanceCorrection,
+  type Correction,
+} from '../../lib/attendance-api';
 import { CoveragePanel } from '../../components/substitution/CoveragePanel';
 import { coverageUnavailable } from '../../lib/substitution-api';
 import { WebTopbar } from '../../components/layout/WebTopbar';
@@ -73,47 +85,47 @@ function LeaveRecords({
   const [search, setSearch] = useState('');
   const client = useQueryClient();
   const path = usePathname();
-  const params = useLocalSearchParams<{ personal?: string }>();
+  const params = useLocalSearchParams<{ personal?: string; category?: string }>();
   const inApprovals = path.endsWith('/approvals');
   const unavailable = homeUnavailable(user, token, 'leave.read');
   const live = !!user && !!token && !token.startsWith('demo-');
+  const hodApprover = live && isHod(user) && user.departmentId !== null;
+  const executiveApprover = live && isExecutiveRole(user);
+  const canApproveCorrections =
+    live && canReadHome(user, 'attendance_correction.approve');
   const approvals =
     live &&
-    user.role === 'HOD' &&
-    user.departmentId !== null &&
-    canReadHome(user, 'leave.read') &&
-    canReadHome(user, 'leave.approve');
+    (hodApprover || executiveApprover) &&
+    (canReadHome(user, 'leave.approve') ||
+      canReadHome(user, 'on_duty.approve'));
   const [tab, setTab] = useState<'mine' | 'approvals' | 'coverage'>(
     inApprovals && approvals && params.personal !== '1' ? 'approvals' : 'mine',
   );
   const canCover = !coverageUnavailable(user, token);
+  const initialCategory =
+    params.category === 'ATTENDANCE' || params.category === 'OOD'
+      ? params.category
+      : 'LEAVE';
   const [approvalCategory, setApprovalCategory] = useState<
     'LEAVE' | 'ATTENDANCE' | 'OOD'
-  >('LEAVE');
+  >(initialCategory);
+
+  useEffect(() => {
+    if (
+      params.category === 'LEAVE' ||
+      params.category === 'ATTENDANCE' ||
+      params.category === 'OOD'
+    ) {
+      setApprovalCategory(params.category);
+    }
+  }, [params.category]);
   const [approvalFilter, setApprovalFilter] = useState('PENDING');
-  const [attendanceCorrections, setAttendanceCorrections] = useState([
-    {
-      id: 'att-corr-1',
-      faculty: 'Prof. Asha Patil',
-      employeeCode: 'JCET-CSE-021',
-      date: '2026-10-22',
-      currentRecord: '09:12 AM – Not recorded',
-      requestedCorrection: '09:12 AM – 04:45 PM · Present',
-      reason:
-        'Evening DBMS lab session extended for VTU internal assessment viva.',
-      status: 'PENDING' as 'PENDING' | 'APPROVED' | 'REJECTED',
-    },
-    {
-      id: 'att-corr-2',
-      faculty: 'Dr. Rahul Deshpande',
-      employeeCode: 'JCET-CSE-014',
-      date: '2026-10-19',
-      currentRecord: 'Not recorded',
-      requestedCorrection: '09:00 AM – 04:30 PM · Official Duty',
-      reason: 'Deputed for VTU BoS syllabus review meeting at Belagavi.',
-      status: 'APPROVED' as 'PENDING' | 'APPROVED' | 'REJECTED',
-    },
-  ]);
+  const [reviewingCorrectionId, setReviewingCorrectionId] = useState<
+    string | null
+  >(null);
+  const [reviewingOnDutyId, setReviewingOnDutyId] = useState<string | null>(
+    null,
+  );
   const [year, setYear] = useState(String(campusClock().year));
   const validYear = /^20\d{2}$/.test(year) || year === '2100';
   const [filter, setFilter] = useState('ALL');
@@ -160,21 +172,71 @@ function LeaveRecords({
           : { status: approvalFilter },
       );
       if (
-        records.some(
-          (r) =>
-            (approvalFilter === 'PENDING' &&
-              r.employee.id === user?.employeeId) ||
-            r.department.id !== user?.departmentId ||
-            (approvalFilter === 'PENDING' &&
-              (r.pendingRole !== 'HOD' || r.status !== 'PENDING')),
-        )
+        records.some((r) => {
+          if (
+            approvalFilter === 'PENDING' &&
+            r.employee.id === user?.employeeId
+          ) {
+            return true;
+          }
+          if (hodApprover && r.department.id !== user?.departmentId) {
+            return true;
+          }
+          if (
+            approvalFilter === 'PENDING' &&
+            (r.status !== 'PENDING' ||
+              (hodApprover && r.pendingRole !== 'HOD') ||
+              (executiveApprover &&
+                r.pendingRole !== user?.role &&
+                !user?.permissions.includes('leave.approve.all')))
+          ) {
+            return true;
+          }
+          return false;
+        })
       )
         throw new Error(
-          'The approval queue returned requests outside your department or step.',
+          'The approval queue returned requests outside your scope or step.',
         );
       return records.filter((r) => r.employee.id !== user?.employeeId);
     },
-    enabled: approvals,
+    enabled: approvals && canReadHome(user, 'leave.approve'),
+  });
+
+  const onDutyQueue = useQuery({
+    queryKey: ['on-duty', user?.id, 'approvals-queue', approvalFilter],
+    queryFn: () =>
+      fetchOnDutyRequests({
+        view: 'approvals-queue',
+        status:
+          approvalFilter === 'PENDING'
+            ? executiveApprover
+              ? 'RECOMMENDED'
+              : 'PENDING'
+            : approvalFilter,
+        pageSize: 50,
+      }),
+    enabled:
+      approvals &&
+      approvalCategory === 'OOD' &&
+      canReadHome(user, 'on_duty.approve'),
+    staleTime: 30_000,
+  });
+
+  const departmentCorrections = useQuery({
+    queryKey: [
+      'attendance',
+      'department-corrections',
+      user?.id,
+      approvalFilter,
+    ],
+    queryFn: () =>
+      getDepartmentAttendanceCorrections(user, token, {
+        status: approvalFilter as 'PENDING' | 'APPROVED' | 'REJECTED',
+      }),
+    enabled:
+      approvals && canApproveCorrections && approvalCategory === 'ATTENDANCE',
+    staleTime: 30_000,
   });
 
   const refresh = useCallback(
@@ -182,9 +244,86 @@ function LeaveRecords({
       Promise.all([
         client.invalidateQueries({ queryKey: ['leave', user?.id] }),
         client.invalidateQueries({ queryKey: ['coverage', user?.id] }),
+        client.invalidateQueries({ queryKey: ['on-duty', user?.id] }),
+        client.invalidateQueries({ queryKey: ['principal', user?.id] }),
+        client.invalidateQueries({
+          queryKey: ['attendance', 'department-corrections'],
+        }),
       ]),
     [client, user?.id],
   );
+
+  function handleReviewOnDuty(
+    od: MobileOnDutyRequest,
+    decision: 'RECOMMEND' | 'APPROVE' | 'REJECT',
+  ) {
+    if (reviewingOnDutyId) return;
+    const actionLabel =
+      decision === 'APPROVE'
+        ? 'Approve'
+        : decision === 'RECOMMEND'
+          ? 'Recommend'
+          : 'Reject';
+    const empName = od.employee
+      ? `${od.employee.firstName} ${od.employee.lastName}`.trim()
+      : 'Faculty';
+    Alert.alert(
+      `${actionLabel} On-Duty?`,
+      `Confirm ${actionLabel.toLowerCase()} for ${empName} — "${od.title}" (${od.totalDays}d)?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: actionLabel,
+          style: decision === 'REJECT' ? 'destructive' : 'default',
+          onPress: () => {
+            void (async () => {
+              setReviewingOnDutyId(od.id);
+              setNotice('');
+              try {
+                await reviewOnDuty(od.id, { decision, note: null });
+                setNotice(
+                  `${actionLabel}d On-Duty request for ${empName}.`,
+                );
+                void refresh();
+              } catch (err: any) {
+                setNotice(
+                  err?.message ||
+                  `Failed to ${actionLabel.toLowerCase()} On-Duty request.`,
+                );
+              } finally {
+                setReviewingOnDutyId(null);
+              }
+            })();
+          },
+        },
+      ],
+    );
+  }
+
+  async function handleReviewCorrection(
+    corr: Correction,
+    status: 'APPROVED' | 'REJECTED',
+  ) {
+    if (reviewingCorrectionId) return;
+    setReviewingCorrectionId(corr.id);
+    setNotice('');
+    try {
+      await reviewAttendanceCorrection(user, token, corr.id, { status });
+      const empName = corr.employee
+        ? `${corr.employee.firstName} ${corr.employee.lastName}`.trim()
+        : 'Faculty';
+      setNotice(
+        `${status === 'APPROVED' ? 'Approved' : 'Rejected'} attendance correction for ${empName}.`,
+      );
+      void client.invalidateQueries({
+        queryKey: ['attendance', 'department-corrections'],
+      });
+    } catch (err: any) {
+      setNotice(err?.message || `Failed to ${status.toLowerCase()} correction.`);
+    } finally {
+      setReviewingCorrectionId(null);
+    }
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -309,14 +448,18 @@ function LeaveRecords({
     );
   });
 
-  const visibleCorrections = attendanceCorrections.filter((corr) => {
-    if (corr.status !== approvalFilter) return false;
+  const visibleCorrections = (
+    departmentCorrections.data?.data ?? []
+  ).filter((corr) => {
     const needle = search.trim().toLocaleLowerCase();
-    return (
-      !needle ||
-      [corr.faculty, corr.employeeCode, corr.reason, corr.date].some((val) =>
-        val.toLocaleLowerCase().includes(needle),
-      )
+    if (!needle) return true;
+    const facultyName = corr.employee
+      ? `${corr.employee.firstName} ${corr.employee.lastName}`
+      : '';
+    const empCode = corr.employee?.employeeCode ?? '';
+    const deptCode = corr.employee?.department?.code ?? '';
+    return [facultyName, empCode, deptCode, corr.reason, corr.date].some(
+      (val) => val.toLocaleLowerCase().includes(needle),
     );
   });
 
@@ -614,8 +757,10 @@ function LeaveRecords({
                 label="Approval category"
                 options={[
                   { value: 'LEAVE', label: 'Leave' },
-                  { value: 'ATTENDANCE', label: 'Attendance' },
-                  { value: 'OOD', label: 'OOD' },
+                  ...(canApproveCorrections
+                    ? [{ value: 'ATTENDANCE', label: 'Attendance' }]
+                    : []),
+                  { value: 'OOD', label: 'On-Duty' },
                 ]}
                 value={approvalCategory}
                 onChange={(val) =>
@@ -623,7 +768,7 @@ function LeaveRecords({
                 }
               />
               <SegmentedControl
-                label="Filter department requests"
+                label="Filter approval requests"
                 options={[
                   { value: 'PENDING', label: 'Pending' },
                   { value: 'APPROVED', label: 'Approved' },
@@ -642,9 +787,139 @@ function LeaveRecords({
           )}
 
           {/* Request List */}
-          {!personal && approvals && approvalCategory === 'ATTENDANCE' ? (
+          {!personal && approvals && approvalCategory === 'OOD' ? (
             <View style={styles.requestList}>
-              {visibleCorrections.length === 0 ? (
+              {onDutyQueue.isPending ? (
+                <View style={styles.empty}>
+                  <Text style={styles.subtitle}>
+                    Loading On-Duty requests…
+                  </Text>
+                </View>
+              ) : onDutyQueue.isError ? (
+                <View style={styles.empty}>
+                  <Text
+                    style={[styles.subtitle, { color: theme.colors.coralInk }]}
+                  >
+                    {onDutyQueue.error?.message ||
+                      'Could not load On-Duty requests.'}
+                  </Text>
+                  <Button
+                    variant="outline"
+                    onPress={() => void onDutyQueue.refetch()}
+                    style={{ marginTop: theme.spacing.sm }}
+                  >
+                    Retry
+                  </Button>
+                </View>
+              ) : (onDutyQueue.data?.data ?? []).length === 0 ? (
+                <View style={styles.empty}>
+                  <Icon
+                    name="workload"
+                    color={theme.colors.mintInk}
+                    size={32}
+                  />
+                  <Text style={styles.sectionTitle}>You’re up to date</Text>
+                  <Text style={styles.subtitle}>
+                    No On-Duty requests match this status.
+                  </Text>
+                </View>
+              ) : (
+                (onDutyQueue.data?.data ?? [])
+                  .filter((od) => {
+                    const needle = search.trim().toLocaleLowerCase();
+                    if (!needle) return true;
+                    const name = od.employee
+                      ? `${od.employee.firstName} ${od.employee.lastName}`
+                      : '';
+                    return [name, od.title, od.venue].some((v) =>
+                      v.toLocaleLowerCase().includes(needle),
+                    );
+                  })
+                  .map((od) => {
+                    const facultyName = od.employee
+                      ? `${od.employee.firstName} ${od.employee.lastName}`.trim()
+                      : 'Faculty Member';
+                    const deptCode = od.employee?.department?.code ?? 'JCET';
+                    const canAct =
+                      (hodApprover && od.status === 'PENDING') ||
+                      (executiveApprover &&
+                        (od.status === 'PENDING' ||
+                          od.status === 'RECOMMENDED'));
+                    const isBusy = reviewingOnDutyId === od.id;
+                    return (
+                      <View key={od.id} style={styles.requestRow}>
+                        <FacultyInitials name={facultyName} />
+                        <View style={styles.requestBody}>
+                          <View style={styles.requestMeta}>
+                            <Text style={[styles.requestTitle, styles.grow]}>
+                              {facultyName}
+                            </Text>
+                            <OfficialDutyBadge />
+                          </View>
+                          <Text style={styles.caption}>
+                            {deptCode} · {od.status} · {od.startDate.slice(0, 10)}{' '}
+                            to {od.endDate.slice(0, 10)} ({od.totalDays}d)
+                          </Text>
+                          <Text style={[styles.text, { fontWeight: '600' }]}>
+                            {od.title} · {od.venue}
+                          </Text>
+                          <Text style={styles.caption}>{od.description}</Text>
+                          {canAct && (
+                            <View style={styles.rowActions}>
+                              <Button
+                                variant="primary"
+                                disabled={!!reviewingOnDutyId}
+                                loading={isBusy}
+                                onPress={() =>
+                                  handleReviewOnDuty(
+                                    od,
+                                    executiveApprover ? 'APPROVE' : 'RECOMMEND',
+                                  )
+                                }
+                              >
+                                {executiveApprover ? 'Approve' : 'Recommend'}
+                              </Button>
+                              <Button
+                                variant="outline"
+                                disabled={!!reviewingOnDutyId}
+                                loading={isBusy}
+                                onPress={() => handleReviewOnDuty(od, 'REJECT')}
+                              >
+                                Reject
+                              </Button>
+                            </View>
+                          )}
+                        </View>
+                      </View>
+                    );
+                  })
+              )}
+            </View>
+          ) : !personal && approvals && approvalCategory === 'ATTENDANCE' ? (
+            <View style={styles.requestList}>
+              {departmentCorrections.isPending ? (
+                <View style={styles.empty}>
+                  <Text style={styles.subtitle}>
+                    Loading attendance corrections…
+                  </Text>
+                </View>
+              ) : departmentCorrections.isError ? (
+                <View style={styles.empty}>
+                  <Text
+                    style={[styles.subtitle, { color: theme.colors.coralInk }]}
+                  >
+                    {departmentCorrections.error?.message ||
+                      'Could not load attendance corrections.'}
+                  </Text>
+                  <Button
+                    variant="outline"
+                    onPress={() => void departmentCorrections.refetch()}
+                    style={{ marginTop: theme.spacing.sm }}
+                  >
+                    Retry
+                  </Button>
+                </View>
+              ) : visibleCorrections.length === 0 ? (
                 <View style={styles.empty}>
                   <Icon
                     name="attendance"
@@ -657,67 +932,80 @@ function LeaveRecords({
                   </Text>
                 </View>
               ) : (
-                visibleCorrections.map((corr) => (
-                  <View key={corr.id} style={styles.requestRow}>
-                    <FacultyInitials name={corr.faculty} />
-                    <View style={styles.requestBody}>
-                      <View style={styles.requestMeta}>
-                        <Text style={[styles.requestTitle, styles.grow]}>
-                          {corr.faculty}
-                        </Text>
-                        <LeaveStatus status={corr.status} />
-                      </View>
-                      <Text style={styles.caption}>
-                        CSE · {corr.employeeCode} · {corr.date}
-                      </Text>
-                      <Text style={styles.text}>
-                        Current record: {corr.currentRecord}
-                      </Text>
-                      <Text style={[styles.text, { fontWeight: '600' }]}>
-                        Requested correction: {corr.requestedCorrection}
-                      </Text>
-                      <Text style={styles.caption}>{corr.reason}</Text>
-                      {corr.status === 'PENDING' && (
-                        <View style={styles.rowActions}>
-                          <Button
-                            variant="primary"
-                            onPress={() => {
-                              setAttendanceCorrections((prev) =>
-                                prev.map((item) =>
-                                  item.id === corr.id
-                                    ? { ...item, status: 'APPROVED' }
-                                    : item,
-                                ),
-                              );
-                              setNotice(
-                                `Approved attendance correction for ${corr.faculty}.`,
-                              );
-                            }}
-                          >
-                            Approve
-                          </Button>
-                          <Button
-                            variant="outline"
-                            onPress={() => {
-                              setAttendanceCorrections((prev) =>
-                                prev.map((item) =>
-                                  item.id === corr.id
-                                    ? { ...item, status: 'REJECTED' }
-                                    : item,
-                                ),
-                              );
-                              setNotice(
-                                `Rejected attendance correction for ${corr.faculty}.`,
-                              );
-                            }}
-                          >
-                            Reject
-                          </Button>
+                visibleCorrections.map((corr) => {
+                  const facultyName = corr.employee
+                    ? `${corr.employee.firstName} ${corr.employee.lastName}`.trim()
+                    : 'Faculty Member';
+                  const empCode = corr.employee?.employeeCode ?? '—';
+                  const deptCode = corr.employee?.department?.code ?? 'JCET';
+                  const dateStr = corr.date.slice(0, 10);
+                  const inTime = corr.requestedCheckIn
+                    ? new Date(corr.requestedCheckIn).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      timeZone: 'UTC',
+                    })
+                    : 'None';
+                  const outTime = corr.requestedCheckOut
+                    ? new Date(corr.requestedCheckOut).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      timeZone: 'UTC',
+                    })
+                    : 'None';
+                  const reqDesc = `${inTime} – ${outTime} · ${corr.requestedStatus.replaceAll('_', ' ')}`;
+                  const isBusy = reviewingCorrectionId === corr.id;
+
+                  return (
+                    <View key={corr.id} style={styles.requestRow}>
+                      <FacultyInitials name={facultyName} />
+                      <View style={styles.requestBody}>
+                        <View style={styles.requestMeta}>
+                          <Text style={[styles.requestTitle, styles.grow]}>
+                            {facultyName}
+                          </Text>
+                          <LeaveStatus status={corr.status} />
                         </View>
-                      )}
+                        <Text style={styles.caption}>
+                          {deptCode} · {empCode} · {dateStr}
+                        </Text>
+                        <Text style={[styles.text, { fontWeight: '600' }]}>
+                          Requested correction: {reqDesc}
+                        </Text>
+                        <Text style={styles.caption}>{corr.reason}</Text>
+                        {corr.reviewNote && (
+                          <Text style={styles.caption}>
+                            HR/HOD note: {corr.reviewNote}
+                          </Text>
+                        )}
+                        {corr.status === 'PENDING' && (
+                          <View style={styles.rowActions}>
+                            <Button
+                              variant="primary"
+                              disabled={!!reviewingCorrectionId}
+                              loading={isBusy}
+                              onPress={() =>
+                                void handleReviewCorrection(corr, 'APPROVED')
+                              }
+                            >
+                              Approve
+                            </Button>
+                            <Button
+                              variant="outline"
+                              disabled={!!reviewingCorrectionId}
+                              loading={isBusy}
+                              onPress={() =>
+                                void handleReviewCorrection(corr, 'REJECTED')
+                              }
+                            >
+                              Reject
+                            </Button>
+                          </View>
+                        )}
+                      </View>
                     </View>
-                  </View>
-                ))
+                  );
+                })
               )}
             </View>
           ) : (

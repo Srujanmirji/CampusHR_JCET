@@ -8,6 +8,7 @@ import { homeUnavailable, canReadHome } from '../../lib/home-api';
 import {
   categorySchema,
   documentPreview,
+  getDocumentExpiryInfo,
   listOwnDocuments,
   uploadOwnDocument,
   uploadSchema,
@@ -407,11 +408,64 @@ export function DocumentsPanel() {
                 {!!row.reviewNote && (
                   <Text style={styles.text}>HR note: {row.reviewNote}</Text>
                 )}
-                {!!row.expiryDate && (
-                  <Text style={styles.text}>
-                    Expires: {row.expiryDate.slice(0, 10)}
-                  </Text>
-                )}
+                {(() => {
+                  const expiry = getDocumentExpiryInfo(row.expiryDate);
+                  const badgeColors =
+                    expiry.status === 'EXPIRED'
+                      ? {
+                          bg: theme.colors.coralContainer,
+                          ink: theme.colors.coralInk,
+                        }
+                      : expiry.status === 'EXPIRING_SOON'
+                        ? {
+                            bg: theme.colors.amberContainer,
+                            ink: theme.colors.amberInk,
+                          }
+                        : expiry.status === 'VALID'
+                          ? {
+                              bg: theme.colors.mintContainer,
+                              ink: theme.colors.mintInk,
+                            }
+                          : {
+                              bg: theme.colors.muted,
+                              ink: theme.colors.mutedForeground,
+                            };
+                  return (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: theme.spacing.sm,
+                      }}
+                    >
+                      <View
+                        accessibilityLabel={`Expiry status: ${expiry.label}`}
+                        style={{
+                          backgroundColor: badgeColors.bg,
+                          paddingHorizontal: theme.spacing.sm,
+                          paddingVertical: 2,
+                          borderRadius: theme.radius.status,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: theme.typography.caption,
+                            fontWeight: '600',
+                            color: badgeColors.ink,
+                          }}
+                        >
+                          {expiry.label}
+                        </Text>
+                      </View>
+                      <Text style={styles.text}>
+                        {expiry.formattedDate
+                          ? `Expires: ${expiry.formattedDate}`
+                          : 'No expiry date set'}
+                      </Text>
+                    </View>
+                  );
+                })()}
                 <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
                   <Button
                     variant="outline"

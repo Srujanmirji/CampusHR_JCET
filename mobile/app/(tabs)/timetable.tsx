@@ -11,14 +11,20 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useFocusEffect } from 'expo-router';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { Icon } from '../../components/ui/Icon';
 import { selectionFeedback } from '../../lib/feedback';
 import { Button } from '../../components/ui/Button';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { useAuth } from '../../lib/auth-context';
-import { campusClock, homeUnavailable } from '../../lib/home-api';
+import { campusClock, canReadHome, homeUnavailable } from '../../lib/home-api';
+import {
+  getCalendarOverview,
+  mergeUpcomingCalendarItems,
+} from '../../lib/calendar-api';
+import { canSeeTimetableTab } from '../../lib/roles';
 import {
   classStatus,
   getDatedDuties,
@@ -43,6 +49,7 @@ const label = (value: string, options: Intl.DateTimeFormatOptions) =>
   });
 
 export default function TimetableScreen() {
+  const router = useRouter();
   const { user, accessToken } = useAuth();
   const { width, fontScale } = useWindowDimensions();
   const isTablet = width >= 768;
@@ -56,6 +63,8 @@ export default function TimetableScreen() {
   const [focusedDate, setFocusedDate] = useState<string | null>(null);
   const dates = weekDates(clock.date, offset);
   const date = view === 'TODAY' ? clock.date : dates[selected];
+  const timetableAllowed = canSeeTimetableTab(user);
+  const live = !!user && !!accessToken && !accessToken.startsWith('demo-');
   const unavailable = homeUnavailable(user, accessToken, 'timetable.read');
   const dutiesUnavailable = homeUnavailable(
     user,
@@ -64,11 +73,15 @@ export default function TimetableScreen() {
   );
 
   const refresh = useCallback(() => {
+    if (!timetableAllowed) return;
     setClock(campusClock());
     void client.invalidateQueries({ queryKey: ['schedule', user?.id] });
     void client.invalidateQueries({ queryKey: ['dated-duties', user?.id] });
     void client.invalidateQueries({ queryKey: ['home', user?.id, 'schedule'] });
-  }, [client, user?.id]);
+    void client.invalidateQueries({
+      queryKey: ['academic-calendar', 'overview', user?.id],
+    });
+  }, [client, timetableAllowed, user?.id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -90,7 +103,7 @@ export default function TimetableScreen() {
   const regular = useQuery({
     queryKey: ['schedule', user?.id, date],
     queryFn: () => getOwnSchedule(user, accessToken, date),
-    enabled: !unavailable,
+    enabled: timetableAllowed && !unavailable,
     retry: false,
     staleTime: 30_000,
   });
@@ -98,10 +111,29 @@ export default function TimetableScreen() {
   const duties = useQuery({
     queryKey: ['dated-duties', user?.id, clock.date],
     queryFn: () => getDatedDuties(user, accessToken),
-    enabled: !unavailable && !dutiesUnavailable,
+    enabled: timetableAllowed && !unavailable && !dutiesUnavailable,
     retry: false,
     staleTime: 30_000,
   });
+
+  const calendarOverview = useQuery({
+    queryKey: ['academic-calendar', 'overview', user?.id],
+    queryFn: getCalendarOverview,
+    enabled:
+      timetableAllowed &&
+      live &&
+      canReadHome(user, 'academic_calendar.read'),
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const upcomingCalendarItems = mergeUpcomingCalendarItems(
+    calendarOverview.data,
+  );
+
+  if (!timetableAllowed) {
+    return <Redirect href="/(tabs)" />;
+  }
 
   let dutyError = duties.error;
   let entries = regular.data?.entries ?? [];
@@ -518,6 +550,69 @@ export default function TimetableScreen() {
               </View>
             </View>
           </View>
+
+          <View style={isTablet ? styles.tabletInspectorColumn : undefined}>
+            <View style={styles.card}>
+              <View style={styles.bentoRow}>
+                <View style={[styles.heading, { flex: 1 }]}>
+                  <Text style={styles.sectionTitle}>Academic Calendar</Text>
+                  <Text style={styles.supporting}>
+                    {calendarOverview.data?.currentSemester
+                      ? `${calendarOverview.data.currentSemester.name}${calendarOverview.data.currentAcademicYear ? ` · ${calendarOverview.data.currentAcademicYear.name}` : ''} · ${calendarOverview.data.semesterWorkingDays} working days`
+                      : calendarOverview.data?.currentAcademicYear
+                        ? `${calendarOverview.data.currentAcademicYear.name} · Upcoming holidays and events`
+                        : 'Institutional holidays, exams and academic events.'}
+                  </Text>
+                </View>
+                <Button
+                  variant="outline"
+                  onPress={() => router.push('/calendar' as any)}
+                >
+                  Full Calendar
+                </Button>
+              </View>
+              {calendarOverview.isPending ? (
+                <Skeleton label="Loading academic calendar" />
+              ) : calendarOverview.isError ? (
+                <View style={styles.bentoItem}>
+                  <Text accessibilityRole="alert" style={styles.error}>
+                    {calendarOverview.error instanceof Error
+                      ? calendarOverview.error.message
+                      : 'Could not load academic calendar.'}
+                  </Text>
+                  <Button
+                    variant="outline"
+                    onPress={() => void calendarOverview.refetch()}
+                  >
+                    Retry
+                  </Button>
+                </View>
+              ) : upcomingCalendarItems.length === 0 ? (
+                <Text style={styles.supporting}>
+                  No upcoming academic calendar events scheduled.
+                </Text>
+              ) : (
+                upcomingCalendarItems.map((item) => (
+                  <View key={item.id} style={styles.bentoRow}>
+                    <View style={[styles.heading, { flex: 1 }]}>
+                      <Text style={styles.code}>{item.title}</Text>
+                      <Text style={styles.detail}>
+                        {label(item.date.slice(0, 10), {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })}{' '}
+                        · {item.isWorkingDay ? 'Working day' : 'Non-working day'}
+                      </Text>
+                    </View>
+                    <View style={styles.calendarBadge}>
+                      <Text style={styles.calendarBadgeText}>{item.badge}</Text>
+                    </View>
+                  </View>
+                ))
+              )}
+            </View>
+          </View>
         </View>
       )}
     </ScreenContainer>
@@ -744,11 +839,40 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#1D1D1F',
   },
+  bentoItem: {
+    backgroundColor: '#F5F5F7',
+    padding: 12,
+    borderRadius: 12,
+    gap: 4,
+  },
+  bentoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(15, 23, 42, 0.08)',
+  },
+  calendarBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    backgroundColor: '#EFF6FF',
+  },
+  calendarBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#0071E3',
+  },
   tabletSplit: {
     flexDirection: 'row',
     gap: 16,
   },
   tabletScheduleColumn: {
     flex: 3,
+  },
+  tabletInspectorColumn: {
+    flex: 2,
+    gap: 16,
   },
 });

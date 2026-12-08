@@ -73,3 +73,44 @@ See [Profile evidence and limits](../mobile/ios-docs/PROFILE_AND_DOCUMENTS.md).
 - [x] Verify cross-account updates and conflict/unknown-outcome handling (IOS-008); physical cross-device testing remains IOS-013
 
 See [substitution integration](../mobile/ios-docs/SUBSTITUTION.md) for verification and remaining limits.
+
+## MB-010 Role-Based Navigation & Principal Experience (Phase 2 Parity)
+
+- [x] Canonical role helpers matching `backend/src/modules/auth/permissions.ts` (`mobile/lib/roles.ts`)
+- [x] Role-specific Home screens (`PrincipalHome`, `HodHome`, `FacultyHome`, `StaffHome`)
+- [x] Role-gated bottom tabs and deep-link redirects (`Faculty`, `HOD`, `Principal`, `Non-Teaching Staff`)
+- [x] Principal executive summary API (`GET /api/v1/reports/summary`), leave escalation queue, and On-Duty sanction workflow
+- [x] Automated unit tests (`mobile/checks/role-navigation-phase2.test.mjs`); physical-device UI walkthrough remains pending (IOS-013)
+
+## MB-011 Live Academic Calendar & HOD Action Queues (Phase 3 Parity)
+
+- [x] Replace hardcoded VTU calendar in `app/(tabs)/timetable.tsx` with `GET /api/v1/academic-calendar/overview` (`getCalendarOverview`, `mergeUpcomingCalendarItems`)
+- [x] Replace hardcoded attendance correction count in `components/home/HodHome.tsx` with real department pending corrections (`getDepartmentAttendanceCorrections`)
+- [x] Add HOD Action Center queues for Leave, Attendance Corrections, On-Duty recommendations, Submitted Work Assignments (`fetchWorkAssignments`), and Faculty Substitution coverage
+- [x] Deep-link query params for `app/work-assignments.tsx` (`view`, `status`) and `app/(tabs)/leave.tsx` (`category`) + focus/foreground refresh
+- [x] Automated unit tests (`mobile/checks/calendar-hod-phase3.test.mjs`); physical-device UI walkthrough remains pending (IOS-013)
+
+## MB-012 Refinement, TypeScript, Document Expiry & Notification Routing (Phase 4)
+
+- [x] Resolve all mobile TypeScript errors (`types/react-native-safe-area-context.d.ts`, `types/expo-router-routes.d.ts`, `timetable.tsx` style fixes) — `npm --prefix mobile run typecheck` passes with 0 errors
+- [x] Document expiry status indicators (`Valid`, `Expiring Soon` <=30d UTC, `Expired`, `No Expiry Date`) in `lib/documents-api.ts` and `components/profile/DocumentsPanel.tsx`
+- [x] Notification deep-link routing (`homeNotificationRoute` & `NotificationRoute` in `lib/home-api.ts`, `lib/push-sync.ts`, `lib/push-context.tsx`, `app/notifications.tsx`) covering Leave, Attendance, On-Duty, Exam Duty, Work Assignments, Documents, Substitution, Timetable, Academic Calendar, Circulars, and role/permission guards
+- [x] Automated Phase 4 test suite (`mobile/checks/phase4-expiry-notifications-hod.test.mjs`) and supported `npm --prefix mobile test` script (29/29 passing)
+- [x] Metro JS bundle export verified in a clean `!`-free Windows path (`C:\Projects\CampusHR_JCET`); physical-device QA (`IOS-012`/`IOS-013`) remains open
+
+## MB-013 Final Testing, Bundle Verification & Release Readiness (Phase 5)
+
+- [x] Clean Windows clone without `!` (`C:\Projects\CampusHR_JCET`, `npm ci`) resolves monorepo `expo-router/entry` and exports Android (`1886` modules, `5.5MB` `.hbc`) and iOS (`1863` modules, `5.4MB` `.hbc`) Hermes bundles cleanly via `npx expo export --platform android --platform ios`
+- [x] Automated verification: `npm --prefix mobile run typecheck` (0 errors), `npm --prefix mobile test` (29/29 passed), `npm --prefix backend test` (143/143 passed with `backend/.env`)
+- [x] `expo-doctor` and build prerequisite audit: `20/20` checks pass after `npx expo install --fix` (SDK 58 minor/patch alignment) and removing deprecated top-level `splash` key from `mobile/app.json`
+- [x] Generate internal staging APK via EAS (`eas build --platform android --profile staging-apk` — Build ID `a68f84df-9a1b-4bb6-a431-36cec8a75c54`, `versionCode` `7`, `in.jcet.campushr`, APK artifact published)
+- [ ] Complete physical-device QA (`IOS-012`/`IOS-013`) using the generated staging APK
+
+## MB-014 CampusHR Branding, Dependency Alignment & Staging APK Release
+
+- [x] Integrate CampusHR branding assets (`mobile/assets/campushr-icon.png`, `1024x1024` `icon.png`, `1024x1024` safe-zone `adaptive-icon.png` with `#0B0456` background, and separate `splash-icon.png` via `expo-splash-screen` plugin) while preserving existing `jcet-*.png` assets
+- [x] Update `mobile/app.json` (`icon`, `android.adaptiveIcon`, `expo-splash-screen` plugin) and `.easignore` (exclude heavy `design/` mockups while retaining `design/mobile-v2/tokens.json` for Metro bundling)
+- [x] Align Expo SDK 58 dependencies (`npx expo install --fix`) so `npx expo-doctor` passes `20/20` checks
+- [x] Verify Railway staging HTTPS connectivity (`https://campushr-jcet-staging.up.railway.app/api/v1/health` HTTP 200, `/ready` HTTP 200, `/auth/me` HTTP 401, `POST /auth/login` HTTP 400) and release-mode demo fallback guard
+- [x] Build installable Android APK via EAS (`a68f84df-9a1b-4bb6-a431-36cec8a75c54`, `version` `0.1.0`, `versionCode` `7`, `staging-apk`)
+- [ ] Physical Android device verification (launcher icon, splash screen, login/logout, role dashboards, workflows, deep links, documents, push notifications)
