@@ -54,7 +54,6 @@ export default function TimetableScreen() {
     weekDates(clock.date).indexOf(clock.date),
   );
   const [focusedDate, setFocusedDate] = useState<string | null>(null);
-  const [swapRequested, setSwapRequested] = useState(false);
   const dates = weekDates(clock.date, offset);
   const date = view === 'TODAY' ? clock.date : dates[selected];
   const unavailable = homeUnavailable(user, accessToken, 'timetable.read');
@@ -522,46 +521,6 @@ export default function TimetableScreen() {
 
           <View style={isTablet ? styles.tabletInspectorColumn : undefined}>
             <View style={styles.card}>
-              <View style={styles.bentoHeader}>
-                <View style={styles.heading}>
-                  <Text style={styles.sectionTitle}>Mutual Class Swap</Text>
-                  <Text style={styles.supporting}>
-                    Exchange a lecture period with a departmental peer without
-                    using casual leave.
-                  </Text>
-                </View>
-                <Button
-                  variant="secondary"
-                  accessibilityLabel={
-                    swapRequested
-                      ? 'Withdraw peer period swap proposal'
-                      : 'Propose peer period swap'
-                  }
-                  onPress={() => {
-                    selectionFeedback();
-                    setSwapRequested((prev) => !prev);
-                  }}
-                >
-                  {swapRequested ? 'Swap Proposed' : 'Propose Swap'}
-                </Button>
-              </View>
-              <View style={styles.bentoItem}>
-                <Text style={styles.code}>
-                  Prof. Asha Patil ⇄ Prof. Priya Kulkarni
-                </Text>
-                <Text style={styles.subject}>
-                  BCS501 Mon P2 (10:00) ⇄ BCS502 Wed P4 (12:00) · CSE-5A · Room
-                  204
-                </Text>
-                <Text style={styles.detail}>
-                  {swapRequested
-                    ? 'Your additional Fri P3 ⇄ Tue P2 swap proposal is queued for HOD review'
-                    : 'Approved by HOD · Zero leave balance deduction'}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.card}>
               <View style={styles.heading}>
                 <Text style={styles.sectionTitle}>VTU Academic Calendar</Text>
                 <Text style={styles.supporting}>
@@ -828,18 +787,6 @@ const styles = StyleSheet.create({
   body: {
     fontSize: 14,
     color: '#1D1D1F',
-  },
-  bentoHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  bentoItem: {
-    backgroundColor: '#F5F5F7',
-    padding: 12,
-    borderRadius: 12,
-    gap: 4,
   },
   bentoRow: {
     flexDirection: 'row',
