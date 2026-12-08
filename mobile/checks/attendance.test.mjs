@@ -252,3 +252,80 @@ test('calendar month arithmetic and recorded duration do not depend on phone tim
     null,
   );
 });
+
+test('department correction queues and decisions verify scope, status, and missing attendance', async () => {
+  const reviewer = {
+    ...attendanceUser,
+    permissions: [
+      ...attendanceUser.permissions,
+      'attendance_correction.approve.department',
+    ],
+  };
+  const correction = {
+    ...fixture.correction,
+    attendanceId: null,
+    reviewedAt: null,
+    employee: {
+      id: fixture.correction.employeeId,
+      employeeCode: 'TEST-FACULTY',
+      firstName: 'Test',
+      lastName: 'Faculty',
+      departmentId: reviewer.departmentId,
+      department: { name: 'Test Department' },
+    },
+  };
+  handler = async (path) =>
+    globalThis.Response.json(
+      path.startsWith('/attendance/corrections?')
+        ? { data: [correction], meta: fixture.meta }
+        : path.startsWith('/attendance?')
+          ? { data: [] }
+          : { data: { ...correction, status: 'REJECTED' } },
+    );
+  assert.equal(
+    (await api.getDepartmentCorrections(reviewer, 'real', 'PENDING')).meta
+      .total,
+    1,
+  );
+  assert.equal(
+    await api.getCorrectionAttendance(reviewer, 'real', correction),
+    null,
+  );
+  const decision = await api.decideDepartmentCorrection(
+    reviewer,
+    'real',
+    correction,
+    'REJECTED',
+    ' Missing evidence ',
+  );
+  assert.equal(decision.status, 'REJECTED');
+  assert.equal(calls[2].init.method, 'PATCH');
+  assert.deepEqual(JSON.parse(calls[2].init.body), {
+    status: 'REJECTED',
+    reviewNote: 'Missing evidence',
+  });
+  await assert.rejects(
+    api.getDepartmentCorrections(reviewer, 'real', 'APPROVED'),
+    /different attendance queue/,
+  );
+  correction.employee.departmentId += 1;
+  await assert.rejects(
+    api.getDepartmentCorrections(reviewer, 'real', 'PENDING'),
+    /outside your department/,
+  );
+  await assert.rejects(
+    api.decideDepartmentCorrection(
+      reviewer,
+      'real',
+      correction,
+      'APPROVED',
+      '',
+    ),
+    /outside your department/,
+  );
+  await assert.rejects(
+    api.getDepartmentCorrections(attendanceUser, 'real', 'PENDING'),
+    /unavailable/,
+  );
+  assert.equal(calls.length, 5);
+});

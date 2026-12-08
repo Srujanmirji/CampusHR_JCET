@@ -37,7 +37,6 @@ import {
   parseTimeToMinutes,
   scheduledMinutes,
 } from '../../lib/timetable-api';
-import { WebTopbar } from '../../components/layout/WebTopbar';
 import { WebPageHeader } from '../../components/shared/WebPageHeader';
 import { WebMetricCard } from '../../components/shared/WebMetricCard';
 import { theme } from '../../lib/theme';
@@ -159,7 +158,9 @@ export default function TimetableScreen() {
   const refreshing = regular.isFetching || duties.isFetching;
 
   const currentClass = entries.find((e) => {
-    const pStart = regular.data?.periods.find((p) => p.number === e.startPeriod);
+    const pStart = regular.data?.periods.find(
+      (p) => p.number === e.startPeriod,
+    );
     const pEnd = regular.data?.periods.find((p) => p.number === e.endPeriod);
     if (!pStart || !pEnd) return false;
     return (
@@ -185,8 +186,6 @@ export default function TimetableScreen() {
         />
       }
     >
-      <WebTopbar breadcrumb="Timetable" />
-
       <WebPageHeader
         title="Timetable"
         subtitle="Weekly classes by department, semester and section."
@@ -208,14 +207,20 @@ export default function TimetableScreen() {
           <WebMetricCard
             label="Classes Today"
             value={`${entries.length}`}
-            detail={label(date, { weekday: 'short', day: 'numeric', month: 'short' })}
+            detail={label(date, {
+              weekday: 'short',
+              day: 'numeric',
+              month: 'short',
+            })}
             icon="timetable"
             accentColor="#0071E3"
           />
           <WebMetricCard
             label="Active Period"
             value={currentClass ? currentClass.subject.code : 'None active'}
-            detail={currentClass ? currentClass.room.name : 'All class times in IST'}
+            detail={
+              currentClass ? currentClass.room.name : 'All class times in IST'
+            }
             icon="clock"
             accentColor="#10B981"
           />
@@ -382,13 +387,13 @@ export default function TimetableScreen() {
 
               {past ? (
                 <Text style={styles.detail}>
-                  Regular timetable for this weekday. Past substitution history is
-                  not provided by the API.
+                  Regular timetable for this weekday. Past substitution history
+                  is not provided by the API.
                 </Text>
               ) : dutiesUnavailable ? (
                 <Text style={styles.detail}>
-                  Regular classes only. Substitution duties are not available for
-                  your account.
+                  Regular classes only. Substitution duties are not available
+                  for your account.
                 </Text>
               ) : duties.isPending ? (
                 <Text style={styles.detail}>
@@ -477,7 +482,9 @@ export default function TimetableScreen() {
                           },
                         ]}
                       >
-                        <Text style={[styles.time, current && styles.activeText]}>
+                        <Text
+                          style={[styles.time, current && styles.activeText]}
+                        >
                           {start.slice(0, 5)}
                         </Text>
                         <Text style={styles.detail}>{end.slice(0, 5)}</Text>
@@ -492,7 +499,9 @@ export default function TimetableScreen() {
                         />
                       </View>
                       <View style={styles.timelineCopy}>
-                        <Text style={[styles.code, current && styles.activeText]}>
+                        <Text
+                          style={[styles.code, current && styles.activeText]}
+                        >
                           {entry.subject.code}
                         </Text>
                         <Text style={styles.subject}>{entry.subject.name}</Text>

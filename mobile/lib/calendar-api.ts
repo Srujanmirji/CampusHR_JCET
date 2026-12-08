@@ -29,14 +29,19 @@ export interface MobileRestrictedHoliday {
   description: string | null;
 }
 
-export async function fetchMobileCalendarOverview(): Promise<MobileCalendarOverview | null> {
-  try {
-    const res = await apiFetch('/academic-calendar/overview');
-    if (!res.ok) return null;
-    return (await res.json()) as MobileCalendarOverview;
-  } catch {
-    return null;
+export async function fetchMobileCalendarOverview(): Promise<MobileCalendarOverview> {
+  const response = await apiFetch('/academic-calendar/overview');
+  if (!response.ok) throw new Error('Could not load the academic calendar.');
+  const overview = await response.json() as Partial<MobileCalendarOverview> | null;
+  if (
+    !overview ||
+    !Array.isArray(overview.upcomingHolidays) ||
+    !Array.isArray(overview.upcomingAcademicEvents) ||
+    typeof overview.semesterWorkingDays !== 'number'
+  ) {
+    throw new Error('Unexpected academic calendar response.');
   }
+  return overview as MobileCalendarOverview;
 }
 
 export async function getCalendarOverview(): Promise<MobileCalendarOverview> {
@@ -96,23 +101,18 @@ export function mergeUpcomingCalendarItems(
 }
 
 export async function fetchMobileCalendarDays(monthStr?: string): Promise<MobileCalendarDay[]> {
-  try {
-    const query = monthStr ? `?month=${monthStr}&pageSize=100` : '?pageSize=100';
-    const res = await apiFetch(`/academic-calendar${query}`);
-    if (!res.ok) return [];
-    const json = await res.json();
-    return json.data || [];
-  } catch {
-    return [];
-  }
+  const query = monthStr ? `?month=${monthStr}&pageSize=100` : '?pageSize=100';
+  const response = await apiFetch(`/academic-calendar${query}`);
+  if (!response.ok) throw new Error('Could not load calendar entries.');
+  const body = await response.json() as { data?: unknown } | null;
+  if (!Array.isArray(body?.data)) throw new Error('Unexpected calendar entries response.');
+  return body.data as MobileCalendarDay[];
 }
 
 export async function fetchMobileRestrictedHolidays(): Promise<MobileRestrictedHoliday[]> {
-  try {
-    const res = await apiFetch('/restricted-holidays');
-    if (!res.ok) return [];
-    return (await res.json()) as MobileRestrictedHoliday[];
-  } catch {
-    return [];
-  }
+  const response = await apiFetch('/restricted-holidays');
+  if (!response.ok) throw new Error('Could not load restricted holidays.');
+  const holidays: unknown = await response.json();
+  if (!Array.isArray(holidays)) throw new Error('Unexpected restricted holidays response.');
+  return holidays as MobileRestrictedHoliday[];
 }

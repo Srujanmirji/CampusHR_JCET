@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../lib/auth-context';
 import { getHomeUnread, homeUnavailable } from '../../lib/home-api';
 import { IconButton } from './IconButton';
-import { theme } from '../../lib/theme';
+import { getAppearance, subscribeAppearance, theme } from '../../lib/theme';
 
 export function Topbar() {
   const router = useRouter();
@@ -24,6 +24,8 @@ export function Topbar() {
       .map((x) => x[0])
       .slice(0, 2)
       .join('') || 'HR';
+  React.useSyncExternalStore(subscribeAppearance, getAppearance, getAppearance);
+  const styles = createStyles();
   return (
     <View style={styles.bar}>
       <View style={styles.identity}>
@@ -59,58 +61,59 @@ export function Topbar() {
     </View>
   );
 }
-const styles = StyleSheet.create({
-  bar: {
-    width: '100%',
-    maxWidth: theme.sizes.contentMax,
-    alignSelf: 'center',
-    minHeight: 64,
-    paddingHorizontal: theme.spacing.page,
-    paddingBottom: theme.spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: theme.spacing.sm,
-  },
-  identity: { flex: 1, gap: theme.spacing.xs },
-  brand: {
-    fontFamily: theme.typography.headingFamily,
-    fontSize: theme.typography.title,
-    fontWeight: '700',
-    letterSpacing: -0.6,
-    color: theme.colors.deepInk,
-  },
-  brandAccent: { color: theme.colors.primary },
-  subtitle: {
-    fontFamily: theme.typography.bodyFamily,
-    fontSize: theme.typography.caption,
-    color: theme.colors.mutedForeground,
-  },
-  actions: { flexDirection: 'row', alignItems: 'center' },
-  avatar: {
-    width: theme.sizes.avatar,
-    height: theme.sizes.avatar,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.blueContainer,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 102, 204, 0.16)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  initials: {
-    fontSize: theme.typography.secondary,
-    fontWeight: '600',
-    color: theme.colors.primary,
-  },
-  dot: {
-    position: 'absolute',
-    right: 12,
-    top: 10,
-    width: 8,
-    height: 8,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.coral,
-    borderWidth: 1.5,
-    borderColor: theme.colors.background,
-  },
-});
+const createStyles = () =>
+  StyleSheet.create({
+    bar: {
+      width: '100%',
+      maxWidth: theme.sizes.contentMax,
+      alignSelf: 'center',
+      minHeight: 64,
+      paddingHorizontal: theme.spacing.page,
+      paddingBottom: theme.spacing.sm,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: theme.spacing.sm,
+    },
+    identity: { flex: 1, gap: theme.spacing.xs },
+    brand: {
+      fontFamily: theme.typography.headingFamily,
+      fontSize: theme.typography.title,
+      fontWeight: '700',
+      letterSpacing: -0.6,
+      color: theme.colors.deepInk,
+    },
+    brandAccent: { color: theme.colors.primary },
+    subtitle: {
+      fontFamily: theme.typography.bodyFamily,
+      fontSize: theme.typography.caption,
+      color: theme.colors.mutedForeground,
+    },
+    actions: { flexDirection: 'row', alignItems: 'center' },
+    avatar: {
+      width: theme.sizes.avatar,
+      height: theme.sizes.avatar,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.blueContainer,
+      borderWidth: 1,
+      borderColor: 'rgba(0, 102, 204, 0.16)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    initials: {
+      fontSize: theme.typography.secondary,
+      fontWeight: '600',
+      color: theme.colors.primary,
+    },
+    dot: {
+      position: 'absolute',
+      right: 12,
+      top: 10,
+      width: 8,
+      height: 8,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.coral,
+      borderWidth: 1.5,
+      borderColor: theme.colors.background,
+    },
+  });

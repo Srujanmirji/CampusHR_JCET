@@ -47,7 +47,7 @@ app/
 
 Today and dated week views load the signed-in employee’s regular classes plus exact-date server substitution duties. Refresh, foreground return and a minute clock keep coverage/date/status current. Missing employee links or teaching permissions prevent requests. The Timetable screen requires a real account; failed live requests never become sample classes. See [dated timetable evidence](ios-docs/TIMETABLE.md).
 
-Leave → Class coverage now uses server-approved leave, affected classes, candidate scores and eligibility. Authorized managers can confirm assignment, document no substitute needed and undo coverage. Recipient duties refresh from the server; the old local assignment store/modal are removed. See [substitution verification](ios-docs/SUBSTITUTION.md). Native session persistence and restart restoration are implemented; see [session evidence](ios-docs/NATIVE_SESSION.md). Attendance now loads own records/history and supports permitted explicit punches and correction requests. Its UTC policy and write-recovery limits are described in [attendance verification](ios-docs/ATTENDANCE.md). Native push implementation is ready; approved signing and actual iPhone delivery acceptance remain pending, alongside the remaining mobile modules.
+Leave → Class coverage now uses server-approved leave, affected classes, candidate scores and eligibility. Authorized managers can confirm assignment, document no substitute needed and undo coverage. Recipient duties refresh from the server; the old local assignment store/modal are removed. See [substitution verification](ios-docs/SUBSTITUTION.md). Native session persistence and restart restoration are implemented; see [session evidence](ios-docs/NATIVE_SESSION.md). Attendance now loads own records/history and supports permitted explicit punches and correction requests. Its UTC policy and write-recovery limits are described in [attendance verification](ios-docs/ATTENDANCE.md). Android remote push delivery requires a development or standalone build and Firebase configuration.
 
 Home summaries use authenticated APIs for own regular classes, attendance, casual leave, workload and latest notifications. Accounts without an employee link never request personal employee summaries. Home has no demo-data fallback; see [Home verification and limits](ios-docs/HOME.md).
 
@@ -94,6 +94,8 @@ The protected notification inbox now provides own pagination, confirmed read/rea
   - Latest EAS `staging-apk` build: `a68f84df-9a1b-4bb6-a431-36cec8a75c54` (`FINISHED`, `0.1.0`, `versionCode` `7`, `https://expo.dev/artifacts/eas/vDOM2tFRxBD7z7kzMJk34lifjBxiBcMwuuOig_j7yzM.apk`).
 - **SDK & Test Notes:** `npx expo install --fix` aligned 15 SDK 58 packages and `npx expo-doctor` passes `20/20` checks. Legacy `checks/*.test.mjs` scripts remain under `npm run test:legacy --workspace @campushr/mobile` due to Node v24 ESM `mock.module` vs `tsx` CJS compilation when `mobile/package.json` omits `"type": "module"`.
 
-## iOS delivery
+## Platform delivery
 
-Use the same Expo app for iPhone. Start with the [iOS documentation](ios-docs/README.md) and [IOS-001–014 tasks](../tasks/IOS_TASKS.md). These track native setup, secure sessions, live integrations, device QA and TestFlight; they do not mark the app as released.
+The Expo app targets Android. Start it with `npm run android -w @campushr/mobile`. Build an internal Android APK by running `npx eas-cli build --platform android --profile staging-apk` from `mobile/`.
+
+The separate [web PWA](../tasks/FRONTEND_TASKS.md#fe-016-iphone-pwa) remains available in browsers, including on iPhone. The `ios-docs/` directory contains historical verification notes.

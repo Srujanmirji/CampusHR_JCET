@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -46,15 +48,20 @@ export default function CircularsScreen() {
 
   const [selectedCategory, setSelectedCategory] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeCircular, setActiveCircular] = useState<MobileCircular | null>(null);
+  const [activeCircular, setActiveCircular] = useState<MobileCircular | null>(
+    null,
+  );
   const [showCreateModal, setShowCreateModal] = useState(false);
 
   // Form state
   const [newTitle, setNewTitle] = useState('');
   const [newContent, setNewContent] = useState('');
-  const [newCategory, setNewCategory] = useState<CircularCategory>('ADMINISTRATIVE');
+  const [newCategory, setNewCategory] =
+    useState<CircularCategory>('ADMINISTRATIVE');
   const [newPriority, setNewPriority] = useState<CircularPriority>('NORMAL');
-  const [newAudience, setNewAudience] = useState<'ALL' | 'TEACHING_ONLY' | 'NON_TEACHING_ONLY'>('ALL');
+  const [newAudience, setNewAudience] = useState<
+    'ALL' | 'TEACHING_ONLY' | 'NON_TEACHING_ONLY'
+  >('ALL');
 
   const canManage =
     user?.role === 'SUPER_ADMIN' ||
@@ -73,16 +80,23 @@ export default function CircularsScreen() {
 
   const circulars = data?.data || [];
   const unreadCount = circulars.filter((c) => !c.hasRead).length;
-  const urgentCount = circulars.filter((c) => c.priority === 'URGENT' || c.priority === 'HIGH').length;
+  const urgentCount = circulars.filter(
+    (c) => c.priority === 'URGENT' || c.priority === 'HIGH',
+  ).length;
 
   const ackMutation = useMutation({
     mutationFn: (id: string) => acknowledgeCircular(id),
     onSuccess: (_, id) => {
       void queryClient.invalidateQueries({ queryKey: ['circulars'] });
-      setActiveCircular((prev) => (prev && prev.id === id ? { ...prev, hasRead: true } : prev));
-      Alert.alert('Notice Acknowledged', 'Your read receipt has been submitted to JCET administration.');
+      setActiveCircular((prev) =>
+        prev && prev.id === id ? { ...prev, hasRead: true } : prev,
+      );
+      Alert.alert(
+        'Notice Acknowledged',
+        'Your read receipt has been submitted to JCET administration.',
+      );
     },
-    onError: (err: any) => {
+    onError: (err) => {
       Alert.alert('Error', err.message || 'Failed to acknowledge circular.');
     },
   });
@@ -94,10 +108,16 @@ export default function CircularsScreen() {
       setShowCreateModal(false);
       setNewTitle('');
       setNewContent('');
-      Alert.alert('Success', 'Digital Circular published to institutional notice board.');
+      Alert.alert(
+        'Success',
+        'Digital Circular published to institutional notice board.',
+      );
     },
-    onError: (err: any) => {
-      Alert.alert('Publication Failed', err.message || 'Could not publish circular.');
+    onError: (err) => {
+      Alert.alert(
+        'Publication Failed',
+        err.message || 'Could not publish circular.',
+      );
     },
   });
 
@@ -172,10 +192,7 @@ export default function CircularsScreen() {
             </Text>
           </View>
           {canManage && (
-            <Button
-              variant="accent"
-              onPress={() => setShowCreateModal(true)}
-            >
+            <Button variant="accent" onPress={() => setShowCreateModal(true)}>
               + Publish
             </Button>
           )}
@@ -188,7 +205,12 @@ export default function CircularsScreen() {
           <Text style={styles.metricValue}>{circulars.length}</Text>
           <Text style={styles.metricLabel}>Total Notices</Text>
         </View>
-        <View style={[styles.metricCard, unreadCount > 0 && styles.metricAccentCard]}>
+        <View
+          style={[
+            styles.metricCard,
+            unreadCount > 0 && styles.metricAccentCard,
+          ]}
+        >
           <Text
             style={[
               styles.metricValue,
@@ -216,6 +238,7 @@ export default function CircularsScreen() {
       <View style={styles.searchContainer}>
         <Icon name="document" color={theme.colors.mutedForeground} size={16} />
         <TextInput
+          accessibilityLabel="Search circulars"
           style={styles.searchInput}
           placeholder="Search circulars by title, number or topic..."
           placeholderTextColor={theme.colors.mutedForeground}
@@ -268,13 +291,21 @@ export default function CircularsScreen() {
           <Text style={styles.emptySubtitle}>
             Please check connection to JCET network.
           </Text>
-          <Button variant="secondary" onPress={() => void refetch()} style={{ marginTop: 12 }}>
+          <Button
+            variant="secondary"
+            onPress={() => void refetch()}
+            style={{ marginTop: 12 }}
+          >
             Retry
           </Button>
         </View>
       ) : circulars.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Icon name="document" color={theme.colors.mutedForeground} size={36} />
+          <Icon
+            name="document"
+            color={theme.colors.mutedForeground}
+            size={36}
+          />
           <Text style={styles.emptyTitle}>No circulars found</Text>
           <Text style={styles.emptySubtitle}>
             {searchQuery
@@ -287,11 +318,14 @@ export default function CircularsScreen() {
           {circulars.map((circ) => {
             const pColors = getPriorityColors(circ.priority);
             const cColors = getCategoryColors(circ.category);
-            const pubDate = new Date(circ.publishedAt).toLocaleDateString('en-IN', {
-              day: 'numeric',
-              month: 'short',
-              year: 'numeric',
-            });
+            const pubDate = new Date(circ.publishedAt).toLocaleDateString(
+              'en-IN',
+              {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              },
+            );
 
             return (
               <Pressable
@@ -305,12 +339,16 @@ export default function CircularsScreen() {
               >
                 <View style={styles.cardHeader}>
                   <View style={styles.badgeRow}>
-                    <View style={[styles.badge, { backgroundColor: pColors.bg }]}>
+                    <View
+                      style={[styles.badge, { backgroundColor: pColors.bg }]}
+                    >
                       <Text style={[styles.badgeText, { color: pColors.text }]}>
                         {circ.priority}
                       </Text>
                     </View>
-                    <View style={[styles.badge, { backgroundColor: cColors.bg }]}>
+                    <View
+                      style={[styles.badge, { backgroundColor: cColors.bg }]}
+                    >
                       <Text style={[styles.badgeText, { color: cColors.text }]}>
                         {circ.category.replace('_', ' ')}
                       </Text>
@@ -326,7 +364,11 @@ export default function CircularsScreen() {
 
                 <View style={styles.cardFooter}>
                   <View style={styles.dateRow}>
-                    <Icon name="timetable" color={theme.colors.textSecondary} size={14} />
+                    <Icon
+                      name="timetable"
+                      color={theme.colors.textSecondary}
+                      size={14}
+                    />
                     <Text style={styles.dateText}>{pubDate}</Text>
                     <Text style={styles.dotSeparator}>·</Text>
                     <Text style={styles.audienceText}>
@@ -336,7 +378,11 @@ export default function CircularsScreen() {
 
                   {circ.hasRead ? (
                     <View style={styles.readBadge}>
-                      <Icon name="check" color={theme.colors.mintInk} size={12} />
+                      <Icon
+                        name="check"
+                        color={theme.colors.mintInk}
+                        size={12}
+                      />
                       <Text style={styles.readText}>Acknowledged</Text>
                     </View>
                   ) : (
@@ -359,13 +405,19 @@ export default function CircularsScreen() {
         onRequestClose={() => setActiveCircular(null)}
       >
         {activeCircular && (
-          <View style={styles.modalContent}>
+          <KeyboardAvoidingView
+            style={styles.modalContent}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            accessibilityViewIsModal
+          >
             <View style={styles.modalHeader}>
               <View style={styles.grow}>
                 <Text style={styles.modalRefText}>
                   {activeCircular.circularNumber}
                 </Text>
-                <Text style={styles.modalTitle}>{activeCircular.title}</Text>
+                <Text accessibilityRole="header" style={styles.modalTitle}>
+                  {activeCircular.title}
+                </Text>
               </View>
               <Pressable
                 onPress={() => setActiveCircular(null)}
@@ -375,16 +427,22 @@ export default function CircularsScreen() {
               </Pressable>
             </View>
 
-            <ScrollView contentContainerStyle={styles.modalScroll}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.modalScroll}
+            >
               <View style={styles.metaBox}>
                 <View style={styles.metaRow}>
                   <Text style={styles.metaLabel}>Published</Text>
                   <Text style={styles.metaValue}>
-                    {new Date(activeCircular.publishedAt).toLocaleDateString('en-IN', {
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                    })}
+                    {new Date(activeCircular.publishedAt).toLocaleDateString(
+                      'en-IN',
+                      {
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric',
+                      },
+                    )}
                   </Text>
                 </View>
                 <View style={styles.metaRow}>
@@ -395,7 +453,9 @@ export default function CircularsScreen() {
                 </View>
                 <View style={styles.metaRow}>
                   <Text style={styles.metaLabel}>Priority</Text>
-                  <Text style={styles.metaValue}>{activeCircular.priority}</Text>
+                  <Text style={styles.metaValue}>
+                    {activeCircular.priority}
+                  </Text>
                 </View>
                 <View style={styles.metaRow}>
                   <Text style={styles.metaLabel}>Target Audience</Text>
@@ -407,17 +467,25 @@ export default function CircularsScreen() {
 
               <Text style={styles.noticeBodyLabel}>Notice Content</Text>
               <View style={styles.noticeBodyBox}>
-                <Text style={styles.noticeBodyText}>{activeCircular.content}</Text>
+                <Text style={styles.noticeBodyText}>
+                  {activeCircular.content}
+                </Text>
               </View>
 
               {!!activeCircular.attachmentUrl && (
                 <View style={styles.attachmentBox}>
-                  <Icon name="document" color={theme.colors.primary} size={20} />
+                  <Icon
+                    name="document"
+                    color={theme.colors.primary}
+                    size={20}
+                  />
                   <View style={styles.grow}>
                     <Text style={styles.attachmentName}>
                       {activeCircular.attachmentName || 'Circular Attachment'}
                     </Text>
-                    <Text style={styles.attachmentDetail}>Official PDF Notice</Text>
+                    <Text style={styles.attachmentDetail}>
+                      Official PDF Notice
+                    </Text>
                   </View>
                 </View>
               )}
@@ -444,7 +512,7 @@ export default function CircularsScreen() {
                 )}
               </View>
             </ScrollView>
-          </View>
+          </KeyboardAvoidingView>
         )}
       </Modal>
 
@@ -455,10 +523,16 @@ export default function CircularsScreen() {
         presentationStyle="pageSheet"
         onRequestClose={() => setShowCreateModal(false)}
       >
-        <View style={styles.modalContent}>
+        <KeyboardAvoidingView
+          style={styles.modalContent}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          accessibilityViewIsModal
+        >
           <View style={styles.modalHeader}>
             <View style={styles.grow}>
-              <Text style={styles.modalTitle}>Publish Digital Circular</Text>
+              <Text accessibilityRole="header" style={styles.modalTitle}>
+                Publish Digital Circular
+              </Text>
               <Text style={styles.modalRefText}>
                 Official JCET Institutional Notice
               </Text>
@@ -471,9 +545,13 @@ export default function CircularsScreen() {
             </Pressable>
           </View>
 
-          <ScrollView contentContainerStyle={styles.modalScroll}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.modalScroll}
+          >
             <Text style={styles.formLabel}>Circular Title *</Text>
             <TextInput
+              accessibilityLabel="Circular title"
               style={styles.formInput}
               placeholder="e.g. Schedule for VTU Theory Examinations"
               value={newTitle}
@@ -482,13 +560,30 @@ export default function CircularsScreen() {
 
             <Text style={styles.formLabel}>Category</Text>
             <View style={styles.chipRow}>
-              {(['ADMINISTRATIVE', 'ACADEMIC', 'VTU_NOTIFICATION', 'EXAMINATION', 'HOLIDAY', 'URGENT'] as CircularCategory[]).map((c) => (
+              {(
+                [
+                  'ADMINISTRATIVE',
+                  'ACADEMIC',
+                  'VTU_NOTIFICATION',
+                  'EXAMINATION',
+                  'HOLIDAY',
+                  'URGENT',
+                ] as CircularCategory[]
+              ).map((c) => (
                 <Pressable
                   key={c}
                   onPress={() => setNewCategory(c)}
-                  style={[styles.formChip, newCategory === c && styles.formChipActive]}
+                  style={[
+                    styles.formChip,
+                    newCategory === c && styles.formChipActive,
+                  ]}
                 >
-                  <Text style={[styles.formChipText, newCategory === c && styles.formChipTextActive]}>
+                  <Text
+                    style={[
+                      styles.formChipText,
+                      newCategory === c && styles.formChipTextActive,
+                    ]}
+                  >
                     {c.replace('_', ' ')}
                   </Text>
                 </Pressable>
@@ -501,9 +596,17 @@ export default function CircularsScreen() {
                 <Pressable
                   key={p}
                   onPress={() => setNewPriority(p)}
-                  style={[styles.formChip, newPriority === p && styles.formChipActive]}
+                  style={[
+                    styles.formChip,
+                    newPriority === p && styles.formChipActive,
+                  ]}
                 >
-                  <Text style={[styles.formChipText, newPriority === p && styles.formChipTextActive]}>
+                  <Text
+                    style={[
+                      styles.formChipText,
+                      newPriority === p && styles.formChipTextActive,
+                    ]}
+                  >
                     {p}
                   </Text>
                 </Pressable>
@@ -512,21 +615,32 @@ export default function CircularsScreen() {
 
             <Text style={styles.formLabel}>Target Audience</Text>
             <View style={styles.chipRow}>
-              {(['ALL', 'TEACHING_ONLY', 'NON_TEACHING_ONLY'] as const).map((a) => (
-                <Pressable
-                  key={a}
-                  onPress={() => setNewAudience(a)}
-                  style={[styles.formChip, newAudience === a && styles.formChipActive]}
-                >
-                  <Text style={[styles.formChipText, newAudience === a && styles.formChipTextActive]}>
-                    {a.replace('_', ' ')}
-                  </Text>
-                </Pressable>
-              ))}
+              {(['ALL', 'TEACHING_ONLY', 'NON_TEACHING_ONLY'] as const).map(
+                (a) => (
+                  <Pressable
+                    key={a}
+                    onPress={() => setNewAudience(a)}
+                    style={[
+                      styles.formChip,
+                      newAudience === a && styles.formChipActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.formChipText,
+                        newAudience === a && styles.formChipTextActive,
+                      ]}
+                    >
+                      {a.replace('_', ' ')}
+                    </Text>
+                  </Pressable>
+                ),
+              )}
             </View>
 
             <Text style={styles.formLabel}>Notice Content *</Text>
             <TextInput
+              accessibilityLabel="Circular content"
               style={[styles.formInput, styles.formTextArea]}
               placeholder="Enter full notice directives, guidelines or dates..."
               multiline
@@ -541,7 +655,10 @@ export default function CircularsScreen() {
               loading={createMutation.isPending}
               onPress={() => {
                 if (!newTitle.trim() || !newContent.trim()) {
-                  Alert.alert('Incomplete Form', 'Please provide both title and notice content.');
+                  Alert.alert(
+                    'Incomplete Form',
+                    'Please provide both title and notice content.',
+                  );
                   return;
                 }
                 createMutation.mutate({
@@ -557,7 +674,7 @@ export default function CircularsScreen() {
               Publish Circular
             </Button>
           </ScrollView>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </ScreenContainer>
   );

@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { theme } from '../../lib/theme';
+import { getAppearance, subscribeAppearance, theme } from '../../lib/theme';
 
 // Static placeholders respect Reduce Motion and keep content geometry stable.
 export function Skeleton({
@@ -10,6 +10,8 @@ export function Skeleton({
   label?: string;
   inverse?: boolean;
 }) {
+  React.useSyncExternalStore(subscribeAppearance, getAppearance, getAppearance);
+  const styles = createStyles();
   return (
     <View
       accessibilityRole="progressbar"
@@ -23,18 +25,19 @@ export function Skeleton({
     </View>
   );
 }
-const styles = StyleSheet.create({
-  group: {
-    gap: theme.spacing.md,
-    paddingVertical: theme.spacing.section,
-    minHeight: 96,
-  },
-  line: {
-    height: theme.spacing.section,
-    backgroundColor: theme.colors.muted,
-    borderRadius: theme.radius.status,
-  },
-  inverse: { backgroundColor: theme.colors.heroInset },
-  short: { width: '40%', height: theme.spacing.page },
-  medium: { width: '75%' },
-});
+const createStyles = () =>
+  StyleSheet.create({
+    group: {
+      gap: theme.spacing.md,
+      paddingVertical: theme.spacing.section,
+      minHeight: 96,
+    },
+    line: {
+      height: theme.spacing.section,
+      backgroundColor: theme.colors.muted,
+      borderRadius: theme.radius.status,
+    },
+    inverse: { backgroundColor: theme.colors.heroInset },
+    short: { width: '40%', height: theme.spacing.page },
+    medium: { width: '75%' },
+  });

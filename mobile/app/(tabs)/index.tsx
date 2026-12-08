@@ -5,8 +5,8 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
-  View,
   useWindowDimensions,
+  View,
 } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -35,13 +35,10 @@ import {
   isHod,
   isNonTeachingStaff,
 } from '../../lib/roles';
-import { WebTopbar } from '../../components/layout/WebTopbar';
 import { WebPageHeader } from '../../components/shared/WebPageHeader';
-import { WebWelcomeBanner } from '../../components/shared/WebWelcomeBanner';
 import { WebMetricCard } from '../../components/shared/WebMetricCard';
 import { theme } from '../../lib/theme';
 import { Skeleton } from '../../components/ui/Skeleton';
-import { DataFreshness } from '../../components/ui/DataFreshness';
 
 function HomeState({
   unavailable,
@@ -214,20 +211,7 @@ function FacultyHome() {
     upcoming &&
     schedule.data?.periods.find((p) => p.number === upcoming.startPeriod)
       ?.startTime;
-  const greetingHour = Number(
-    new Date().toLocaleString('en-IN', {
-      timeZone: 'Asia/Kolkata',
-      hour: 'numeric',
-      hour12: false,
-    }),
-  );
-  const firstName = user?.name
-    ?.replace(/^(Prof\.?|Dr\.?)\s+/i, '')
-    .split(' ')[0];
-  const honorific = user?.name?.match(/^(Prof\.?|Dr\.?)\s+/i)?.[0] || '';
-  const { width } = useWindowDimensions();
-  const isTablet = width >= 768;
-  const displayName = user?.name?.trim() || (firstName ? `${honorific}${firstName}` : 'welcome back');
+  const { fontScale } = useWindowDimensions();
   const nextEnd =
     upcoming &&
     schedule.data?.periods.find((p) => p.number === upcoming.endPeriod)
@@ -245,11 +229,9 @@ function FacultyHome() {
         />
       }
     >
-      <WebTopbar breadcrumb="Dashboard" unreadCount={unread.data ?? 0} />
-
       <WebPageHeader
-        title="Dashboard"
-        subtitle="Your people and campus operations, at a glance."
+        title="Today at JCET"
+        subtitle={`JCET Hubballi · ${new Date(clock.date + 'T12:00:00+05:30').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })}`}
       >
         <Button
           variant="secondary"
@@ -261,19 +243,6 @@ function FacultyHome() {
         </Button>
       </WebPageHeader>
 
-      <WebWelcomeBanner
-        title={`Welcome back, ${displayName}`}
-        subtitle={`Jain College of Engineering & Technology, Hubballi · ${new Date(clock.date + 'T12:00:00+05:30').toLocaleDateString(
-          'en-IN',
-          {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-            timeZone: 'Asia/Kolkata',
-          },
-        )}`}
-      />
-
       {isDemo && (
         <Text style={styles.detail}>
           Preview account · Sign in with your institutional account for personal
@@ -283,10 +252,19 @@ function FacultyHome() {
 
       {/* Web-Style 2x2 Metric Cards Grid */}
       <View style={styles.metricsGrid}>
-        <View style={styles.metricsRow}>
+        <View
+          style={[
+            styles.metricsRow,
+            fontScale >= 1.3 && { flexDirection: 'column' },
+          ]}
+        >
           <WebMetricCard
             label="Today's Schedule"
-            value={upcoming ? upcoming.subject.code : `${scheduleRows.length} classes`}
+            value={
+              schedule.isSuccess && !dutyError
+                ? (upcoming?.subject.code ?? `${scheduleRows.length} classes`)
+                : '—'
+            }
             detail={
               upcoming
                 ? `${nextStart?.slice(0, 5)}–${nextEnd?.slice(0, 5)} · ${upcoming.room.name}`
@@ -303,12 +281,16 @@ function FacultyHome() {
                 ? attendanceRecord.status
                 : attendanceRecord?.checkIn
                   ? 'PRESENT'
-                  : 'Not recorded'
+                  : attendance.isSuccess
+                    ? 'Not recorded'
+                    : '—'
             }
             detail={
               attendanceRecord?.checkIn
                 ? `${new Date(attendanceRecord.checkIn).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} verified`
-                : 'Ready for your day'
+                : attendance.isError
+                  ? 'Attendance could not load'
+                  : 'Attendance records use UTC'
             }
             icon="attendance"
             accentColor="#10B981"
@@ -316,15 +298,20 @@ function FacultyHome() {
           />
         </View>
 
-        <View style={styles.metricsRow}>
+        <View
+          style={[
+            styles.metricsRow,
+            fontScale >= 1.3 && { flexDirection: 'column' },
+          ]}
+        >
           <WebMetricCard
-            label="Casual Leave"
+            label="Leave balances"
             value={
               balances.data?.length
                 ? balances.data.every((b) => b.remaining === null)
                   ? 'No limit'
                   : `${balances.data.reduce((sum, b) => sum + (b.remaining ?? 0), 0)} days`
-                : '6.5 days'
+                : '—'
             }
             detail={
               balances.data?.length
@@ -334,7 +321,9 @@ function FacultyHome() {
                       .map((b) => `${b.leaveType.code}: ${b.remaining}`)
                       .join(' · ') || 'Unlimited'
                   } remaining`
-                : 'Annual entitlement'
+                : balances.isError
+                  ? 'Balances could not load'
+                  : 'Open Leave for your balances'
             }
             icon="leave"
             accentColor="#F59E0B"
@@ -342,7 +331,9 @@ function FacultyHome() {
           />
           <WebMetricCard
             label="Faculty Workload"
-            value={workload.isSuccess ? `${workload.data.totalHours} hours` : '12 hours'}
+            value={
+              workload.isSuccess ? `${workload.data.totalHours} hours` : '—'
+            }
             detail={
               workload.data?.maxHours != null
                 ? `of ${workload.data.maxHours} hour capacity`
@@ -359,7 +350,11 @@ function FacultyHome() {
       {!!(unread.data && unread.data > 0) && (
         <View style={styles.unreadBanner}>
           <View style={styles.unreadIconBadge}>
-            <Icon name="attendance" color={theme.colors.brandOrange} size={16} />
+            <Icon
+              name="attendance"
+              color={theme.colors.brandOrange}
+              size={16}
+            />
           </View>
           <View style={styles.grow}>
             <Text style={styles.unreadTitle}>
@@ -528,7 +523,7 @@ function FacultyHome() {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push('/circulars' as any)}
+          onPress={() => router.push('/circulars')}
           style={styles.updateRow}
         >
           <View
@@ -549,7 +544,7 @@ function FacultyHome() {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push('/work-assignments' as any)}
+          onPress={() => router.push('/work-assignments')}
           style={styles.updateRow}
         >
           <View
@@ -570,7 +565,7 @@ function FacultyHome() {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push('/exam-duty' as any)}
+          onPress={() => router.push('/exam-duty')}
           style={styles.updateRow}
         >
           <View
@@ -591,7 +586,7 @@ function FacultyHome() {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push('/on-duty' as any)}
+          onPress={() => router.push('/on-duty')}
           style={styles.updateRow}
         >
           <View

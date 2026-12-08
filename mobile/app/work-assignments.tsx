@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -63,9 +65,16 @@ export default function WorkAssignmentsScreen() {
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedStatus, setSelectedStatus] = useState(params.status ?? '');
   const [searchQuery, setSearchQuery] = useState('');
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Modals
-  const [activeTask, setActiveTask] = useState<MobileWorkAssignment | null>(null);
+  const [activeTask, setActiveTask] = useState<MobileWorkAssignment | null>(
+    null,
+  );
   const [showCreateModal, setShowCreateModal] = useState(false);
 
   // Status Action state
@@ -85,12 +94,16 @@ export default function WorkAssignmentsScreen() {
   const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>([]);
 
   const { data, isLoading, isError, refetch, isRefetching } = useQuery({
-    queryKey: ['work-assignments', activeView, selectedCategory, selectedStatus, searchQuery],
+    queryKey: [
+      'work-assignments',
+      activeView,
+      selectedCategory,
+      searchQuery,
+    ],
     queryFn: () =>
       fetchWorkAssignments({
         view: activeView,
         category: selectedCategory || undefined,
-        status: selectedStatus || undefined,
         search: searchQuery.trim() || undefined,
         pageSize: 100,
       }),
@@ -103,32 +116,54 @@ export default function WorkAssignmentsScreen() {
   });
 
   const tasks = data?.data || [];
-  const metrics = data?.metrics || { assigned: 0, inProgress: 0, submitted: 0, completed: 0 };
+  const metrics = data?.metrics || {
+    assigned: 0,
+    inProgress: 0,
+    submitted: 0,
+    completed: 0,
+  };
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, status, notes }: { id: string; status: 'IN_PROGRESS' | 'SUBMITTED' | 'CANCELLED'; notes?: string }) =>
-      updateWorkStatus(id, { status, submissionNotes: notes }),
+    mutationFn: ({
+      id,
+      status,
+      notes,
+    }: {
+      id: string;
+      status: 'IN_PROGRESS' | 'SUBMITTED' | 'CANCELLED';
+      notes?: string;
+    }) => updateWorkStatus(id, { status, submissionNotes: notes }),
     onSuccess: (updated) => {
       void queryClient.invalidateQueries({ queryKey: ['work-assignments'] });
       setActiveTask(updated);
       setSubmissionNotes('');
-      Alert.alert('Status Updated', `Task status changed to ${updated.status}.`);
+      Alert.alert(
+        'Status Updated',
+        `Task status changed to ${updated.status}.`,
+      );
     },
-    onError: (err: any) => {
+    onError: (err) => {
       Alert.alert('Error', err.message || 'Failed to update task.');
     },
   });
 
   const reviewMutation = useMutation({
-    mutationFn: ({ id, status, feedback }: { id: string; status: 'COMPLETED' | 'IN_PROGRESS'; feedback?: string }) =>
-      reviewWorkAssignment(id, { status, reviewFeedback: feedback }),
+    mutationFn: ({
+      id,
+      status,
+      feedback,
+    }: {
+      id: string;
+      status: 'COMPLETED' | 'IN_PROGRESS';
+      feedback?: string;
+    }) => reviewWorkAssignment(id, { status, reviewFeedback: feedback }),
     onSuccess: (updated) => {
       void queryClient.invalidateQueries({ queryKey: ['work-assignments'] });
       setActiveTask(updated);
       setReviewNotes('');
       Alert.alert('Review Submitted', `Task marked as ${updated.status}.`);
     },
-    onError: (err: any) => {
+    onError: (err) => {
       Alert.alert('Error', err.message || 'Failed to review task.');
     },
   });
@@ -143,7 +178,7 @@ export default function WorkAssignmentsScreen() {
       setSelectedAssigneeIds([]);
       Alert.alert('Task Created', 'Work assignment successfully delegated.');
     },
-    onError: (err: any) => {
+    onError: (err) => {
       Alert.alert('Creation Failed', err.message || 'Could not assign task.');
     },
   });
@@ -208,10 +243,7 @@ export default function WorkAssignmentsScreen() {
             </Text>
           </View>
           {isAssigner && (
-            <Button
-              variant="accent"
-              onPress={() => setShowCreateModal(true)}
-            >
+            <Button variant="accent" onPress={() => setShowCreateModal(true)}>
               + Delegate
             </Button>
           )}
@@ -224,7 +256,7 @@ export default function WorkAssignmentsScreen() {
           <SegmentedControl
             label="Work Delegation View"
             value={activeView}
-            onChange={(val) => setActiveView(val as any)}
+            onChange={setActiveView}
             options={VIEW_OPTIONS}
           />
         </View>
@@ -260,6 +292,7 @@ export default function WorkAssignmentsScreen() {
       <View style={styles.searchContainer}>
         <Icon name="document" color={theme.colors.mutedForeground} size={16} />
         <TextInput
+          accessibilityLabel="Search work assignments"
           style={styles.searchInput}
           placeholder="Search assignments by title or keyword..."
           placeholderTextColor={theme.colors.mutedForeground}
@@ -312,13 +345,21 @@ export default function WorkAssignmentsScreen() {
           <Text style={styles.emptySubtitle}>
             Please check connection to JCET servers.
           </Text>
-          <Button variant="secondary" onPress={() => void refetch()} style={{ marginTop: 12 }}>
+          <Button
+            variant="secondary"
+            onPress={() => void refetch()}
+            style={{ marginTop: 12 }}
+          >
             Retry
           </Button>
         </View>
       ) : tasks.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Icon name="workload" color={theme.colors.mutedForeground} size={36} />
+          <Icon
+            name="workload"
+            color={theme.colors.mutedForeground}
+            size={36}
+          />
           <Text style={styles.emptyTitle}>No assignments found</Text>
           <Text style={styles.emptySubtitle}>
             {searchQuery
@@ -334,7 +375,7 @@ export default function WorkAssignmentsScreen() {
             const isOverdue =
               task.status !== 'COMPLETED' &&
               task.status !== 'CANCELLED' &&
-              new Date(task.dueDate).getTime() < Date.now();
+              new Date(task.dueDate).getTime() < now;
 
             const assigneeName = task.assignedTo
               ? `${task.assignedTo.firstName} ${task.assignedTo.lastName}`
@@ -356,13 +397,25 @@ export default function WorkAssignmentsScreen() {
               >
                 <View style={styles.cardHeader}>
                   <View style={styles.badgeRow}>
-                    <View style={[styles.badge, { backgroundColor: pColors.bg }]}>
+                    <View
+                      style={[styles.badge, { backgroundColor: pColors.bg }]}
+                    >
                       <Text style={[styles.badgeText, { color: pColors.text }]}>
                         {task.priority}
                       </Text>
                     </View>
-                    <View style={[styles.badge, { backgroundColor: theme.colors.violetContainer }]}>
-                      <Text style={[styles.badgeText, { color: theme.colors.violet }]}>
+                    <View
+                      style={[
+                        styles.badge,
+                        { backgroundColor: theme.colors.violetContainer },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.badgeText,
+                          { color: theme.colors.violet },
+                        ]}
+                      >
                         {task.category.replace('_', ' ')}
                       </Text>
                     </View>
@@ -381,7 +434,11 @@ export default function WorkAssignmentsScreen() {
 
                 <View style={styles.cardFooter}>
                   <View style={styles.personRow}>
-                    <Icon name="profile" color={theme.colors.textSecondary} size={14} />
+                    <Icon
+                      name="profile"
+                      color={theme.colors.textSecondary}
+                      size={14}
+                    />
                     <Text style={styles.personText}>
                       {activeView === 'assigned-by-me'
                         ? `Assigned to: ${assigneeName}`
@@ -392,16 +449,24 @@ export default function WorkAssignmentsScreen() {
                   <View style={styles.dueRow}>
                     <Icon
                       name="clock"
-                      color={isOverdue ? theme.colors.coralInk : theme.colors.textSecondary}
+                      color={
+                        isOverdue
+                          ? theme.colors.coralInk
+                          : theme.colors.textSecondary
+                      }
                       size={14}
                     />
                     <Text
                       style={[
                         styles.dueText,
-                        isOverdue && { color: theme.colors.coralInk, fontWeight: '600' },
+                        isOverdue && {
+                          color: theme.colors.coralInk,
+                          fontWeight: '600',
+                        },
                       ]}
                     >
-                      Due {new Date(task.dueDate).toLocaleDateString('en-IN', {
+                      Due{' '}
+                      {new Date(task.dueDate).toLocaleDateString('en-IN', {
                         day: 'numeric',
                         month: 'short',
                       })}
@@ -422,13 +487,20 @@ export default function WorkAssignmentsScreen() {
         onRequestClose={() => setActiveTask(null)}
       >
         {activeTask && (
-          <View style={styles.modalContent}>
+          <KeyboardAvoidingView
+            style={styles.modalContent}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            accessibilityViewIsModal
+          >
             <View style={styles.modalHeader}>
               <View style={styles.grow}>
                 <Text style={styles.modalRefText}>
-                  {activeTask.category.replace('_', ' ')} · {activeTask.priority}
+                  {activeTask.category.replace('_', ' ')} ·{' '}
+                  {activeTask.priority}
                 </Text>
-                <Text style={styles.modalTitle}>{activeTask.title}</Text>
+                <Text accessibilityRole="header" style={styles.modalTitle}>
+                  {activeTask.title}
+                </Text>
               </View>
               <Pressable
                 onPress={() => setActiveTask(null)}
@@ -438,11 +510,19 @@ export default function WorkAssignmentsScreen() {
               </Pressable>
             </View>
 
-            <ScrollView contentContainerStyle={styles.modalScroll}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.modalScroll}
+            >
               <View style={styles.metaBox}>
                 <View style={styles.metaRow}>
                   <Text style={styles.metaLabel}>Status</Text>
-                  <Text style={[styles.metaValue, { color: getStatusColors(activeTask.status).text }]}>
+                  <Text
+                    style={[
+                      styles.metaValue,
+                      { color: getStatusColors(activeTask.status).text },
+                    ]}
+                  >
                     {activeTask.status.replace('_', ' ')}
                   </Text>
                 </View>
@@ -474,16 +554,22 @@ export default function WorkAssignmentsScreen() {
                 </View>
               </View>
 
-              <Text style={styles.sectionHeading}>Task Scope & Instructions</Text>
+              <Text style={styles.sectionHeading}>
+                Task Scope & Instructions
+              </Text>
               <View style={styles.instructionBox}>
-                <Text style={styles.instructionText}>{activeTask.description}</Text>
+                <Text style={styles.instructionText}>
+                  {activeTask.description}
+                </Text>
               </View>
 
               {!!activeTask.submissionNotes && (
                 <>
                   <Text style={styles.sectionHeading}>Submission Notes</Text>
                   <View style={styles.instructionBox}>
-                    <Text style={styles.instructionText}>{activeTask.submissionNotes}</Text>
+                    <Text style={styles.instructionText}>
+                      {activeTask.submissionNotes}
+                    </Text>
                   </View>
                 </>
               )}
@@ -491,8 +577,15 @@ export default function WorkAssignmentsScreen() {
               {!!activeTask.reviewFeedback && (
                 <>
                   <Text style={styles.sectionHeading}>Review Feedback</Text>
-                  <View style={[styles.instructionBox, { borderColor: theme.colors.brandBlue }]}>
-                    <Text style={styles.instructionText}>{activeTask.reviewFeedback}</Text>
+                  <View
+                    style={[
+                      styles.instructionBox,
+                      { borderColor: theme.colors.brandBlue },
+                    ]}
+                  >
+                    <Text style={styles.instructionText}>
+                      {activeTask.reviewFeedback}
+                    </Text>
                   </View>
                 </>
               )}
@@ -504,7 +597,10 @@ export default function WorkAssignmentsScreen() {
                     variant="accent"
                     loading={statusMutation.isPending}
                     onPress={() =>
-                      statusMutation.mutate({ id: activeTask.id, status: 'IN_PROGRESS' })
+                      statusMutation.mutate({
+                        id: activeTask.id,
+                        status: 'IN_PROGRESS',
+                      })
                     }
                   >
                     Start Working
@@ -514,8 +610,11 @@ export default function WorkAssignmentsScreen() {
 
               {activeTask.status === 'IN_PROGRESS' && (
                 <View style={styles.actionSection}>
-                  <Text style={styles.formLabel}>Completion / Submission Notes</Text>
+                  <Text style={styles.formLabel}>
+                    Completion / Submission Notes
+                  </Text>
                   <TextInput
+                    accessibilityLabel="Submission notes"
                     style={[styles.formInput, styles.formTextArea]}
                     placeholder="Describe completed work, document references, links..."
                     multiline
@@ -528,7 +627,10 @@ export default function WorkAssignmentsScreen() {
                     loading={statusMutation.isPending}
                     onPress={() => {
                       if (!submissionNotes.trim()) {
-                        Alert.alert('Notes Required', 'Please provide notes on the completed work.');
+                        Alert.alert(
+                          'Notes Required',
+                          'Please provide notes on the completed work.',
+                        );
                         return;
                       }
                       statusMutation.mutate({
@@ -548,12 +650,15 @@ export default function WorkAssignmentsScreen() {
                 <View style={styles.actionSection}>
                   <Text style={styles.formLabel}>Feedback (Optional)</Text>
                   <TextInput
+                    accessibilityLabel="Review remarks"
                     style={styles.formInput}
                     placeholder="Enter review remarks..."
                     value={reviewNotes}
                     onChangeText={setReviewNotes}
                   />
-                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                  <View
+                    style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}
+                  >
                     <Button
                       variant="secondary"
                       style={{ flex: 1 }}
@@ -562,7 +667,8 @@ export default function WorkAssignmentsScreen() {
                         reviewMutation.mutate({
                           id: activeTask.id,
                           status: 'IN_PROGRESS',
-                          feedback: reviewNotes.trim() || 'Please revise and resubmit.',
+                          feedback:
+                            reviewNotes.trim() || 'Please revise and resubmit.',
                         })
                       }
                     >
@@ -586,7 +692,7 @@ export default function WorkAssignmentsScreen() {
                 </View>
               )}
             </ScrollView>
-          </View>
+          </KeyboardAvoidingView>
         )}
       </Modal>
 
@@ -597,10 +703,16 @@ export default function WorkAssignmentsScreen() {
         presentationStyle="pageSheet"
         onRequestClose={() => setShowCreateModal(false)}
       >
-        <View style={styles.modalContent}>
+        <KeyboardAvoidingView
+          style={styles.modalContent}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          accessibilityViewIsModal
+        >
           <View style={styles.modalHeader}>
             <View style={styles.grow}>
-              <Text style={styles.modalTitle}>Delegate Work Assignment</Text>
+              <Text accessibilityRole="header" style={styles.modalTitle}>
+                Delegate Work Assignment
+              </Text>
               <Text style={styles.modalRefText}>
                 Assign institutional task to faculty
               </Text>
@@ -613,9 +725,13 @@ export default function WorkAssignmentsScreen() {
             </Pressable>
           </View>
 
-          <ScrollView contentContainerStyle={styles.modalScroll}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.modalScroll}
+          >
             <Text style={styles.formLabel}>Task Title *</Text>
             <TextInput
+              accessibilityLabel="Task title"
               style={styles.formInput}
               placeholder="e.g. Prepare NBA Criteria 3 Course File"
               value={newTitle}
@@ -624,13 +740,30 @@ export default function WorkAssignmentsScreen() {
 
             <Text style={styles.formLabel}>Category</Text>
             <View style={styles.chipRow}>
-              {(['ACADEMIC', 'NBA_NAAC', 'EXAMINATION', 'EVENT', 'ADMINISTRATIVE', 'STUDENT_AFFAIR'] as WorkCategory[]).map((c) => (
+              {(
+                [
+                  'ACADEMIC',
+                  'NBA_NAAC',
+                  'EXAMINATION',
+                  'EVENT',
+                  'ADMINISTRATIVE',
+                  'STUDENT_AFFAIR',
+                ] as WorkCategory[]
+              ).map((c) => (
                 <Pressable
                   key={c}
                   onPress={() => setNewCategory(c)}
-                  style={[styles.formChip, newCategory === c && styles.formChipActive]}
+                  style={[
+                    styles.formChip,
+                    newCategory === c && styles.formChipActive,
+                  ]}
                 >
-                  <Text style={[styles.formChipText, newCategory === c && styles.formChipTextActive]}>
+                  <Text
+                    style={[
+                      styles.formChipText,
+                      newCategory === c && styles.formChipTextActive,
+                    ]}
+                  >
                     {c.replace('_', ' ')}
                   </Text>
                 </Pressable>
@@ -643,9 +776,17 @@ export default function WorkAssignmentsScreen() {
                 <Pressable
                   key={p}
                   onPress={() => setNewPriority(p)}
-                  style={[styles.formChip, newPriority === p && styles.formChipActive]}
+                  style={[
+                    styles.formChip,
+                    newPriority === p && styles.formChipActive,
+                  ]}
                 >
-                  <Text style={[styles.formChipText, newPriority === p && styles.formChipTextActive]}>
+                  <Text
+                    style={[
+                      styles.formChipText,
+                      newPriority === p && styles.formChipTextActive,
+                    ]}
+                  >
                     {p}
                   </Text>
                 </Pressable>
@@ -654,6 +795,7 @@ export default function WorkAssignmentsScreen() {
 
             <Text style={styles.formLabel}>Due Date (YYYY-MM-DD) *</Text>
             <TextInput
+              accessibilityLabel="Due date"
               style={styles.formInput}
               placeholder="YYYY-MM-DD"
               value={newDueDate}
@@ -673,15 +815,26 @@ export default function WorkAssignmentsScreen() {
                         key={emp.id}
                         onPress={() => {
                           if (selected) {
-                            setSelectedAssigneeIds((prev) => prev.filter((id) => id !== emp.id));
+                            setSelectedAssigneeIds((prev) =>
+                              prev.filter((id) => id !== emp.id),
+                            );
                           } else {
                             setSelectedAssigneeIds((prev) => [...prev, emp.id]);
                           }
                         }}
-                        style={[styles.formChip, selected && styles.formChipActive]}
+                        style={[
+                          styles.formChip,
+                          selected && styles.formChipActive,
+                        ]}
                       >
-                        <Text style={[styles.formChipText, selected && styles.formChipTextActive]}>
-                          {emp.firstName} {emp.lastName} ({emp.department?.code || ''})
+                        <Text
+                          style={[
+                            styles.formChipText,
+                            selected && styles.formChipTextActive,
+                          ]}
+                        >
+                          {emp.firstName} {emp.lastName} (
+                          {emp.department?.code || ''})
                         </Text>
                       </Pressable>
                     );
@@ -692,6 +845,7 @@ export default function WorkAssignmentsScreen() {
 
             <Text style={styles.formLabel}>Detailed Instructions *</Text>
             <TextInput
+              accessibilityLabel="Task description"
               style={[styles.formInput, styles.formTextArea]}
               placeholder="Outline deliverables, deadlines, guidelines..."
               multiline
@@ -705,8 +859,15 @@ export default function WorkAssignmentsScreen() {
               style={{ marginTop: 20 }}
               loading={createMutation.isPending}
               onPress={() => {
-                if (!newTitle.trim() || !newDescription.trim() || selectedAssigneeIds.length === 0) {
-                  Alert.alert('Incomplete Form', 'Please provide title, instructions, and select at least one assignee.');
+                if (
+                  !newTitle.trim() ||
+                  !newDescription.trim() ||
+                  selectedAssigneeIds.length === 0
+                ) {
+                  Alert.alert(
+                    'Incomplete Form',
+                    'Please provide title, instructions, and select at least one assignee.',
+                  );
                   return;
                 }
                 createMutation.mutate({
@@ -722,7 +883,7 @@ export default function WorkAssignmentsScreen() {
               Delegate Task
             </Button>
           </ScrollView>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </ScreenContainer>
   );

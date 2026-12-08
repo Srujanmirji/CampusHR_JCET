@@ -45,7 +45,6 @@ import {
   type CorrectionInput,
 } from '../../lib/attendance-api';
 import { committedFeedback } from '../../lib/feedback';
-import { WebTopbar } from '../../components/layout/WebTopbar';
 import { WebPageHeader } from '../../components/shared/WebPageHeader';
 import { WebMetricCard } from '../../components/shared/WebMetricCard';
 import { theme } from '../../lib/theme';
@@ -332,13 +331,13 @@ export default function AttendanceTab() {
       setFields({});
       setCorrectionFormOpen(false);
       setPage(1);
-      client.setQueryData([...key, 'corrections', 1], (current: any) =>
+      client.setQueryData<Awaited<ReturnType<typeof getAttendanceCorrections>>>([...key, 'corrections', 1], (current) =>
         current
           ? {
               ...current,
               data: [
                 result,
-                ...current.data.filter((item: Correction) => item.id !== result.id),
+                ...current.data.filter((item) => item.id !== result.id),
               ],
             }
           : current,
@@ -462,8 +461,6 @@ export default function AttendanceTab() {
         />
       }
     >
-      <WebTopbar breadcrumb="Attendance" />
-
       <WebPageHeader
         title="Attendance Management"
         subtitle="Daily biometric verification, punch logs, and departmental attendance monitoring."

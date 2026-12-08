@@ -70,8 +70,13 @@ export function startNotificationSync(
       current.on('notifications:changed', () => {
         if (valid()) changed(currentUser);
       });
-      current.on('disconnect', () => {
-        if (valid()) status('unavailable');
+      current.on('disconnect', (reason) => {
+        if (!valid()) return;
+        status('unavailable');
+        // A credential change closes existing sockets. Only the device whose
+        // refresh session was retained can establish a new connection.
+        if (reason === 'io server disconnect')
+          void refreshSession().catch(() => undefined);
       });
       current.on('connect_error', (error: Error) => {
         if (!valid()) return;

@@ -48,11 +48,6 @@ export default function ProfileTab() {
       .map((part) => part[0])
       .slice(0, 2)
       .join('') || 'HR';
-  const unavailable = (title: string) =>
-    Alert.alert(
-      title,
-      'This part of your faculty record is not available in the mobile app yet. Contact JCET administration for assistance.',
-    );
   const signOut = () =>
     Alert.alert('Sign out?', 'You will need to sign in again on this device.', [
       { text: 'Cancel', style: 'cancel' },
@@ -173,31 +168,31 @@ export default function ProfileTab() {
             label="Academic calendar & holidays"
             detail="Institutional events, exam dates & RH list"
             icon="timetable"
-            onPress={() => router.push('/calendar' as any)}
+            onPress={() => router.push('/calendar')}
           />
           <ProfileListRow
             label="Digital circulars & notices"
             detail="Institutional orders, VTU notifications & announcements"
             icon="document"
-            onPress={() => router.push('/circulars' as any)}
+            onPress={() => router.push('/circulars')}
           />
           <ProfileListRow
             label="Work delegation & tasks"
             detail="Department assignments, NBA/NAAC criteria & submissions"
             icon="workload"
-            onPress={() => router.push('/work-assignments' as any)}
+            onPress={() => router.push('/work-assignments')}
           />
           <ProfileListRow
             label="Exam duty allotment"
             detail="VTU invigilation, room allocations & duty swap requests"
             icon="timetable"
-            onPress={() => router.push('/exam-duty' as any)}
+            onPress={() => router.push('/exam-duty')}
           />
           <ProfileListRow
             label="Official On-Duty & Valuation"
             detail="OD applications, VTU duties & attendance certificates"
             icon="workload"
-            onPress={() => router.push('/on-duty' as any)}
+            onPress={() => router.push('/on-duty')}
           />
           <ProfileListRow
             label="Documents"

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -70,7 +72,13 @@ export default function ExamDutyScreen() {
     enabled: showSwapModal,
   });
 
-  const { data: duties = [], isLoading, isError, refetch, isRefetching } = useQuery({
+  const {
+    data: duties = [],
+    isLoading,
+    isError,
+    refetch,
+    isRefetching,
+  } = useQuery({
     queryKey: ['exam-duties', selectedSessionId],
     queryFn: () =>
       fetchExamDuties({
@@ -82,7 +90,8 @@ export default function ExamDutyScreen() {
     (d) =>
       d.facultyId === user?.id ||
       d.faculty?.employeeCode === user?.employeeCode ||
-      (d.faculty?.email && d.faculty.email.toLowerCase() === user?.email?.toLowerCase()),
+      (d.faculty?.email &&
+        d.faculty.email.toLowerCase() === user?.email?.toLowerCase()),
   );
 
   const swapRequests = duties.filter((d) => d.status === 'SWAP_REQUESTED');
@@ -94,35 +103,62 @@ export default function ExamDutyScreen() {
         ? swapRequests
         : duties;
 
-  const morningCount = displayedDuties.filter((d) => d.sessionTime === 'MORNING').length;
-  const afternoonCount = displayedDuties.filter((d) => d.sessionTime === 'AFTERNOON').length;
+  const morningCount = displayedDuties.filter(
+    (d) => d.sessionTime === 'MORNING',
+  ).length;
+  const afternoonCount = displayedDuties.filter(
+    (d) => d.sessionTime === 'AFTERNOON',
+  ).length;
 
   const swapRequestMutation = useMutation({
-    mutationFn: ({ id, facultyId, reason }: { id: string; facultyId: string; reason: string }) =>
-      requestDutySwap(id, { swapWithFacultyId: facultyId, reason }),
+    mutationFn: ({
+      id,
+      facultyId,
+      reason,
+    }: {
+      id: string;
+      facultyId: string;
+      reason: string;
+    }) => requestDutySwap(id, { swapWithFacultyId: facultyId, reason }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['exam-duties'] });
       setShowSwapModal(false);
       setSelectedSwapFacultyId('');
       setSwapReason('');
-      Alert.alert('Swap Requested', 'Your exam duty swap request has been submitted for approval.');
+      Alert.alert(
+        'Swap Requested',
+        'Your exam duty swap request has been submitted for approval.',
+      );
     },
-    onError: (err: any) => {
+    onError: (err) => {
       Alert.alert('Request Failed', err.message || 'Could not request swap.');
     },
   });
 
   const swapDecideMutation = useMutation({
-    mutationFn: ({ id, decision, remarks }: { id: string; decision: 'APPROVED' | 'REJECTED'; remarks?: string }) =>
-      decideDutySwap(id, { decision, remarks }),
+    mutationFn: ({
+      id,
+      decision,
+      remarks,
+    }: {
+      id: string;
+      decision: 'APPROVED' | 'REJECTED';
+      remarks?: string;
+    }) => decideDutySwap(id, { decision, remarks }),
     onSuccess: (updated) => {
       void queryClient.invalidateQueries({ queryKey: ['exam-duties'] });
       setShowReviewModal(false);
       setDecisionRemarks('');
-      Alert.alert('Decision Recorded', `Swap request has been ${updated.swapStatus?.toLowerCase()}.`);
+      Alert.alert(
+        'Decision Recorded',
+        `Swap request has been ${updated.swapStatus?.toLowerCase()}.`,
+      );
     },
-    onError: (err: any) => {
-      Alert.alert('Decision Failed', err.message || 'Could not process swap decision.');
+    onError: (err) => {
+      Alert.alert(
+        'Decision Failed',
+        err.message || 'Could not process swap decision.',
+      );
     },
   });
 
@@ -194,7 +230,7 @@ export default function ExamDutyScreen() {
         <SegmentedControl
           label="Exam Duty Filter"
           value={activeTab}
-          onChange={(val) => setActiveTab(val as any)}
+          onChange={setActiveTab}
           options={isManagement ? DUTY_TABS : DUTY_TABS.slice(0, 2)}
         />
       </View>
@@ -209,9 +245,17 @@ export default function ExamDutyScreen() {
         >
           <Pressable
             onPress={() => setSelectedSessionId('')}
-            style={[styles.sessionChip, !selectedSessionId && styles.sessionChipActive]}
+            style={[
+              styles.sessionChip,
+              !selectedSessionId && styles.sessionChipActive,
+            ]}
           >
-            <Text style={[styles.sessionChipText, !selectedSessionId && styles.sessionChipTextActive]}>
+            <Text
+              style={[
+                styles.sessionChipText,
+                !selectedSessionId && styles.sessionChipTextActive,
+              ]}
+            >
               All Sessions
             </Text>
           </Pressable>
@@ -223,7 +267,12 @@ export default function ExamDutyScreen() {
                 onPress={() => setSelectedSessionId(s.id)}
                 style={[styles.sessionChip, active && styles.sessionChipActive]}
               >
-                <Text style={[styles.sessionChipText, active && styles.sessionChipTextActive]}>
+                <Text
+                  style={[
+                    styles.sessionChipText,
+                    active && styles.sessionChipTextActive,
+                  ]}
+                >
                   {s.name}
                 </Text>
               </Pressable>
@@ -269,13 +318,21 @@ export default function ExamDutyScreen() {
           <Text style={styles.emptySubtitle}>
             Please check connection to JCET servers.
           </Text>
-          <Button variant="secondary" onPress={() => void refetch()} style={{ marginTop: 12 }}>
+          <Button
+            variant="secondary"
+            onPress={() => void refetch()}
+            style={{ marginTop: 12 }}
+          >
             Retry
           </Button>
         </View>
       ) : displayedDuties.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Icon name="timetable" color={theme.colors.mutedForeground} size={36} />
+          <Icon
+            name="timetable"
+            color={theme.colors.mutedForeground}
+            size={36}
+          />
           <Text style={styles.emptyTitle}>No duties found</Text>
           <Text style={styles.emptySubtitle}>
             {activeTab === 'my'
@@ -299,13 +356,17 @@ export default function ExamDutyScreen() {
               ? `${duty.faculty.firstName} ${duty.faculty.lastName}`
               : 'Assigned Faculty';
 
-            const roomText = duty.room ? `Room ${duty.room.name}` : 'Main Exam Hall';
+            const roomText = duty.room
+              ? `Room ${duty.room.name}`
+              : 'Main Exam Hall';
 
             return (
               <View key={duty.id} style={styles.card}>
                 <View style={styles.cardHeader}>
                   <View style={styles.badgeRow}>
-                    <View style={[styles.badge, { backgroundColor: rColors.bg }]}>
+                    <View
+                      style={[styles.badge, { backgroundColor: rColors.bg }]}
+                    >
                       <Text style={[styles.badgeText, { color: rColors.text }]}>
                         {duty.role.replace('_', ' ')}
                       </Text>
@@ -332,7 +393,9 @@ export default function ExamDutyScreen() {
                           },
                         ]}
                       >
-                        {duty.sessionTime === 'MORNING' ? '09:00 AM – 12:00 PM' : '02:00 PM – 05:00 PM'}
+                        {duty.sessionTime === 'MORNING'
+                          ? '09:00 AM – 12:00 PM'
+                          : '02:00 PM – 05:00 PM'}
                       </Text>
                     </View>
                   </View>
@@ -346,7 +409,9 @@ export default function ExamDutyScreen() {
                 <Text style={styles.cardTitle}>{dutyDate}</Text>
                 <View style={styles.metaRow}>
                   <Text style={styles.metaLabel}>Reporting Time:</Text>
-                  <Text style={styles.metaValue}>{duty.reportingTime || '30 mins before session'}</Text>
+                  <Text style={styles.metaValue}>
+                    {duty.reportingTime || '30 mins before session'}
+                  </Text>
                 </View>
                 <View style={styles.metaRow}>
                   <Text style={styles.metaLabel}>Room / Venue:</Text>
@@ -356,13 +421,17 @@ export default function ExamDutyScreen() {
                 {activeTab !== 'my' && (
                   <View style={styles.metaRow}>
                     <Text style={styles.metaLabel}>Faculty:</Text>
-                    <Text style={styles.metaValue}>{facultyName} ({duty.faculty?.department?.code || ''})</Text>
+                    <Text style={styles.metaValue}>
+                      {facultyName} ({duty.faculty?.department?.code || ''})
+                    </Text>
                   </View>
                 )}
 
                 {duty.status === 'SWAP_REQUESTED' && (
                   <View style={styles.swapNoticeBox}>
-                    <Text style={styles.swapNoticeTitle}>Swap Requested With:</Text>
+                    <Text style={styles.swapNoticeTitle}>
+                      Swap Requested With:
+                    </Text>
                     <Text style={styles.swapNoticeBody}>
                       {duty.swapWithFaculty
                         ? `${duty.swapWithFaculty.firstName} ${duty.swapWithFaculty.lastName}`
@@ -413,10 +482,16 @@ export default function ExamDutyScreen() {
         onRequestClose={() => setShowSwapModal(false)}
       >
         {activeDuty && (
-          <View style={styles.modalContent}>
+          <KeyboardAvoidingView
+            style={styles.modalContent}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            accessibilityViewIsModal
+          >
             <View style={styles.modalHeader}>
               <View style={styles.grow}>
-                <Text style={styles.modalTitle}>Request Duty Swap</Text>
+                <Text accessibilityRole="header" style={styles.modalTitle}>
+                  Request Duty Swap
+                </Text>
                 <Text style={styles.modalRefText}>
                   {new Date(activeDuty.date).toLocaleDateString('en-IN', {
                     day: 'numeric',
@@ -434,7 +509,10 @@ export default function ExamDutyScreen() {
               </Pressable>
             </View>
 
-            <ScrollView contentContainerStyle={styles.modalScroll}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.modalScroll}
+            >
               <Text style={styles.formLabel}>Select Substitute Faculty *</Text>
               {facultyQuery.isLoading ? (
                 <Skeleton label="Loading eligible faculty..." />
@@ -447,10 +525,19 @@ export default function ExamDutyScreen() {
                         <Pressable
                           key={f.id}
                           onPress={() => setSelectedSwapFacultyId(f.id)}
-                          style={[styles.formChip, selected && styles.formChipActive]}
+                          style={[
+                            styles.formChip,
+                            selected && styles.formChipActive,
+                          ]}
                         >
-                          <Text style={[styles.formChipText, selected && styles.formChipTextActive]}>
-                            {f.firstName} {f.lastName} ({f.department?.code || ''})
+                          <Text
+                            style={[
+                              styles.formChipText,
+                              selected && styles.formChipTextActive,
+                            ]}
+                          >
+                            {f.firstName} {f.lastName} (
+                            {f.department?.code || ''})
                           </Text>
                         </Pressable>
                       );
@@ -461,6 +548,7 @@ export default function ExamDutyScreen() {
 
               <Text style={styles.formLabel}>Reason for Swap *</Text>
               <TextInput
+                accessibilityLabel="Reason for the duty swap"
                 style={[styles.formInput, styles.formTextArea]}
                 placeholder="e.g. VTU Valuation Duty on the same day, medical emergency..."
                 multiline
@@ -475,7 +563,10 @@ export default function ExamDutyScreen() {
                 loading={swapRequestMutation.isPending}
                 onPress={() => {
                   if (!selectedSwapFacultyId || !swapReason.trim()) {
-                    Alert.alert('Incomplete Form', 'Please choose a faculty colleague and provide a reason.');
+                    Alert.alert(
+                      'Incomplete Form',
+                      'Please choose a faculty colleague and provide a reason.',
+                    );
                     return;
                   }
                   swapRequestMutation.mutate({
@@ -488,7 +579,7 @@ export default function ExamDutyScreen() {
                 Submit Swap Request
               </Button>
             </ScrollView>
-          </View>
+          </KeyboardAvoidingView>
         )}
       </Modal>
 
@@ -500,10 +591,16 @@ export default function ExamDutyScreen() {
         onRequestClose={() => setShowReviewModal(false)}
       >
         {activeDuty && (
-          <View style={styles.modalContent}>
+          <KeyboardAvoidingView
+            style={styles.modalContent}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            accessibilityViewIsModal
+          >
             <View style={styles.modalHeader}>
               <View style={styles.grow}>
-                <Text style={styles.modalTitle}>Review Duty Swap</Text>
+                <Text accessibilityRole="header" style={styles.modalTitle}>
+                  Review Duty Swap
+                </Text>
                 <Text style={styles.modalRefText}>
                   {new Date(activeDuty.date).toLocaleDateString('en-IN', {
                     day: 'numeric',
@@ -521,26 +618,36 @@ export default function ExamDutyScreen() {
               </Pressable>
             </View>
 
-            <ScrollView contentContainerStyle={styles.modalScroll}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.modalScroll}
+            >
               <View style={styles.swapNoticeBox}>
                 <Text style={styles.swapNoticeTitle}>Current Faculty:</Text>
                 <Text style={styles.swapNoticeBody}>
                   {activeDuty.faculty?.firstName} {activeDuty.faculty?.lastName}
                 </Text>
 
-                <Text style={[styles.swapNoticeTitle, { marginTop: 8 }]}>Proposed Replacement:</Text>
+                <Text style={[styles.swapNoticeTitle, { marginTop: 8 }]}>
+                  Proposed Replacement:
+                </Text>
                 <Text style={styles.swapNoticeBody}>
                   {activeDuty.swapWithFaculty
                     ? `${activeDuty.swapWithFaculty.firstName} ${activeDuty.swapWithFaculty.lastName}`
                     : 'Colleague'}
                 </Text>
 
-                <Text style={[styles.swapNoticeTitle, { marginTop: 8 }]}>Reason for Swap:</Text>
-                <Text style={styles.swapNoticeReason}>{activeDuty.swapReason || '—'}</Text>
+                <Text style={[styles.swapNoticeTitle, { marginTop: 8 }]}>
+                  Reason for Swap:
+                </Text>
+                <Text style={styles.swapNoticeReason}>
+                  {activeDuty.swapReason || '—'}
+                </Text>
               </View>
 
               <Text style={styles.formLabel}>Remarks (Optional)</Text>
               <TextInput
+                accessibilityLabel="Approval remarks"
                 style={styles.formInput}
                 placeholder="Enter approval remarks..."
                 value={decisionRemarks}
@@ -578,7 +685,7 @@ export default function ExamDutyScreen() {
                 </Button>
               </View>
             </ScrollView>
-          </View>
+          </KeyboardAvoidingView>
         )}
       </Modal>
     </ScreenContainer>

@@ -2,16 +2,22 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 type BuildEnvironment = Record<string, string | undefined>;
 
-/** Local Expo Go stays unchanged. Staging never guesses ownership or an API. */
+/** Android is the only native build target. Staging requires an approved Expo project and API. */
 export function makeAppConfig(
   config: ExpoConfig,
   env: BuildEnvironment,
 ): ExpoConfig {
+  if (env.EAS_BUILD_PLATFORM && env.EAS_BUILD_PLATFORM !== 'android')
+    throw new Error('CampusHR native builds support Android only.');
+
+  const androidConfig: ExpoConfig = { ...config, platforms: ['android'] };
+  delete androidConfig.ios;
+
   const variant = env.APP_VARIANT;
   if (!variant || variant === 'local') {
     if (env.EAS_BUILD_PROFILE?.startsWith('staging'))
       throw new Error('APP_VARIANT=staging is required for staging builds.');
-    return config;
+    return androidConfig;
   }
   if (variant !== 'staging') throw new Error('Unsupported APP_VARIANT.');
   function required(key: string) {
@@ -19,16 +25,15 @@ export function makeAppConfig(
     if (!value) throw new Error(`${key} is required for staging builds.`);
     return value;
   }
-  const bundleIdentifier = required('APP_IOS_BUNDLE_IDENTIFIER');
-  if (!/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+){2,}$/.test(bundleIdentifier))
-    throw new Error(
-      'APP_IOS_BUNDLE_IDENTIFIER must be an approved reverse-DNS ID.',
-    );
   const owner = env.EXPO_ACCOUNT_OWNER?.trim() || config.owner;
-  if (!owner) throw new Error('EXPO_ACCOUNT_OWNER is required for staging builds.');
+  if (!owner)
+    throw new Error('EXPO_ACCOUNT_OWNER is required for staging builds.');
   const projectId =
     env.EXPO_PUBLIC_EXPO_PROJECT_ID?.trim() || config.extra?.eas?.projectId;
-  if (!projectId || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(projectId))
+  if (
+    !projectId ||
+    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(projectId)
+  )
     throw new Error(
       'EXPO_PUBLIC_EXPO_PROJECT_ID must be the approved project UUID.',
     );
@@ -46,22 +51,14 @@ export function makeAppConfig(
     /(?:^|\.)(?:localhost|local|internal|test|invalid)$/.test(api.hostname)
   )
     throw new Error('EXPO_PUBLIC_API_URL must be a public HTTPS /api/v1 URL.');
-  const team = env.APPLE_TEAM_ID?.trim();
-  if (team && !/^[A-Z0-9]{10}$/.test(team))
-    throw new Error('APPLE_TEAM_ID must be the approved 10-character team ID.');
   return {
-    ...config,
+    ...androidConfig,
     name: 'CampusHR Staging',
     owner,
     scheme: 'campushr-staging',
     android: {
       ...config.android,
       package: 'in.jcet.campushr',
-    },
-    ios: {
-      ...config.ios,
-      bundleIdentifier,
-      ...(team ? { appleTeamId: team } : {}),
     },
     // No OTA update channel is enabled for the first pilot.
     updates: { ...config.updates, enabled: false },
