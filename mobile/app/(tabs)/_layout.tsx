@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import {
   StyleSheet,
   Text,
@@ -16,9 +16,10 @@ import {
   canSeeTimetableTab,
   isHod,
 } from '../../lib/roles';
-import { theme } from '../../lib/theme';
+import { getAppearance, subscribeAppearance, theme } from '../../lib/theme';
 
 export default function TabsLayout() {
+  useSyncExternalStore(subscribeAppearance, getAppearance, getAppearance);
   const { user } = useAuth();
   const { fontScale } = useWindowDimensions();
   const hod = isHod(user);
@@ -26,12 +27,18 @@ export default function TabsLayout() {
   const showTimetable = canSeeTimetableTab(user);
   const showPersonalTabs = canSeePersonalAttendanceAndLeaveTabs(user);
   const insets = useSafeAreaInsets();
+  const compactLabels: Record<string, string> = {
+    Timetable: 'Class times',
+    Attendance: 'My time',
+    Approvals: 'Review',
+    Workload: 'Load',
+  };
   const tab = (title: string, icon: IconName, visible = true) => ({
     title,
     tabBarAccessibilityLabel: title,
     tabBarLabel: ({ color }: { color: ColorValue }) => (
       <Text style={[styles.label, { color, textAlign: 'center' }]}>
-        {title}
+        {fontScale >= 1.5 ? (compactLabels[title] ?? title) : title}
       </Text>
     ),
     href: visible ? undefined : null,
@@ -60,7 +67,9 @@ export default function TabsLayout() {
         tabBarStyle: [
           styles.bar,
           {
-            height: Math.max(60, 52 * fontScale) + insets.bottom,
+            backgroundColor: theme.colors.surface,
+            borderTopColor: theme.colors.border,
+            height: Math.max(56, 52 * fontScale) + insets.bottom,
             paddingBottom: insets.bottom,
           },
         ],
@@ -92,10 +101,8 @@ export default function TabsLayout() {
 }
 const styles = StyleSheet.create({
   bar: {
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.colors.border,
-    paddingTop: theme.spacing.sm,
+    paddingTop: theme.spacing.xs,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.04,

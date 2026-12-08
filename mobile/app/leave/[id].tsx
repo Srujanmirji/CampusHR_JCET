@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DetailScreen } from '../../components/ui/DetailScreen';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
@@ -11,18 +11,23 @@ import {
   LeaveStatus,
   LeaveTypeBadge,
   OfficialDutyBadge,
-  getLeaveBadgeTheme,
   leaveDates,
 } from '../../components/leave/LeavePresentation';
 import { useAuth } from '../../lib/auth-context';
 import { getLeaveRequest } from '../../lib/leave-api';
 import { coverageUnavailable } from '../../lib/substitution-api';
-import { theme } from '../../lib/theme';
+import { canReadHome } from '../../lib/home-api';
+import { LeaveDecisionModal } from '../../components/leave/LeaveDecisionModal';
+import { getAppearance, subscribeAppearance, theme } from '../../lib/theme';
 
 export default function LeaveDetail() {
+  useSyncExternalStore(subscribeAppearance, getAppearance, getAppearance);
+  const styles = createStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, accessToken } = useAuth();
   const router = useRouter();
+  const client = useQueryClient();
+  const [decision, setDecision] = useState<'APPROVE' | 'REJECT' | null>(null);
   const query = useQuery({
     queryKey: ['leave', user?.id, 'detail', id],
     queryFn: async () => {
@@ -41,6 +46,13 @@ export default function LeaveDetail() {
     retry: false,
   });
   const request = query.data;
+  const canReview =
+    request?.status === 'PENDING' &&
+    request.pendingRole === 'HOD' &&
+    user?.role === 'HOD' &&
+    user.departmentId === request.department.id &&
+    user.employeeId !== request.employee.id &&
+    canReadHome(user, 'leave.approve');
   return (
     <DetailScreen title="Leave details">
       {query.isPending && <Text style={styles.detail}>Loading request…</Text>}
@@ -154,6 +166,32 @@ export default function LeaveDetail() {
               </Text>
             </View>
           </View>
+          {canReview && (
+            <View style={styles.decisionActions}>
+              <Button onPress={() => setDecision('APPROVE')}>Recommend</Button>
+              <Button variant="outline" onPress={() => setDecision('REJECT')}>
+                Reject
+              </Button>
+            </View>
+          )}
+          {decision && (
+            <LeaveDecisionModal
+              visible
+              request={request}
+              mode={decision}
+              onClose={() => setDecision(null)}
+              onSuccess={() => {
+                setDecision(null);
+                void client.invalidateQueries({
+                  queryKey: ['leave', user?.id],
+                });
+                void client.invalidateQueries({ queryKey: ['home'] });
+                void client.invalidateQueries({ queryKey: ['notifications'] });
+              }}
+              token={accessToken}
+              deciderName={user?.name}
+            />
+          )}
           {request.status === 'APPROVED' &&
             !coverageUnavailable(user, accessToken) && (
               <Button onPress={() => router.push('/leave/coverage')}>
@@ -165,96 +203,98 @@ export default function LeaveDetail() {
     </DetailScreen>
   );
 }
-const styles = StyleSheet.create({
-  person: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.md,
-    paddingVertical: theme.spacing.md,
-  },
-  grow: { flex: 1, gap: theme.spacing.sm },
-  personName: {
-    fontSize: theme.typography.body,
-    fontWeight: '600',
-    color: theme.colors.foreground,
-  },
-  detail: {
-    fontSize: theme.typography.caption,
-    lineHeight: theme.typography.captionLineHeight,
-    color: theme.colors.mutedForeground,
-  },
-  body: {
-    fontSize: theme.typography.body,
-    lineHeight: theme.typography.lineHeight,
-    color: theme.colors.foreground,
-  },
-  summary: {
-    gap: theme.spacing.md,
-    padding: theme.spacing.section,
-    backgroundColor: theme.colors.violetContainer,
-    borderRadius: theme.radius.field,
-  },
-  summaryTitle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.md,
-  },
-  leaveTitle: {
-    flex: 1,
-    fontSize: theme.typography.title,
-    fontWeight: '600',
-    color: theme.colors.violet,
-  },
-  dutySection: {
-    gap: theme.spacing.sm,
-    padding: theme.spacing.section,
-    backgroundColor: '#CCFBF1',
-    borderRadius: theme.radius.field,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#99F6E4',
-    marginVertical: theme.spacing.sm,
-  },
-  detailItem: {
-    fontSize: theme.typography.caption,
-    color: theme.colors.foreground,
-  },
-  detailLabel: {
-    fontWeight: '600',
-    color: '#0F766E',
-  },
-  section: {
-    gap: theme.spacing.section,
-    paddingVertical: theme.spacing.section,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border,
-  },
-  heading: {
-    fontSize: theme.typography.title,
-    fontWeight: '600',
-    color: theme.colors.foreground,
-  },
-  error: {
-    fontSize: theme.typography.secondary,
-    lineHeight: theme.typography.secondaryLineHeight,
-    color: theme.colors.errorInk,
-  },
-  impact: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: theme.spacing.md,
-    padding: theme.spacing.section,
-    backgroundColor: theme.colors.blueContainer,
-    borderRadius: theme.radius.field,
-    marginTop: theme.spacing.section,
-  },
-  impactTitle: {
-    fontSize: theme.typography.body,
-    fontWeight: '600',
-    color: theme.colors.primary,
-  },
-  impactText: {
-    fontSize: theme.typography.secondary,
-    lineHeight: theme.typography.secondaryLineHeight,
-    color: theme.colors.primary,
-  },
-});
+const createStyles = () =>
+  StyleSheet.create({
+    decisionActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    person: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.md,
+      paddingVertical: theme.spacing.md,
+    },
+    grow: { flex: 1, gap: theme.spacing.sm },
+    personName: {
+      fontSize: theme.typography.body,
+      fontWeight: '600',
+      color: theme.colors.foreground,
+    },
+    detail: {
+      fontSize: theme.typography.caption,
+      lineHeight: theme.typography.captionLineHeight,
+      color: theme.colors.mutedForeground,
+    },
+    body: {
+      fontSize: theme.typography.body,
+      lineHeight: theme.typography.lineHeight,
+      color: theme.colors.foreground,
+    },
+    summary: {
+      gap: theme.spacing.md,
+      padding: theme.spacing.section,
+      backgroundColor: theme.colors.violetContainer,
+      borderRadius: theme.radius.field,
+    },
+    summaryTitle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.md,
+    },
+    leaveTitle: {
+      flex: 1,
+      fontSize: theme.typography.title,
+      fontWeight: '600',
+      color: theme.colors.violet,
+    },
+    dutySection: {
+      gap: theme.spacing.sm,
+      padding: theme.spacing.section,
+      backgroundColor: '#CCFBF1',
+      borderRadius: theme.radius.field,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: '#99F6E4',
+      marginVertical: theme.spacing.sm,
+    },
+    detailItem: {
+      fontSize: theme.typography.caption,
+      color: theme.colors.foreground,
+    },
+    detailLabel: {
+      fontWeight: '600',
+      color: '#0F766E',
+    },
+    section: {
+      gap: theme.spacing.section,
+      paddingVertical: theme.spacing.section,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.colors.border,
+    },
+    heading: {
+      fontSize: theme.typography.title,
+      fontWeight: '600',
+      color: theme.colors.foreground,
+    },
+    error: {
+      fontSize: theme.typography.secondary,
+      lineHeight: theme.typography.secondaryLineHeight,
+      color: theme.colors.errorInk,
+    },
+    impact: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: theme.spacing.md,
+      padding: theme.spacing.section,
+      backgroundColor: theme.colors.blueContainer,
+      borderRadius: theme.radius.field,
+      marginTop: theme.spacing.section,
+    },
+    impactTitle: {
+      fontSize: theme.typography.body,
+      fontWeight: '600',
+      color: theme.colors.primary,
+    },
+    impactText: {
+      fontSize: theme.typography.secondary,
+      lineHeight: theme.typography.secondaryLineHeight,
+      color: theme.colors.primary,
+    },
+  });

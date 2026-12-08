@@ -10,21 +10,34 @@ const base = {
 };
 const staging = {
   APP_VARIANT: 'staging',
-  APP_IOS_BUNDLE_IDENTIFIER: 'in.example.campushr.staging',
   EXPO_ACCOUNT_OWNER: 'college-test',
   EXPO_PUBLIC_EXPO_PROJECT_ID: '11111111-1111-4111-8111-111111111111',
   EXPO_PUBLIC_API_URL: 'https://staging.example.edu/api/v1',
 };
 
-test('local Expo Go configuration stays unchanged', () => {
-  assert.deepEqual(makeAppConfig(base, {}), base);
+test('local Expo config advertises Android only and strips inherited iOS settings', () => {
+  const config = makeAppConfig(base, {});
+  assert.deepEqual(config.platforms, ['android']);
+  assert.equal(config.ios, undefined);
+  assert.deepEqual(config.plugins, base.plugins);
+});
+
+test('EAS refuses iOS builds for both local and staging app variants', () => {
+  assert.throws(
+    () => makeAppConfig(base, { EAS_BUILD_PLATFORM: 'ios' }),
+    /Android only/,
+  );
+  assert.throws(
+    () => makeAppConfig(base, { ...staging, EAS_BUILD_PLATFORM: 'ios' }),
+    /Android only/,
+  );
 });
 
 test('staging has its own identity, fixed HTTPS API and project linkage', () => {
   const config = makeAppConfig(base, staging);
   assert.equal(config.name, 'CampusHR Staging');
-  assert.equal(config.ios.bundleIdentifier, staging.APP_IOS_BUNDLE_IDENTIFIER);
-  assert.equal(config.ios.supportsTablet, true);
+  assert.deepEqual(config.platforms, ['android']);
+  assert.equal(config.ios, undefined);
   assert.equal(config.owner, staging.EXPO_ACCOUNT_OWNER);
   assert.equal(config.extra.eas.projectId, staging.EXPO_PUBLIC_EXPO_PROJECT_ID);
   assert.equal(config.extra.appVariant, 'staging');
@@ -61,14 +74,11 @@ test('staging refuses missing account identifiers and unsafe API targets', () =>
       EXPO_PUBLIC_EXPO_PROJECT_ID: 'replace-me',
     }),
   );
-  assert.throws(() =>
-    makeAppConfig(base, { ...staging, APP_IOS_BUNDLE_IDENTIFIER: 'invalid' }),
-  );
 });
 
 test('an EAS staging profile cannot silently build the local app variant', () => {
   assert.throws(() => makeAppConfig(base, { EAS_BUILD_PROFILE: 'staging' }));
   assert.throws(() =>
-    makeAppConfig(base, { EAS_BUILD_PROFILE: 'staging-simulator' }),
+    makeAppConfig(base, { EAS_BUILD_PROFILE: 'staging-apk' }),
   );
 });

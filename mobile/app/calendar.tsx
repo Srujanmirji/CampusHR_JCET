@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   ActivityIndicator,
   Pressable,
@@ -9,14 +10,13 @@ import {
   View,
 } from 'react-native';
 import { DetailScreen } from '../components/ui/DetailScreen';
+import { Button } from '../components/ui/Button';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
+import { useAuth } from '../lib/auth-context';
 import {
   fetchMobileCalendarOverview,
   fetchMobileCalendarDays,
   fetchMobileRestrictedHolidays,
-  type MobileCalendarDay,
-  type MobileCalendarOverview,
-  type MobileRestrictedHoliday,
 } from '../lib/calendar-api';
 import { theme } from '../lib/theme';
 
@@ -35,48 +35,66 @@ const TAB_OPTIONS: readonly { value: CalendarTab; label: string }[] = [
   { value: 'Restricted (RH)', label: 'Restricted (RH)' },
 ];
 
+function CalendarLoadState({
+  failed,
+  message,
+  retry,
+}: {
+  failed: boolean;
+  message: string;
+  retry: () => void;
+}) {
+  return (
+    <View style={styles.loadingWrapper}>
+      {failed ? (
+        <>
+          <Text accessibilityRole="alert" style={styles.emptyText}>{message}</Text>
+          <Button variant="text" onPress={retry}>Try again</Button>
+        </>
+      ) : (
+        <>
+          <ActivityIndicator size="small" color={theme.colors.primary} />
+          <Text accessibilityLiveRegion="polite" style={styles.loadingText}>
+            Loading calendar schedule…
+          </Text>
+        </>
+      )}
+    </View>
+  );
+}
+
 export default function AcademicCalendarScreen() {
+  const { user } = useAuth();
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const [tab, setTab] = useState<CalendarTab>('Upcoming');
-  const [overview, setOverview] = useState<MobileCalendarOverview | null>(null);
-  const [days, setDays] = useState<MobileCalendarDay[]>([]);
-  const [restrictedHolidays, setRestrictedHolidays] = useState<MobileRestrictedHoliday[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
+  const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
 
-  const loadData = async (targetDate: Date) => {
-    try {
-      const y = targetDate.getFullYear();
-      const m = String(targetDate.getMonth() + 1).padStart(2, '0');
-      const monthStr = `${y}-${m}`;
-
-      const [ov, mDays, rh] = await Promise.all([
-        fetchMobileCalendarOverview(),
-        fetchMobileCalendarDays(monthStr),
-        fetchMobileRestrictedHolidays(),
-      ]);
-
-      setOverview(ov);
-      setDays(mDays);
-      setRestrictedHolidays(rh);
-    } catch (err) {
-      console.warn('Failed to load mobile calendar', err);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData(currentDate);
-  }, [currentDate]);
-
+  const overviewQuery = useQuery({
+    queryKey: ['mobile-calendar-overview', user?.id],
+    queryFn: fetchMobileCalendarOverview,
+    retry: false,
+  });
+  const daysQuery = useQuery({
+    queryKey: ['mobile-calendar-days', user?.id, monthKey],
+    queryFn: () => fetchMobileCalendarDays(monthKey),
+    retry: false,
+  });
+  const restrictedQuery = useQuery({
+    queryKey: ['mobile-calendar-restricted', user?.id],
+    queryFn: fetchMobileRestrictedHolidays,
+    retry: false,
+  });
+  const overview = overviewQuery.isSuccess ? overviewQuery.data : undefined;
+  const days = daysQuery.data ?? [];
+  const restrictedHolidays = restrictedQuery.data ?? [];
+  const refreshing = overviewQuery.isRefetching || daysQuery.isRefetching || restrictedQuery.isRefetching;
   const onRefresh = () => {
-    setRefreshing(true);
-    loadData(currentDate);
+    void overviewQuery.refetch();
+    void daysQuery.refetch();
+    void restrictedQuery.refetch();
   };
 
   const prevMonth = () => {
@@ -125,26 +143,26 @@ export default function AcademicCalendarScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {/* Term & Academic Year Card */}
-        <View style={styles.termCard}>
+        {overview && <View style={styles.termCard}>
           <View style={styles.termHeader}>
             <View>
               <Text style={styles.termYear}>
-                {overview?.currentAcademicYear?.name || 'Academic Year 2026–27'}
+                {overview.currentAcademicYear?.name ?? 'No active academic year'}
               </Text>
               <Text style={styles.termName}>
-                {overview?.currentSemester?.name || 'Odd Semester'}
+                {overview.currentSemester?.name ?? 'No active semester'}
               </Text>
             </View>
-            <View style={styles.termBadge}>
+            {overview.currentSemester && <View style={styles.termBadge}>
               <Text style={styles.termBadgeText}>
-                {overview?.semesterWorkingDays ? `${overview.semesterWorkingDays} Term Days` : 'Mon–Sat Active'}
+                {overview.semesterWorkingDays} Term Days
               </Text>
-            </View>
+            </View>}
           </View>
           <Text style={styles.termDates}>
             Jain College of Engineering & Technology, Hubballi
           </Text>
-        </View>
+        </View>}
 
         {/* View Segmented Switcher */}
         <View style={styles.segmentWrapper}>
@@ -156,12 +174,13 @@ export default function AcademicCalendarScreen() {
           />
         </View>
 
-        {loading ? (
-          <View style={styles.loadingWrapper}>
-            <ActivityIndicator size="small" color={theme.colors.primary} />
-            <Text style={styles.loadingText}>Loading calendar schedule...</Text>
-          </View>
-        ) : tab === 'Upcoming' ? (
+        {tab === 'Upcoming' && !overview ? (
+          <CalendarLoadState
+            failed={overviewQuery.isError}
+            message="Could not load upcoming holidays and events."
+            retry={() => void overviewQuery.refetch()}
+          />
+        ) : tab === 'Upcoming' && overview ? (
           <View style={styles.section}>
             {/* Upcoming Holidays */}
             <Text style={styles.sectionTitle}>UPCOMING INSTITUTIONAL HOLIDAYS</Text>
@@ -270,7 +289,13 @@ export default function AcademicCalendarScreen() {
             </View>
 
             {/* Month Days List */}
-            {days.length === 0 ? (
+            {!daysQuery.isSuccess ? (
+              <CalendarLoadState
+                failed={daysQuery.isError}
+                message="Could not load the selected month."
+                retry={() => void daysQuery.refetch()}
+              />
+            ) : days.length === 0 ? (
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyText}>
                   No declared calendar entries or holidays for {MONTH_NAMES[month]} {year}.
@@ -320,7 +345,13 @@ export default function AcademicCalendarScreen() {
               JCET faculty and staff can elect eligible restricted holidays when submitting Casual Leave applications.
             </Text>
 
-            {restrictedHolidays.length === 0 ? (
+            {!restrictedQuery.isSuccess ? (
+              <CalendarLoadState
+                failed={restrictedQuery.isError}
+                message="Could not load restricted holidays."
+                retry={() => void restrictedQuery.refetch()}
+              />
+            ) : restrictedHolidays.length === 0 ? (
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyText}>No restricted holidays declared for this academic cycle.</Text>
               </View>

@@ -1,4 +1,6 @@
-# CampusHR iOS plan
+# Archived CampusHR native iOS plan
+
+The active release targets are [native Android](../../tasks/MOBILE_TASKS.md) and the [iPhone PWA](../../tasks/FRONTEND_TASKS.md#fe-016-iphone-pwa). This folder records earlier native iOS work.
 
 **Current mobile implementation:** [Premium redesign](PREMIUM_REDESIGN.md), with the [native screen gallery](../../design/mobile-premium-2026-10-24/implementation/README.md). The earlier [Mobile Design V2](../../design/mobile-v2/DESIGN_SYSTEM.md) remains a historical reference.
 

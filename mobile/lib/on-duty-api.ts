@@ -10,11 +10,7 @@ export type OnDutyCategory =
   | 'OTHER';
 
 export type OnDutyStatus =
-  | 'PENDING'
-  | 'RECOMMENDED'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'CANCELLED';
+  'PENDING' | 'RECOMMENDED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
 export interface MobileOnDutyRequest {
   id: string;
@@ -80,13 +76,15 @@ export interface MobileOnDutyListResponse {
 export async function fetchOnDutyRequests(filters?: {
   status?: string;
   category?: string;
-  view?: string;
+  view?: 'my-requests' | 'approvals-queue' | 'all';
   page?: number;
   pageSize?: number;
 }): Promise<MobileOnDutyListResponse> {
   const params = new URLSearchParams();
-  if (filters?.status && filters.status !== 'ALL') params.set('status', filters.status);
-  if (filters?.category && filters.category !== 'ALL') params.set('category', filters.category);
+  if (filters?.status && filters.status !== 'ALL')
+    params.set('status', filters.status);
+  if (filters?.category && filters.category !== 'ALL')
+    params.set('category', filters.category);
   if (filters?.view) params.set('view', filters.view);
   if (filters?.page) params.set('page', String(filters.page));
   if (filters?.pageSize) params.set('pageSize', String(filters.pageSize));
@@ -95,16 +93,22 @@ export async function fetchOnDutyRequests(filters?: {
   const res = await apiFetch(`/on-duty${queryStr}`);
   if (!res.ok) {
     const errorJson = await res.json().catch(() => ({}));
-    throw new Error(errorJson?.error?.message || 'Failed to fetch On-Duty requests');
+    throw new Error(
+      errorJson?.error?.message || 'Failed to fetch On-Duty requests',
+    );
   }
   return res.json();
 }
 
-export async function getOnDutyRequest(id: string): Promise<MobileOnDutyRequest> {
+export async function getOnDutyRequest(
+  id: string,
+): Promise<MobileOnDutyRequest> {
   const res = await apiFetch(`/on-duty/${id}`);
   if (!res.ok) {
     const errorJson = await res.json().catch(() => ({}));
-    throw new Error(errorJson?.error?.message || 'Failed to fetch On-Duty request');
+    throw new Error(
+      errorJson?.error?.message || 'Failed to fetch On-Duty request',
+    );
   }
   const json = await res.json();
   return json.data;
@@ -127,7 +131,9 @@ export async function applyOnDuty(payload: {
   });
   if (!res.ok) {
     const errorJson = await res.json().catch(() => ({}));
-    throw new Error(errorJson?.error?.message || 'Failed to submit On-Duty application');
+    throw new Error(
+      errorJson?.error?.message || 'Failed to submit On-Duty application',
+    );
   }
   const json = await res.json();
   return json.data;
@@ -147,7 +153,9 @@ export async function reviewOnDuty(
   });
   if (!res.ok) {
     const errorJson = await res.json().catch(() => ({}));
-    throw new Error(errorJson?.error?.message || 'Failed to review On-Duty request');
+    throw new Error(
+      errorJson?.error?.message || 'Failed to review On-Duty request',
+    );
   }
   const json = await res.json();
   return json.data;
@@ -164,7 +172,9 @@ export async function uploadOnDutyCertificate(
   });
   if (!res.ok) {
     const errorJson = await res.json().catch(() => ({}));
-    throw new Error(errorJson?.error?.message || 'Failed to upload attendance certificate');
+    throw new Error(
+      errorJson?.error?.message || 'Failed to upload attendance certificate',
+    );
   }
   const json = await res.json();
   return json.data;
@@ -176,7 +186,9 @@ export async function cancelOnDuty(id: string): Promise<MobileOnDutyRequest> {
   });
   if (!res.ok) {
     const errorJson = await res.json().catch(() => ({}));
-    throw new Error(errorJson?.error?.message || 'Failed to cancel On-Duty request');
+    throw new Error(
+      errorJson?.error?.message || 'Failed to cancel On-Duty request',
+    );
   }
   const json = await res.json();
   return json.data;

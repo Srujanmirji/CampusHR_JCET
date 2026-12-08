@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useState, useSyncExternalStore } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -13,20 +16,23 @@ import {
 import { DetailScreen } from '../components/ui/DetailScreen';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { useAuth } from '../lib/auth-context';
-import { Alert } from '../lib/dialogs';
-import { canAccessApprovals, isExecutiveRole, isHod } from '../lib/roles';
+import { Alert, confirmAction } from '../lib/dialogs';
+import { canAccessApprovals, isExecutiveRole } from '../lib/roles';
 import {
   applyOnDuty,
   cancelOnDuty,
   fetchOnDutyRequests,
   reviewOnDuty,
   uploadOnDutyCertificate,
-  type MobileOnDutyMetrics,
+  type MobileOnDutyListResponse,
   type MobileOnDutyRequest,
   type OnDutyCategory,
   type OnDutyStatus,
 } from '../lib/on-duty-api';
-import { theme } from '../lib/theme';
+import { canReadHome } from '../lib/home-api';
+import { Icon } from '../components/ui/Icon';
+import { Skeleton } from '../components/ui/Skeleton';
+import { getAppearance, subscribeAppearance, theme } from '../lib/theme';
 
 const CATEGORY_LABELS: Record<OnDutyCategory, string> = {
   UNIVERSITY_VALUATION: 'University Valuation',
@@ -38,79 +44,99 @@ const CATEGORY_LABELS: Record<OnDutyCategory, string> = {
   OTHER: 'Other Official Duty',
 };
 
-type ViewFilter = 'my' | 'pending' | 'all';
+type ViewFilter = 'my' | 'pending' | 'approved' | 'rejected' | 'all';
+const apiViews = {
+  my: 'my-requests',
+  pending: 'approvals-queue',
+  approved: 'all',
+  rejected: 'all',
+  all: 'all',
+} as const;
 
 export default function OnDutyScreen() {
+  useSyncExternalStore(subscribeAppearance, getAppearance, getAppearance);
+  const styles = createStyles();
   const { user } = useAuth();
+  const { apply } = useLocalSearchParams<{ apply?: string }>();
+  const canApprove = canReadHome(user, 'on_duty.approve');
+  const canApply = canReadHome(user, 'on_duty.apply');
   const isApprover = canAccessApprovals(user);
   const isPrincipal = isExecutiveRole(user);
 
-  const [activeTab, setActiveTab] = useState<ViewFilter>(isApprover ? 'pending' : 'my');
-  const [requests, setRequests] = useState<MobileOnDutyRequest[]>([]);
-  const [metrics, setMetrics] = useState<MobileOnDutyMetrics | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<ViewFilter>(
+    isApprover ? 'pending' : 'my',
+  );
+  const cache = useQueryClient();
+  const scopeKey = ['on-duty', user?.id];
+  const queryKey = [...scopeKey, activeTab];
+  const list = useQuery({
+    queryKey,
+    queryFn: () =>
+      fetchOnDutyRequests({
+        view: apiViews[activeTab],
+        status:
+          activeTab === 'approved'
+            ? 'APPROVED'
+            : activeTab === 'rejected'
+              ? 'REJECTED'
+              : activeTab === 'pending' && user?.role === 'HOD'
+                ? 'PENDING'
+                : undefined,
+        pageSize: 50,
+      }),
+    retry: false,
+  });
+  const requests = list.data?.data ?? [];
+  const metrics = list.data?.metrics;
+  const { isPending: loading, isRefetching: refreshing } = list;
+  const error = list.isError ? list.error.message : null;
 
   // Modals
-  const [showApplyModal, setShowApplyModal] = useState(false);
+  const [showApplyModal, setShowApplyModal] = useState(
+    canApply && apply === '1',
+  );
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [showCertModal, setShowCertModal] = useState(false);
-  const [selectedRequest, setSelectedRequest] = useState<MobileOnDutyRequest | null>(null);
+  const [selectedRequest, setSelectedRequest] =
+    useState<MobileOnDutyRequest | null>(null);
 
   // Apply Form state
-  const [category, setCategory] = useState<OnDutyCategory>('UNIVERSITY_VALUATION');
+  const [category, setCategory] = useState<OnDutyCategory>(
+    'UNIVERSITY_VALUATION',
+  );
   const [title, setTitle] = useState('');
   const [venue, setVenue] = useState('');
-  const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0]!);
-  const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]!);
+  const [startDate, setStartDate] = useState(
+    new Date().toISOString().split('T')[0]!,
+  );
+  const [endDate, setEndDate] = useState(
+    new Date().toISOString().split('T')[0]!,
+  );
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const submitLock = useRef(false);
+  const cancellationLock = useRef(false);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   // Review Form state
-  const [decision, setDecision] = useState<'RECOMMEND' | 'APPROVE' | 'REJECT'>('RECOMMEND');
+  const [decision, setDecision] = useState<'RECOMMEND' | 'APPROVE' | 'REJECT'>(
+    'RECOMMEND',
+  );
   const [reviewNote, setReviewNote] = useState('');
 
   // Certificate Form state
   const [certificateUrl, setCertificateUrl] = useState('');
 
-  const loadData = async () => {
-    try {
-      setError(null);
-      const res = await fetchOnDutyRequests({
-        view:
-          activeTab === 'pending'
-            ? 'approvals-queue'
-            : activeTab === 'my'
-              ? 'my-requests'
-              : 'all',
-        pageSize: 50,
-      });
-      setRequests(res.data);
-      setMetrics(res.metrics);
-    } catch (err: any) {
-      setError(err?.message || 'Could not load On-Duty records.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  useEffect(() => {
-    setLoading(true);
-    loadData();
-  }, [activeTab]);
-
-  const onRefresh = () => {
-    setRefreshing(true);
-    loadData();
-  };
+  const loadData = () => void cache.invalidateQueries({ queryKey: scopeKey });
+  const onRefresh = () => void list.refetch();
 
   const handleApply = async () => {
     if (!title.trim() || !venue.trim() || !description.trim()) {
       alert('Please fill in title, venue, and description.');
       return;
     }
+    if (submitLock.current) return;
+    submitLock.current = true;
     setSubmitting(true);
     try {
       await applyOnDuty({
@@ -126,15 +152,22 @@ export default function OnDutyScreen() {
       setVenue('');
       setDescription('');
       loadData();
-    } catch (err: any) {
-      alert(err?.message || 'Failed to submit application.');
+    } catch (error) {
+      alert(
+        error instanceof Error
+          ? error.message
+          : 'Failed to submit application.',
+      );
     } finally {
+      submitLock.current = false;
       setSubmitting(false);
     }
   };
 
   const submitReview = async () => {
     if (!selectedRequest) return;
+    if (submitLock.current) return;
+    submitLock.current = true;
     setSubmitting(true);
     try {
       await reviewOnDuty(selectedRequest.id, {
@@ -145,9 +178,12 @@ export default function OnDutyScreen() {
       setSelectedRequest(null);
       setReviewNote('');
       loadData();
-    } catch (err: any) {
-      Alert.alert('Review Failed', err?.message || 'Failed to submit review.');
+    } catch (error) {
+      alert(
+        error instanceof Error ? error.message : 'Failed to submit review.',
+      );
     } finally {
+      submitLock.current = false;
       setSubmitting(false);
     }
   };
@@ -176,6 +212,8 @@ export default function OnDutyScreen() {
 
   const handleUploadCert = async () => {
     if (!selectedRequest || !certificateUrl.trim()) return;
+    if (submitLock.current) return;
+    submitLock.current = true;
     setSubmitting(true);
     try {
       await uploadOnDutyCertificate(selectedRequest.id, certificateUrl.trim());
@@ -183,53 +221,92 @@ export default function OnDutyScreen() {
       setSelectedRequest(null);
       setCertificateUrl('');
       loadData();
-    } catch (err: any) {
-      Alert.alert(
-        'Upload Failed',
-        err?.message || 'Failed to upload certificate.',
+    } catch (error) {
+      alert(
+        error instanceof Error
+          ? error.message
+          : 'Failed to upload certificate.',
       );
     } finally {
+      submitLock.current = false;
       setSubmitting(false);
     }
   };
 
-  const handleCancel = (id: string) => {
-    Alert.alert('Cancel On-Duty?', 'Cancel this pending On-Duty application?', [
-      { text: 'Keep', style: 'cancel' },
-      {
-        text: 'Cancel OD',
-        style: 'destructive',
-        onPress: () =>
-          void cancelOnDuty(id)
-            .then(() => loadData())
-            .catch((err: any) =>
-              Alert.alert(
-                'Error',
-                err?.message || 'Could not cancel application.',
-              ),
+  const handleCancel = async (id: string) => {
+    if (cancellationLock.current) return;
+    cancellationLock.current = true;
+    setCancellingId(id);
+    try {
+      const confirmed = await confirmAction(
+        'Cancel On-Duty application?',
+        'This will withdraw your pending application.',
+        'Cancel application',
+      );
+      if (!confirmed) return;
+      const updated = await cancelOnDuty(id);
+      cache.setQueryData<MobileOnDutyListResponse>(
+        queryKey,
+        (current) =>
+          current && {
+            ...current,
+            data: current.data.map((item) =>
+              item.id === id ? { ...item, status: updated.status } : item,
             ),
-      },
-    ]);
+          },
+      );
+      loadData();
+    } catch (error) {
+      Alert.alert(
+        'Could not cancel application',
+        error instanceof Error ? error.message : 'Try again.',
+      );
+    } finally {
+      cancellationLock.current = false;
+      setCancellingId(null);
+    }
   };
 
   const getStatusBadge = (status: OnDutyStatus) => {
     switch (status) {
       case 'APPROVED':
-        return { bg: theme.colors.mintContainer, text: theme.colors.mintInk, label: 'Approved' };
+        return {
+          bg: theme.colors.mintContainer,
+          text: theme.colors.mintInk,
+          label: 'Approved',
+        };
       case 'RECOMMENDED':
-        return { bg: theme.colors.blueContainer, text: theme.colors.brandBlue, label: 'HOD Recommended' };
+        return {
+          bg: theme.colors.blueContainer,
+          text: theme.colors.primary,
+          label: 'HOD Recommended',
+        };
       case 'PENDING':
-        return { bg: theme.colors.amberContainer, text: theme.colors.amberInk, label: 'Pending Review' };
+        return {
+          bg: theme.colors.amberContainer,
+          text: theme.colors.amberInk,
+          label: 'Pending Review',
+        };
       case 'REJECTED':
-        return { bg: theme.colors.coralContainer, text: theme.colors.coralInk, label: 'Rejected' };
+        return {
+          bg: theme.colors.coralContainer,
+          text: theme.colors.coralInk,
+          label: 'Rejected',
+        };
       case 'CANCELLED':
-        return { bg: theme.colors.muted, text: theme.colors.mutedForeground, label: 'Cancelled' };
+        return {
+          bg: theme.colors.muted,
+          text: theme.colors.mutedForeground,
+          label: 'Cancelled',
+        };
     }
   };
 
   const segmentOptions = isApprover
     ? ([
         { value: 'pending', label: 'Pending' },
+        { value: 'approved', label: 'Approved' },
+        { value: 'rejected', label: 'Rejected' },
         { value: 'my', label: 'My Applications' },
         { value: 'all', label: 'All Records' },
       ] as const)
@@ -242,31 +319,35 @@ export default function OnDutyScreen() {
     <DetailScreen title="Official On-Duty (OD)">
       <ScrollView
         contentContainerStyle={styles.container}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
       >
         {/* Metric summary banner */}
         <View style={styles.metricsRow}>
           <View style={styles.metricItem}>
-            <Text style={styles.metricValue}>{metrics?.total ?? 0}</Text>
+            <Text style={styles.metricValue}>{metrics?.total ?? '—'}</Text>
             <Text style={styles.metricLabel}>Total OD</Text>
           </View>
           <View style={styles.metricDivider} />
           <View style={styles.metricItem}>
-            <Text style={[styles.metricValue, { color: theme.colors.amberInk }]}>
-              {metrics?.pending ?? 0}
+            <Text
+              style={[styles.metricValue, { color: theme.colors.amberInk }]}
+            >
+              {metrics?.pending ?? '—'}
             </Text>
             <Text style={styles.metricLabel}>Pending</Text>
           </View>
           <View style={styles.metricDivider} />
           <View style={styles.metricItem}>
             <Text style={[styles.metricValue, { color: theme.colors.mintInk }]}>
-              {metrics?.approved ?? 0}
+              {metrics?.approved ?? '—'}
             </Text>
             <Text style={styles.metricLabel}>Approved</Text>
           </View>
           <View style={styles.metricDivider} />
           <View style={styles.metricItem}>
-            <Text style={styles.metricValue}>{metrics?.valuation ?? 0}</Text>
+            <Text style={styles.metricValue}>{metrics?.valuation ?? '—'}</Text>
             <Text style={styles.metricLabel}>Valuations</Text>
           </View>
         </View>
@@ -282,19 +363,19 @@ export default function OnDutyScreen() {
         </View>
 
         {/* Action Button: Apply */}
-        <Pressable
-          style={styles.applyButton}
-          onPress={() => setShowApplyModal(true)}
-          accessibilityLabel="Apply for On-Duty"
-        >
-          <Text style={styles.applyButtonText}>+ Apply for On-Duty</Text>
-        </Pressable>
+        {canApply && (
+          <Pressable
+            accessibilityRole="button"
+            style={styles.applyButton}
+            onPress={() => setShowApplyModal(true)}
+            accessibilityLabel="Apply for On-Duty"
+          >
+            <Text style={styles.applyButtonText}>+ Apply for On-Duty</Text>
+          </Pressable>
+        )}
 
         {loading ? (
-          <View style={styles.loadingWrapper}>
-            <ActivityIndicator size="small" color={theme.colors.primary} />
-            <Text style={styles.loadingText}>Loading applications...</Text>
-          </View>
+          <Skeleton label="Loading on-duty applications" />
         ) : error ? (
           <View style={styles.errorBox}>
             <Text style={styles.errorText}>{error}</Text>
@@ -317,8 +398,10 @@ export default function OnDutyScreen() {
               const statusCfg = getStatusBadge(r.status);
               const isOwn = r.employeeId === user?.employeeId;
               const canReviewThis =
-                (user?.role === 'HOD' && r.status === 'PENDING' && !isOwn) ||
-                (isPrincipal && (r.status === 'PENDING' || r.status === 'RECOMMENDED'));
+                canApprove &&
+                ((user?.role === 'HOD' && r.status === 'PENDING' && !isOwn) ||
+                  (isPrincipal &&
+                    (r.status === 'PENDING' || r.status === 'RECOMMENDED')));
 
               return (
                 <View key={r.id} style={styles.card}>
@@ -328,37 +411,86 @@ export default function OnDutyScreen() {
                         {CATEGORY_LABELS[r.category] || r.category}
                       </Text>
                     </View>
-                    <View style={[styles.statusBadge, { backgroundColor: statusCfg.bg }]}>
-                      <Text style={[styles.statusBadgeText, { color: statusCfg.text }]}>
+                    <View
+                      style={[
+                        styles.statusBadge,
+                        { backgroundColor: statusCfg.bg },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.statusBadgeText,
+                          { color: statusCfg.text },
+                        ]}
+                      >
                         {statusCfg.label}
                       </Text>
                     </View>
                   </View>
 
                   <Text style={styles.cardTitle}>{r.title}</Text>
-                  <Text style={styles.cardVenue}>📍 {r.venue}</Text>
+                  {!!r.venue && (
+                    <View style={styles.factRow}>
+                      <Icon
+                        name="location"
+                        size={16}
+                        color={theme.colors.textSecondary}
+                      />
+                      <Text style={styles.cardVenue}>{r.venue}</Text>
+                    </View>
+                  )}
 
                   <View style={styles.infoRow}>
-                    <Text style={styles.dateText}>
-                      📅 {r.startDate} to {r.endDate}
+                    <View style={styles.factRow}>
+                      <Icon
+                        name="timetable"
+                        size={16}
+                        color={theme.colors.textSecondary}
+                      />
+                      <Text style={styles.dateText}>
+                        {r.startDate.slice(0, 10)}
+                        {r.startDate.slice(0, 10) !== r.endDate.slice(0, 10)
+                          ? ` to ${r.endDate.slice(0, 10)}`
+                          : ''}
+                      </Text>
+                    </View>
+                    <Text style={styles.daysBadge}>
+                      {r.totalDays} working {r.totalDays === 1 ? 'day' : 'days'}
                     </Text>
-                    <Text style={styles.daysBadge}>{r.totalDays} working days</Text>
                   </View>
 
                   {r.employee && (
                     <Text style={styles.facultySub}>
-                      Faculty: {r.employee.firstName} {r.employee.lastName} ({r.employee.employeeCode}) · {r.employee.department?.code}
+                      Faculty: {r.employee.firstName} {r.employee.lastName} (
+                      {r.employee.employeeCode}) · {r.employee.department?.code}
                     </Text>
                   )}
 
-                  <Text style={styles.descText} numberOfLines={2}>
-                    {r.description}
-                  </Text>
+                  <Text style={styles.descText}>{r.description}</Text>
+                  {!!r.attachmentName && (
+                    <Text style={styles.facultySub}>
+                      Attachment · {r.attachmentName}
+                    </Text>
+                  )}
+                  {!!r.hodReviewedAt && (
+                    <Text style={styles.facultySub}>
+                      Department review · {r.hodReviewedAt.slice(0, 10)}
+                      {r.hodNote ? ` · ${r.hodNote}` : ''}
+                    </Text>
+                  )}
+                  {!!r.finalApprovedAt && (
+                    <Text style={styles.facultySub}>
+                      Final decision · {r.finalApprovedAt.slice(0, 10)}
+                      {r.finalNote ? ` · ${r.finalNote}` : ''}
+                    </Text>
+                  )}
 
                   {/* Attendance Certificate Badge */}
                   {r.attendanceCertificateUrl ? (
                     <View style={styles.certBadge}>
-                      <Text style={styles.certBadgeText}>✓ Valuation Certificate Uploaded</Text>
+                      <Text style={styles.certBadgeText}>
+                        ✓ Valuation Certificate Uploaded
+                      </Text>
                     </View>
                   ) : null}
 
@@ -367,35 +499,55 @@ export default function OnDutyScreen() {
                     {canReviewThis && (
                       <Pressable
                         style={styles.reviewBtn}
+                        accessibilityRole="button"
                         onPress={() => {
                           setSelectedRequest(r);
-                          setDecision(user?.role === 'HOD' ? 'RECOMMEND' : 'APPROVE');
+                          setDecision(
+                            user?.role === 'HOD' ? 'RECOMMEND' : 'APPROVE',
+                          );
                           setShowReviewModal(true);
                         }}
                       >
                         <Text style={styles.reviewBtnText}>
-                          {user?.role === 'HOD' ? 'Recommend / Review' : 'Final Approval'}
+                          {user?.role === 'HOD'
+                            ? 'Recommend / Review'
+                            : 'Final Approval'}
                         </Text>
                       </Pressable>
                     )}
 
                     {isOwn && r.status === 'PENDING' && (
-                      <Pressable style={styles.cancelBtn} onPress={() => handleCancel(r.id)}>
-                        <Text style={styles.cancelBtnText}>Cancel</Text>
+                      <Pressable
+                        style={styles.cancelBtn}
+                        onPress={() => handleCancel(r.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{
+                          disabled: cancellingId !== null,
+                          busy: cancellingId === r.id,
+                        }}
+                        disabled={cancellingId !== null}
+                      >
+                        <Text style={styles.cancelBtnText}>
+                          {cancellingId === r.id ? 'Cancelling…' : 'Cancel'}
+                        </Text>
                       </Pressable>
                     )}
 
-                    {isOwn && r.status === 'APPROVED' && !r.attendanceCertificateUrl && (
-                      <Pressable
-                        style={styles.certBtn}
-                        onPress={() => {
-                          setSelectedRequest(r);
-                          setShowCertModal(true);
-                        }}
-                      >
-                        <Text style={styles.certBtnText}>+ Upload Certificate</Text>
-                      </Pressable>
-                    )}
+                    {isOwn &&
+                      r.status === 'APPROVED' &&
+                      !r.attendanceCertificateUrl && (
+                        <Pressable
+                          style={styles.certBtn}
+                          onPress={() => {
+                            setSelectedRequest(r);
+                            setShowCertModal(true);
+                          }}
+                        >
+                          <Text style={styles.certBtnText}>
+                            + Upload Certificate
+                          </Text>
+                        </Pressable>
+                      )}
                   </View>
                 </View>
               );
@@ -405,22 +557,54 @@ export default function OnDutyScreen() {
       </ScrollView>
 
       {/* MODAL: APPLY FOR ON-DUTY */}
-      <Modal visible={showApplyModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Apply for Official On-Duty</Text>
-            <Text style={styles.modalSubtitle}>Valuation, external examiner, or academic duty.</Text>
+      <Modal
+        visible={showApplyModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => {
+          if (!submitting) setShowApplyModal(false);
+        }}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View style={styles.modalCard} accessibilityViewIsModal>
+            <Text accessibilityRole="header" style={styles.modalTitle}>
+              Apply for Official On-Duty
+            </Text>
+            <Text style={styles.modalSubtitle}>
+              Valuation, external examiner, or academic duty.
+            </Text>
 
-            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalScrollContent}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              style={styles.modalScroll}
+              contentContainerStyle={styles.modalScrollContent}
+            >
               <Text style={styles.inputLabel}>Duty Category</Text>
               <View style={styles.pickerRow}>
-                {(['UNIVERSITY_VALUATION', 'EXTERNAL_EXAMINER', 'CONFERENCE_SEMINAR', 'BOS_BOE_MEETING'] as OnDutyCategory[]).map((cat) => (
+                {(
+                  [
+                    'UNIVERSITY_VALUATION',
+                    'EXTERNAL_EXAMINER',
+                    'CONFERENCE_SEMINAR',
+                    'BOS_BOE_MEETING',
+                  ] as OnDutyCategory[]
+                ).map((cat) => (
                   <Pressable
                     key={cat}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: category === cat }}
                     style={[styles.chip, category === cat && styles.chipActive]}
                     onPress={() => setCategory(cat)}
                   >
-                    <Text style={[styles.chipText, category === cat && styles.chipTextActive]}>
+                    <Text
+                      style={[
+                        styles.chipText,
+                        category === cat && styles.chipTextActive,
+                      ]}
+                    >
                       {CATEGORY_LABELS[cat]}
                     </Text>
                   </Pressable>
@@ -429,6 +613,7 @@ export default function OnDutyScreen() {
 
               <Text style={styles.inputLabel}>Duty Title / Assignment *</Text>
               <TextInput
+                accessibilityLabel="Duty title or assignment"
                 style={styles.input}
                 placeholder="e.g. VTU 5th Sem CS Board Valuation"
                 placeholderTextColor={theme.colors.mutedForeground}
@@ -438,6 +623,7 @@ export default function OnDutyScreen() {
 
               <Text style={styles.inputLabel}>Venue / Institution *</Text>
               <TextInput
+                accessibilityLabel="Venue or institution"
                 style={styles.input}
                 placeholder="e.g. KLE Tech University, Hubballi"
                 placeholderTextColor={theme.colors.mutedForeground}
@@ -447,8 +633,11 @@ export default function OnDutyScreen() {
 
               <View style={styles.twoCol}>
                 <View style={styles.col}>
-                  <Text style={styles.inputLabel}>Start Date (YYYY-MM-DD) *</Text>
+                  <Text style={styles.inputLabel}>
+                    Start Date (YYYY-MM-DD) *
+                  </Text>
                   <TextInput
+                    accessibilityLabel="Start date"
                     style={styles.input}
                     value={startDate}
                     onChangeText={setStartDate}
@@ -458,6 +647,7 @@ export default function OnDutyScreen() {
                 <View style={styles.col}>
                   <Text style={styles.inputLabel}>End Date (YYYY-MM-DD) *</Text>
                   <TextInput
+                    accessibilityLabel="End date"
                     style={styles.input}
                     value={endDate}
                     onChangeText={setEndDate}
@@ -468,6 +658,7 @@ export default function OnDutyScreen() {
 
               <Text style={styles.inputLabel}>Details & Order Reference *</Text>
               <TextInput
+                accessibilityLabel="Details and order reference"
                 style={[styles.input, styles.textArea]}
                 placeholder="Provide official appointment letter reference or details..."
                 placeholderTextColor={theme.colors.mutedForeground}
@@ -497,36 +688,66 @@ export default function OnDutyScreen() {
               </Pressable>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* MODAL: REVIEW / APPROVE */}
-      <Modal visible={showReviewModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>
-              {user?.role === 'HOD' ? 'HOD Recommendation' : 'Principal Final Approval'}
+      <Modal
+        visible={showReviewModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => {
+          if (!submitting) setShowReviewModal(false);
+        }}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View style={styles.modalCard} accessibilityViewIsModal>
+            <Text accessibilityRole="header" style={styles.modalTitle}>
+              {user?.role === 'HOD'
+                ? 'HOD Recommendation'
+                : 'Principal Final Approval'}
             </Text>
             <Text style={styles.modalSubtitle}>
-              {selectedRequest?.title} · {selectedRequest?.totalDays} working days
+              {selectedRequest?.title} · {selectedRequest?.totalDays} working
+              days
             </Text>
 
             <View style={styles.decisionRow}>
               {user?.role === 'HOD' ? (
                 <>
                   <Pressable
-                    style={[styles.decisionBtn, decision === 'RECOMMEND' && styles.decisionBtnActive]}
+                    style={[
+                      styles.decisionBtn,
+                      decision === 'RECOMMEND' && styles.decisionBtnActive,
+                    ]}
                     onPress={() => setDecision('RECOMMEND')}
                   >
-                    <Text style={[styles.decisionBtnText, decision === 'RECOMMEND' && styles.decisionBtnTextActive]}>
+                    <Text
+                      style={[
+                        styles.decisionBtnText,
+                        decision === 'RECOMMEND' &&
+                          styles.decisionBtnTextActive,
+                      ]}
+                    >
                       ✓ Recommend
                     </Text>
                   </Pressable>
                   <Pressable
-                    style={[styles.decisionBtn, decision === 'REJECT' && styles.decisionRejectActive]}
+                    style={[
+                      styles.decisionBtn,
+                      decision === 'REJECT' && styles.decisionRejectActive,
+                    ]}
                     onPress={() => setDecision('REJECT')}
                   >
-                    <Text style={[styles.decisionBtnText, decision === 'REJECT' && styles.decisionBtnTextActive]}>
+                    <Text
+                      style={[
+                        styles.decisionBtnText,
+                        decision === 'REJECT' && styles.decisionBtnTextActive,
+                      ]}
+                    >
                       ✕ Reject
                     </Text>
                   </Pressable>
@@ -534,18 +755,34 @@ export default function OnDutyScreen() {
               ) : (
                 <>
                   <Pressable
-                    style={[styles.decisionBtn, decision === 'APPROVE' && styles.decisionBtnActive]}
+                    style={[
+                      styles.decisionBtn,
+                      decision === 'APPROVE' && styles.decisionBtnActive,
+                    ]}
                     onPress={() => setDecision('APPROVE')}
                   >
-                    <Text style={[styles.decisionBtnText, decision === 'APPROVE' && styles.decisionBtnTextActive]}>
+                    <Text
+                      style={[
+                        styles.decisionBtnText,
+                        decision === 'APPROVE' && styles.decisionBtnTextActive,
+                      ]}
+                    >
                       ✓ Approve OD
                     </Text>
                   </Pressable>
                   <Pressable
-                    style={[styles.decisionBtn, decision === 'REJECT' && styles.decisionRejectActive]}
+                    style={[
+                      styles.decisionBtn,
+                      decision === 'REJECT' && styles.decisionRejectActive,
+                    ]}
                     onPress={() => setDecision('REJECT')}
                   >
-                    <Text style={[styles.decisionBtnText, decision === 'REJECT' && styles.decisionBtnTextActive]}>
+                    <Text
+                      style={[
+                        styles.decisionBtnText,
+                        decision === 'REJECT' && styles.decisionBtnTextActive,
+                      ]}
+                    >
                       ✕ Reject
                     </Text>
                   </Pressable>
@@ -555,6 +792,7 @@ export default function OnDutyScreen() {
 
             <Text style={styles.inputLabel}>Review Remarks / Comments</Text>
             <TextInput
+              accessibilityLabel="Review remarks"
               style={[styles.input, styles.textArea]}
               placeholder="Add official notes or conditions..."
               placeholderTextColor={theme.colors.mutedForeground}
@@ -583,18 +821,35 @@ export default function OnDutyScreen() {
               </Pressable>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* MODAL: UPLOAD ATTENDANCE CERTIFICATE */}
-      <Modal visible={showCertModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Upload Attendance Certificate</Text>
-            <Text style={styles.modalSubtitle}>Attach verification certificate issued by evaluation center.</Text>
+      <Modal
+        visible={showCertModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => {
+          if (!submitting) setShowCertModal(false);
+        }}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View style={styles.modalCard} accessibilityViewIsModal>
+            <Text accessibilityRole="header" style={styles.modalTitle}>
+              Upload Attendance Certificate
+            </Text>
+            <Text style={styles.modalSubtitle}>
+              Attach verification certificate issued by evaluation center.
+            </Text>
 
-            <Text style={[styles.inputLabel, { marginTop: theme.spacing.md }]}>Certificate Document URL *</Text>
+            <Text style={[styles.inputLabel, { marginTop: theme.spacing.md }]}>
+              Certificate Document URL *
+            </Text>
             <TextInput
+              accessibilityLabel="Certificate link"
               style={styles.input}
               placeholder="e.g. https://campushr-docs.jcet.edu/certificates/od-valuation-01.pdf"
               placeholderTextColor={theme.colors.mutedForeground}
@@ -621,405 +876,417 @@ export default function OnDutyScreen() {
               </Pressable>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </DetailScreen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    padding: theme.spacing.lg,
-    paddingBottom: theme.spacing.xl * 2,
-  },
-  metricsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: theme.colors.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.md,
-    marginBottom: theme.spacing.md,
-  },
-  metricItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  metricValue: {
-    fontFamily: theme.typography.headingFamily,
-    fontSize: 18,
-    fontWeight: '700',
-    color: theme.colors.foreground,
-  },
-  metricLabel: {
-    fontFamily: theme.typography.bodyFamily,
-    fontSize: 10,
-    color: theme.colors.mutedForeground,
-    marginTop: 2,
-    textTransform: 'uppercase',
-  },
-  metricDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 24,
-    backgroundColor: theme.colors.border,
-  },
-  segmentWrapper: {
-    marginBottom: theme.spacing.md,
-  },
-  applyButton: {
-    backgroundColor: theme.colors.primary,
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginBottom: theme.spacing.lg,
-  },
-  applyButtonText: {
-    fontFamily: theme.typography.headingFamily,
-    fontSize: theme.typography.secondary,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  loadingWrapper: {
-    paddingVertical: theme.spacing.xl,
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-  },
-  loadingText: {
-    fontFamily: theme.typography.bodyFamily,
-    fontSize: theme.typography.secondary,
-    color: theme.colors.mutedForeground,
-  },
-  errorBox: {
-    padding: theme.spacing.md,
-    backgroundColor: theme.colors.coralContainer,
-    borderRadius: 12,
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-  },
-  errorText: {
-    color: theme.colors.coralInk,
-    fontFamily: theme.typography.bodyFamily,
-    fontSize: theme.typography.caption,
-  },
-  retryBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 8,
-  },
-  retryBtnText: {
-    color: theme.colors.coralInk,
-    fontWeight: '600',
-    fontSize: 12,
-  },
-  emptyCard: {
-    padding: theme.spacing.xl,
-    alignItems: 'center',
-    backgroundColor: theme.colors.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  emptyTitle: {
-    fontFamily: theme.typography.headingFamily,
-    fontSize: theme.typography.body,
-    fontWeight: '600',
-    color: theme.colors.foreground,
-  },
-  emptySub: {
-    fontFamily: theme.typography.bodyFamily,
-    fontSize: theme.typography.caption,
-    color: theme.colors.mutedForeground,
-    textAlign: 'center',
-    marginTop: 4,
-  },
-  list: {
-    gap: theme.spacing.md,
-  },
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: theme.spacing.md,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  categoryBadge: {
-    backgroundColor: theme.colors.muted,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  categoryBadgeText: {
-    fontFamily: theme.typography.headingFamily,
-    fontSize: 10,
-    fontWeight: '600',
-    color: theme.colors.foreground,
-    textTransform: 'uppercase',
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  statusBadgeText: {
-    fontFamily: theme.typography.headingFamily,
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  cardTitle: {
-    fontFamily: theme.typography.headingFamily,
-    fontSize: theme.typography.body,
-    fontWeight: '600',
-    color: theme.colors.foreground,
-    marginTop: 2,
-  },
-  cardVenue: {
-    fontFamily: theme.typography.bodyFamily,
-    fontSize: theme.typography.caption,
-    color: theme.colors.mutedForeground,
-    marginTop: 2,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 8,
-    paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.colors.border,
-  },
-  dateText: {
-    fontFamily: theme.typography.bodyFamily,
-    fontSize: theme.typography.caption,
-    color: theme.colors.foreground,
-  },
-  daysBadge: {
-    fontFamily: theme.typography.headingFamily,
-    fontSize: 11,
-    fontWeight: '600',
-    color: theme.colors.brandBlue,
-  },
-  facultySub: {
-    fontFamily: theme.typography.bodyFamily,
-    fontSize: 11,
-    color: theme.colors.mutedForeground,
-    marginTop: 4,
-  },
-  descText: {
-    fontFamily: theme.typography.bodyFamily,
-    fontSize: 12,
-    color: theme.colors.mutedForeground,
-    marginTop: 6,
-  },
-  certBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: theme.colors.mintContainer,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    marginTop: 8,
-  },
-  certBadgeText: {
-    color: theme.colors.mintInk,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  cardActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: theme.spacing.sm,
-    marginTop: 12,
-    paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.colors.border,
-  },
-  reviewBtn: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  reviewBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  cancelBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: theme.colors.muted,
-  },
-  cancelBtnText: {
-    color: theme.colors.coralInk,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  certBtn: {
-    backgroundColor: theme.colors.mintContainer,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  certBtnText: {
-    color: theme.colors.mintInk,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    justifyContent: 'center',
-    padding: theme.spacing.lg,
-  },
-  modalCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: theme.spacing.lg,
-    maxHeight: '90%',
-  },
-  modalTitle: {
-    fontFamily: theme.typography.headingFamily,
-    fontSize: theme.typography.title,
-    fontWeight: '700',
-    color: theme.colors.foreground,
-  },
-  modalSubtitle: {
-    fontFamily: theme.typography.bodyFamily,
-    fontSize: theme.typography.caption,
-    color: theme.colors.mutedForeground,
-    marginTop: 2,
-    marginBottom: theme.spacing.md,
-  },
-  modalScroll: {
-    maxHeight: 380,
-  },
-  modalScrollContent: {
-    gap: theme.spacing.sm,
-  },
-  inputLabel: {
-    fontFamily: theme.typography.bodyFamily,
-    fontSize: theme.typography.caption,
-    fontWeight: '600',
-    color: theme.colors.foreground,
-    marginTop: 4,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    fontSize: 14,
-    color: theme.colors.foreground,
-    backgroundColor: theme.colors.surface,
-  },
-  textArea: {
-    minHeight: 70,
-    textAlignVertical: 'top',
-  },
-  twoCol: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  col: {
-    flex: 1,
-  },
-  pickerRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 4,
-  },
-  chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    backgroundColor: theme.colors.muted,
-  },
-  chipActive: {
-    backgroundColor: theme.colors.primary,
-  },
-  chipText: {
-    fontSize: 11,
-    color: theme.colors.foreground,
-    fontWeight: '500',
-  },
-  chipTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '600',
-  },
-  decisionRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: theme.spacing.md,
-  },
-  decisionBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    alignItems: 'center',
-    backgroundColor: theme.colors.muted,
-  },
-  decisionBtnActive: {
-    backgroundColor: theme.colors.mintContainer,
-    borderColor: theme.colors.mintInk,
-  },
-  decisionRejectActive: {
-    backgroundColor: theme.colors.coralContainer,
-    borderColor: theme.colors.coralInk,
-  },
-  decisionBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: theme.colors.foreground,
-  },
-  decisionBtnTextActive: {
-    color: theme.colors.foreground,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: theme.spacing.sm,
-    marginTop: theme.spacing.lg,
-    paddingTop: theme.spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.colors.border,
-  },
-  modalCancel: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: theme.colors.muted,
-  },
-  modalCancelText: {
-    fontSize: 14,
-    color: theme.colors.foreground,
-    fontWeight: '500',
-  },
-  modalSubmit: {
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: theme.colors.primary,
-  },
-  modalSubmitText: {
-    fontSize: 14,
-    color: '#FFFFFF',
-    fontWeight: '600',
-  },
-  btnDisabled: {
-    opacity: 0.6,
-  },
-});
+const createStyles = () =>
+  StyleSheet.create({
+    factRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 4,
+    },
+    container: { paddingBottom: theme.spacing.xl },
+    metricsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: theme.colors.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      paddingVertical: theme.spacing.md,
+      paddingHorizontal: theme.spacing.md,
+      marginBottom: theme.spacing.md,
+    },
+    metricItem: {
+      flex: 1,
+      alignItems: 'center',
+    },
+    metricValue: {
+      fontFamily: theme.typography.headingFamily,
+      fontSize: 18,
+      fontWeight: '700',
+      color: theme.colors.foreground,
+    },
+    metricLabel: {
+      fontFamily: theme.typography.bodyFamily,
+      fontSize: 10,
+      color: theme.colors.mutedForeground,
+      marginTop: 2,
+      textTransform: 'uppercase',
+    },
+    metricDivider: {
+      width: StyleSheet.hairlineWidth,
+      height: 24,
+      backgroundColor: theme.colors.border,
+    },
+    segmentWrapper: {
+      marginBottom: theme.spacing.md,
+    },
+    applyButton: {
+      minHeight: 44,
+      justifyContent: 'center',
+      backgroundColor: theme.colors.action,
+      borderRadius: 12,
+      paddingVertical: 12,
+      alignItems: 'center',
+      marginBottom: theme.spacing.lg,
+    },
+    applyButtonText: {
+      fontFamily: theme.typography.headingFamily,
+      fontSize: theme.typography.secondary,
+      fontWeight: '600',
+      color: '#FFFFFF',
+    },
+    loadingWrapper: {
+      paddingVertical: theme.spacing.xl,
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+    },
+    loadingText: {
+      fontFamily: theme.typography.bodyFamily,
+      fontSize: theme.typography.secondary,
+      color: theme.colors.mutedForeground,
+    },
+    errorBox: {
+      padding: theme.spacing.md,
+      backgroundColor: theme.colors.coralContainer,
+      borderRadius: 12,
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+    },
+    errorText: {
+      color: theme.colors.coralInk,
+      fontFamily: theme.typography.bodyFamily,
+      fontSize: theme.typography.caption,
+    },
+    retryBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      backgroundColor: '#FFFFFF',
+      borderRadius: 8,
+    },
+    retryBtnText: {
+      color: theme.colors.coralInk,
+      fontWeight: '600',
+      fontSize: 12,
+    },
+    emptyCard: {
+      padding: theme.spacing.xl,
+      alignItems: 'center',
+      backgroundColor: theme.colors.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    emptyTitle: {
+      fontFamily: theme.typography.headingFamily,
+      fontSize: theme.typography.body,
+      fontWeight: '600',
+      color: theme.colors.foreground,
+    },
+    emptySub: {
+      fontFamily: theme.typography.bodyFamily,
+      fontSize: theme.typography.caption,
+      color: theme.colors.mutedForeground,
+      textAlign: 'center',
+      marginTop: 4,
+    },
+    list: {
+      gap: theme.spacing.md,
+    },
+    card: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      padding: theme.spacing.md,
+    },
+    cardHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 6,
+    },
+    categoryBadge: {
+      backgroundColor: theme.colors.muted,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+    },
+    categoryBadgeText: {
+      fontFamily: theme.typography.headingFamily,
+      fontSize: 10,
+      fontWeight: '600',
+      color: theme.colors.foreground,
+      textTransform: 'uppercase',
+    },
+    statusBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+    },
+    statusBadgeText: {
+      fontFamily: theme.typography.headingFamily,
+      fontSize: 10,
+      fontWeight: '700',
+    },
+    cardTitle: {
+      fontFamily: theme.typography.headingFamily,
+      fontSize: theme.typography.body,
+      fontWeight: '600',
+      color: theme.colors.foreground,
+      marginTop: 2,
+    },
+    cardVenue: {
+      fontFamily: theme.typography.bodyFamily,
+      fontSize: theme.typography.caption,
+      color: theme.colors.mutedForeground,
+      marginTop: 2,
+    },
+    infoRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: 8,
+      paddingTop: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border,
+    },
+    dateText: {
+      fontFamily: theme.typography.bodyFamily,
+      fontSize: theme.typography.caption,
+      color: theme.colors.foreground,
+    },
+    daysBadge: {
+      fontFamily: theme.typography.headingFamily,
+      fontSize: 11,
+      fontWeight: '600',
+      color: theme.colors.brandBlue,
+    },
+    facultySub: {
+      fontFamily: theme.typography.bodyFamily,
+      fontSize: 11,
+      color: theme.colors.mutedForeground,
+      marginTop: 4,
+    },
+    descText: {
+      fontFamily: theme.typography.bodyFamily,
+      fontSize: 12,
+      color: theme.colors.mutedForeground,
+      marginTop: 6,
+    },
+    certBadge: {
+      alignSelf: 'flex-start',
+      backgroundColor: theme.colors.mintContainer,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+      marginTop: 8,
+    },
+    certBadgeText: {
+      color: theme.colors.mintInk,
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    cardActions: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      gap: theme.spacing.sm,
+      marginTop: 12,
+      paddingTop: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border,
+    },
+    reviewBtn: {
+      minHeight: 44,
+      justifyContent: 'center',
+      backgroundColor: theme.colors.action,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 8,
+    },
+    reviewBtnText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    cancelBtn: {
+      minHeight: 44,
+      justifyContent: 'center',
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 8,
+      backgroundColor: theme.colors.muted,
+    },
+    cancelBtnText: {
+      color: theme.colors.coralInk,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    certBtn: {
+      minHeight: 44,
+      justifyContent: 'center',
+      backgroundColor: theme.colors.mintContainer,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 8,
+    },
+    certBtnText: {
+      color: theme.colors.mintInk,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(15, 23, 42, 0.5)',
+      justifyContent: 'center',
+      padding: theme.spacing.lg,
+    },
+    modalCard: {
+      backgroundColor: '#FFFFFF',
+      borderRadius: 20,
+      padding: theme.spacing.lg,
+      maxHeight: '90%',
+    },
+    modalTitle: {
+      fontFamily: theme.typography.headingFamily,
+      fontSize: theme.typography.title,
+      fontWeight: '700',
+      color: theme.colors.foreground,
+    },
+    modalSubtitle: {
+      fontFamily: theme.typography.bodyFamily,
+      fontSize: theme.typography.caption,
+      color: theme.colors.mutedForeground,
+      marginTop: 2,
+      marginBottom: theme.spacing.md,
+    },
+    modalScroll: {
+      maxHeight: 380,
+    },
+    modalScrollContent: {
+      gap: theme.spacing.sm,
+    },
+    inputLabel: {
+      fontFamily: theme.typography.bodyFamily,
+      fontSize: theme.typography.caption,
+      fontWeight: '600',
+      color: theme.colors.foreground,
+      marginTop: 4,
+    },
+    input: {
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      fontSize: 14,
+      color: theme.colors.foreground,
+      backgroundColor: theme.colors.surface,
+    },
+    textArea: {
+      minHeight: 70,
+      textAlignVertical: 'top',
+    },
+    twoCol: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    col: {
+      flex: 1,
+    },
+    pickerRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+      marginBottom: 4,
+    },
+    chip: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 8,
+      backgroundColor: theme.colors.muted,
+    },
+    chipActive: {
+      backgroundColor: theme.colors.primary,
+    },
+    chipText: {
+      fontSize: 11,
+      color: theme.colors.foreground,
+      fontWeight: '500',
+    },
+    chipTextActive: {
+      color: '#FFFFFF',
+      fontWeight: '600',
+    },
+    decisionRow: {
+      flexDirection: 'row',
+      gap: 10,
+      marginBottom: theme.spacing.md,
+    },
+    decisionBtn: {
+      flex: 1,
+      paddingVertical: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      alignItems: 'center',
+      backgroundColor: theme.colors.muted,
+    },
+    decisionBtnActive: {
+      backgroundColor: theme.colors.mintContainer,
+      borderColor: theme.colors.mintInk,
+    },
+    decisionRejectActive: {
+      backgroundColor: theme.colors.coralContainer,
+      borderColor: theme.colors.coralInk,
+    },
+    decisionBtnText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.colors.foreground,
+    },
+    decisionBtnTextActive: {
+      color: theme.colors.foreground,
+    },
+    modalButtons: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      gap: theme.spacing.sm,
+      marginTop: theme.spacing.lg,
+      paddingTop: theme.spacing.sm,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border,
+    },
+    modalCancel: {
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 10,
+      backgroundColor: theme.colors.muted,
+    },
+    modalCancelText: {
+      fontSize: 14,
+      color: theme.colors.foreground,
+      fontWeight: '500',
+    },
+    modalSubmit: {
+      paddingHorizontal: 18,
+      paddingVertical: 10,
+      borderRadius: 10,
+      backgroundColor: theme.colors.primary,
+    },
+    modalSubmitText: {
+      fontSize: 14,
+      color: '#FFFFFF',
+      fontWeight: '600',
+    },
+    btnDisabled: {
+      opacity: 0.6,
+    },
+  });

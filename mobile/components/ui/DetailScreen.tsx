@@ -42,7 +42,7 @@ export function DetailScreen({
       <Text
         accessibilityRole="header"
         style={{
-          fontSize: theme.typography.heading,
+          fontSize: theme.typography.title,
           fontWeight: '600',
           color: theme.colors.foreground,
         }}

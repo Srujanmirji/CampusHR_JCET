@@ -19,9 +19,7 @@ import {
 } from '../../lib/substitution-api';
 import { theme } from '../../lib/theme';
 import { DataFreshness } from '../ui/DataFreshness';
-import { WebTopbar } from '../layout/WebTopbar';
 import { WebPageHeader } from '../shared/WebPageHeader';
-import { WebWelcomeBanner } from '../shared/WebWelcomeBanner';
 import { WebMetricCard } from '../shared/WebMetricCard';
 
 export function HodHome() {
@@ -116,14 +114,6 @@ export function HodHome() {
     (r) => r.status === 'OVERLOADED' || r.status === 'UNDERLOADED',
   ).length;
 
-  const greetingHour = Number(
-    new Date().toLocaleString('en-IN', {
-      timeZone: 'Asia/Kolkata',
-      hour: 'numeric',
-      hour12: false,
-    }),
-  );
-
   const refresh = useCallback(() => {
     void client.invalidateQueries({ queryKey: ['leave', user?.id] });
     void client.invalidateQueries({
@@ -195,11 +185,9 @@ export function HodHome() {
         />
       }
     >
-      <WebTopbar breadcrumb="Dashboard" />
-
       <WebPageHeader
-        title="Dashboard"
-        subtitle="Department workforce and teaching continuity, at a glance."
+        title="Today at JCET"
+        subtitle={`Department operations · ${clock.date}`}
       >
         <Button
           variant="secondary"
@@ -211,10 +199,39 @@ export function HodHome() {
         </Button>
       </WebPageHeader>
 
-      <WebWelcomeBanner
-        title={`Good ${greetingHour < 12 ? 'morning' : greetingHour < 17 ? 'afternoon' : 'evening'}, ${user?.name || 'Dr. Ramesh K'}`}
-        subtitle={`HOD · Computer Science & Engineering · JCET Hubballi · ${clock.date}`}
-      />
+      {/* Coverage Alert Card */}
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <View style={[styles.cardBadge, { backgroundColor: '#EFF6FF' }]}>
+            <Icon name="coverage" color="#0071E3" size={18} />
+          </View>
+          <View style={styles.grow}>
+            <Text style={styles.heading}>Classes awaiting coverage</Text>
+            <Text style={styles.body}>
+              {cover.isSuccess
+                ? `${cover.data.reduce((n, row) => n + row.classes - row.covered, 0)} classes need coverage`
+                : cover.isFetching
+                  ? 'Checking class coverage…'
+                  : 'Coverage unavailable.'}
+            </Text>
+          </View>
+        </View>
+        {cover.isError && (
+          <Text style={styles.error}>{cover.error.message}</Text>
+        )}
+        <View style={styles.cardFooter}>
+          <DataFreshness
+            updatedAt={cover.dataUpdatedAt}
+            refreshing={cover.isFetching}
+          />
+          <Button
+            variant="secondary"
+            onPress={() => router.push('/leave/coverage')}
+          >
+            Find class coverage
+          </Button>
+        </View>
+      </View>
 
       {/* Web-Style 2x2 Metric Cards Grid */}
       <View style={styles.metricsGrid}>
@@ -244,8 +261,8 @@ export function HodHome() {
           <WebMetricCard
             label="Staff Present"
             value={
-              report.isSuccess
-                ? `${report.data.attendance.present} / ${report.data.headcount.total}`
+              report.isSuccess && report.data.attendance.totalToday
+                ? `${report.data.attendance.present} / ${report.data.attendance.totalToday}`
                 : '—'
             }
             detail="Staff present · UTC day"
@@ -283,41 +300,7 @@ export function HodHome() {
         </View>
       </View>
 
-      {/* Coverage Alert Card */}
-      <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <View style={[styles.cardBadge, { backgroundColor: '#EFF6FF' }]}>
-            <Icon name="coverage" color="#0071E3" size={18} />
-          </View>
-          <View style={styles.grow}>
-            <Text style={styles.heading}>Keep teaching on track</Text>
-            <Text style={styles.body}>
-              {cover.isSuccess
-                ? `${cover.data.reduce((n, row) => n + row.classes - row.covered, 0)} classes need coverage`
-                : cover.isFetching
-                  ? 'Checking class coverage…'
-                  : 'Coverage unavailable.'}
-            </Text>
-          </View>
-        </View>
-        {cover.isError && (
-          <Text style={styles.error}>{cover.error.message}</Text>
-        )}
-        <View style={styles.cardFooter}>
-          <DataFreshness
-            updatedAt={cover.dataUpdatedAt}
-            refreshing={cover.isFetching}
-          />
-          <Button
-            variant="secondary"
-            onPress={() => router.push('/leave/coverage')}
-          >
-            Find class coverage
-          </Button>
-        </View>
-      </View>
-
-      {/* Unified HOD Action Center */}
+      {/* Decisions & Department Overview */}
       <View style={styles.card}>
         <View style={styles.cardHeader}>
           <View style={[styles.cardBadge, { backgroundColor: '#FEF3C7' }]}>
@@ -444,7 +427,7 @@ export function HodHome() {
             )}
             <Button
               variant="secondary"
-              onPress={() => router.push('/(tabs)/approvals?category=OOD' as any)}
+              onPress={() => router.push('/on-duty')}
             >
               Review On-Duty
             </Button>

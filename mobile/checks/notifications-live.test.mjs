@@ -175,6 +175,23 @@ test('namespace authentication failure renews once with a new token; transport f
   assert.equal(renewals, 1);
 });
 
+test('server disconnect renews credentials before opening another socket', () => {
+  login();
+  const sync = startNotificationSync(
+    () => {},
+    () => {},
+  );
+  closeController = sync.close;
+  const first = connections[0].socket;
+  first.fire('disconnect', 'transport close');
+  assert.equal(renewals, 0);
+  first.fire('disconnect', 'io server disconnect');
+  assert.equal(renewals, 1);
+  assert.deepEqual(connections[1].options.auth, { token: 'renewed-token' });
+  first.fire('disconnect', 'io server disconnect');
+  assert.equal(renewals, 1);
+});
+
 test('idle foreground sessions check local token expiry; background and stopped controllers do not renew', async () => {
   mock.timers.enable({ apis: ['setInterval'] });
   login();

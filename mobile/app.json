@@ -10,18 +10,15 @@
     "experiments": {
       "typedRoutes": true
     },
-    "ios": {
-      "supportsTablet": true
-    },
     "android": {
       "package": "in.jcet.campushr",
+      "versionCode": 2,
+      "icon": "./assets/android-app-icon.png",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0B0456"
+        "foregroundImage": "./assets/android-adaptive-foreground.png",
+        "backgroundColor": "#001B54",
+        "monochromeImage": "./assets/android-adaptive-monochrome.png"
       }
-    },
-    "web": {
-      "bundler": "metro"
     },
     "plugins": [
       "expo-router",
@@ -29,10 +26,11 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash-icon.png",
-          "imageWidth": 220,
-          "resizeMode": "contain",
-          "backgroundColor": "#0B0456"
+          "android": {
+            "image": "./assets/jcet-logo.png",
+            "imageWidth": 112,
+            "backgroundColor": "#F5F5F7"
+          }
         }
       ],
       "expo-notifications",
@@ -46,6 +44,9 @@
         "projectId": "f1a99bf1-4768-4ef7-9075-8f7962a8893d"
       }
     },
-    "owner": "pranavangadi"
+    "owner": "pranavangadi",
+    "platforms": [
+      "android"
+    ]
   }
 }

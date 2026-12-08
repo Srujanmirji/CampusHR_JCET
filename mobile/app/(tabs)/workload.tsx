@@ -19,7 +19,6 @@ import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { FacultyInitials } from '../../components/leave/LeavePresentation';
 import { Skeleton } from '../../components/ui/Skeleton';
-import { WebTopbar } from '../../components/layout/WebTopbar';
 import { WebPageHeader } from '../../components/shared/WebPageHeader';
 import { WebMetricCard } from '../../components/shared/WebMetricCard';
 import { theme } from '../../lib/theme';
@@ -193,8 +192,6 @@ export default function Workload() {
         />
       }
     >
-      <WebTopbar breadcrumb="Faculty Workload" />
-
       <WebPageHeader
         title="Faculty workload"
         subtitle="Weekly teaching hours from the timetable, against each designation's band."

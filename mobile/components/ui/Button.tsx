@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -16,7 +16,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { selectionFeedback } from '../../lib/feedback';
-import { theme } from '../../lib/theme';
+import { getAppearance, subscribeAppearance, theme } from '../../lib/theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -52,6 +52,8 @@ export function Button({
   fullWidth = false,
   accessibilityLabel,
 }: ButtonProps) {
+  useSyncExternalStore(subscribeAppearance, getAppearance, getAppearance);
+  const styles = createStyles();
   const [focused, setFocused] = useState(false);
   const [pressed, setPressed] = useState(false);
   const scale = useSharedValue(1);
@@ -123,6 +125,7 @@ export function Button({
         <Text
           style={[
             styles.text,
+            variant === 'accent' && styles.accentText,
             ['outline', 'secondary', 'text'].includes(variant) &&
               styles.textSecondary,
             (disabled || loading) && { color: theme.colors.mutedForeground },
@@ -137,69 +140,68 @@ export function Button({
   );
 }
 
-const styles = StyleSheet.create({
-  base: {
-    minHeight: theme.sizes.tapTarget,
-    minWidth: theme.sizes.tapTarget,
-    paddingVertical: theme.spacing.md,
-    borderRadius: theme.radius.control,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: theme.spacing.section,
-    flexDirection: 'row',
-    gap: theme.spacing.sm,
-  },
-  fullWidth: {
-    width: '100%',
-  },
-  primary: {
-    backgroundColor: theme.colors.primary,
-    shadowColor: theme.colors.primary,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.22,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  accent: {
-    backgroundColor: theme.colors.accentInk,
-    shadowColor: theme.colors.accentInk,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  outline: {
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  secondary: {
-    backgroundColor: theme.colors.blueContainer,
-  },
-  danger: {
-    backgroundColor: theme.colors.errorInk,
-  },
-  pressed: { opacity: 0.85 },
-  disabled: {
-    backgroundColor: theme.colors.muted,
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  textButton: { backgroundColor: 'transparent' },
-  text: {
-    flexShrink: 1,
-    minWidth: 0,
-    fontFamily: theme.typography.headingFamily,
-    fontWeight: '600',
-    fontSize: theme.typography.button,
-    letterSpacing: -0.2,
-    color: theme.colors.surface,
-    textAlign: 'center',
-  },
-  textOutline: {
-    color: theme.colors.primary,
-  },
-  textSecondary: {
-    color: theme.colors.primary,
-  },
-});
+const createStyles = () =>
+  StyleSheet.create({
+    base: {
+      minHeight: theme.sizes.tapTarget,
+      minWidth: theme.sizes.tapTarget,
+      paddingVertical: theme.spacing.md,
+      borderRadius: theme.radius.control,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: theme.spacing.section,
+      flexDirection: 'row',
+      gap: theme.spacing.sm,
+    },
+    fullWidth: {
+      width: '100%',
+    },
+    primary: {
+      backgroundColor: theme.colors.action,
+      shadowColor: theme.colors.primary,
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.22,
+      shadowRadius: 8,
+      elevation: 2,
+    },
+    accent: {
+      backgroundColor: theme.colors.accentInk,
+      shadowColor: theme.colors.accentInk,
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.2,
+      shadowRadius: 8,
+      elevation: 2,
+    },
+    outline: {
+      backgroundColor: theme.colors.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    secondary: {
+      backgroundColor: theme.colors.blueContainer,
+    },
+    danger: {
+      backgroundColor: theme.colors.errorInk,
+    },
+    pressed: { opacity: 0.85 },
+    disabled: {
+      backgroundColor: theme.colors.muted,
+      shadowOpacity: 0,
+      elevation: 0,
+    },
+    textButton: { backgroundColor: 'transparent' },
+    text: {
+      flexShrink: 1,
+      minWidth: 0,
+      fontFamily: theme.typography.headingFamily,
+      fontWeight: '600',
+      fontSize: theme.typography.button,
+      letterSpacing: -0.2,
+      color: theme.colors.onAction,
+      textAlign: 'center',
+    },
+    accentText: { color: theme.colors.brandNavy },
+    textSecondary: {
+      color: theme.colors.primary,
+    },
+  });

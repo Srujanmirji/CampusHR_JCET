@@ -54,7 +54,10 @@ export async function getDepartmentSummary(user: AuthUser | null) {
     .object({
       data: z.object({
         headcount: z.object({ total: z.number().int().nonnegative() }),
-        attendance: z.object({ present: z.number().int().nonnegative() }),
+        attendance: z.object({
+          present: z.number().int().nonnegative(),
+          totalToday: z.number().int().nonnegative().optional(),
+        }),
         continuity: z.object({
           affectedClasses: z.number().int().nonnegative(),
           classesCovered: z.number().int().nonnegative(),

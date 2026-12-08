@@ -371,3 +371,124 @@ export function recordedDuration(
   if (minutes < 0) return null;
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
+
+const departmentCorrectionSchema = correctionSchema.extend({
+  attendanceId: z.uuid().nullable(),
+  reviewedAt: timestamp.nullable(),
+  employee: z.object({
+    id: z.uuid(),
+    firstName: z.string(),
+    lastName: z.string(),
+    employeeCode: z.string(),
+    departmentId: z.number(),
+    department: z.object({ name: z.string() }),
+  }),
+});
+
+export type DepartmentCorrection = z.infer<typeof departmentCorrectionSchema>;
+
+export function canReviewDepartmentCorrections(
+  user: AuthUser | null,
+  token: string | null,
+) {
+  return Boolean(
+    user?.role === 'HOD' &&
+    user.departmentId !== null &&
+    !homeUnavailable(user, token, 'attendance.read') &&
+    user.permissions.some((permission) =>
+      [
+        'attendance_correction.approve.department',
+        'attendance_correction.approve.all',
+        'attendance_correction.approve',
+      ].includes(permission),
+    ),
+  );
+}
+
+function checkDepartmentCorrection(raw: unknown, user: AuthUser) {
+  const correction = departmentCorrectionSchema.parse(raw);
+  if (
+    correction.employee.departmentId !== user.departmentId ||
+    correction.employeeId !== correction.employee.id
+  )
+    throw new Error('Attendance correction is outside your department.');
+  return correction;
+}
+
+export async function getDepartmentCorrections(
+  user: AuthUser,
+  token: string,
+  status: Correction['status'],
+  page = 1,
+) {
+  if (!canReviewDepartmentCorrections(user, token))
+    throw new Error('Attendance review is unavailable for your account.');
+  const query = new URLSearchParams({
+    status,
+    page: String(page),
+    limit: '25',
+  });
+  const response = await apiFetch(`/attendance/corrections?${query}`);
+  const { data, meta } = z
+    .object({
+      data: z.array(z.unknown()),
+      meta: metaSchema,
+    })
+    .parse(await response.json());
+  const corrections = data.map((record) =>
+    checkDepartmentCorrection(record, user),
+  );
+  if (
+    meta.page !== page ||
+    corrections.some((record) => record.status !== status)
+  )
+    throw new Error('The server returned a different attendance queue.');
+  return { data: corrections, meta };
+}
+
+export async function decideDepartmentCorrection(
+  user: AuthUser,
+  token: string,
+  correction: DepartmentCorrection,
+  status: 'APPROVED' | 'REJECTED',
+  reviewNote: string,
+) {
+  if (!canReviewDepartmentCorrections(user, token))
+    throw new Error('Attendance review is unavailable for your account.');
+  checkDepartmentCorrection(correction, user);
+  const response = await apiFetch(`/attendance/corrections/${correction.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status, reviewNote: reviewNote.trim() || null }),
+  });
+  const { data } = z.object({ data: z.unknown() }).parse(await response.json());
+  const updated = checkDepartmentCorrection(data, user);
+  if (updated.id !== correction.id || updated.status !== status)
+    throw new Error('The server did not confirm the attendance decision.');
+  return updated;
+}
+
+export async function getCorrectionAttendance(
+  user: AuthUser,
+  token: string,
+  correction: DepartmentCorrection,
+) {
+  if (!canReviewDepartmentCorrections(user, token))
+    throw new Error('Attendance review is unavailable for your account.');
+  checkDepartmentCorrection(correction, user);
+  const date = correction.date.slice(0, 10);
+  const query = new URLSearchParams({
+    employeeId: correction.employeeId,
+    date,
+    limit: '1',
+  });
+  const response = await apiFetch(`/attendance?${query}`);
+  const { data } = z
+    .object({ data: z.array(recordSchema).max(1) })
+    .parse(await response.json());
+  const current = data[0];
+  if (!current) return null;
+  if (current.date.slice(0, 10) !== date)
+    throw new Error('The server returned attendance for a different date.');
+  return checkOwner(current, correction.employeeId);
+}
