@@ -72,9 +72,11 @@ export function ScreenContainer({
         tabRoot ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']
       }
     >
+      {/* Edge-to-edge Android no longer resizes the window for the keyboard
+          (adjustResize is ignored), so pad on both platforms. */}
       <KeyboardAvoidingView
         style={styles.keyboardView}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
         {tabRoot && <Topbar />}
         {innerContent}
