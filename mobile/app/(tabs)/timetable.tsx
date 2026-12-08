@@ -518,50 +518,6 @@ export default function TimetableScreen() {
               </View>
             </View>
           </View>
-
-          <View style={isTablet ? styles.tabletInspectorColumn : undefined}>
-            <View style={styles.card}>
-              <View style={styles.heading}>
-                <Text style={styles.sectionTitle}>VTU Academic Calendar</Text>
-                <Text style={styles.supporting}>
-                  Odd Semester 2026–27 CIE windows and JCET institutional
-                  holidays.
-                </Text>
-              </View>
-              {[
-                {
-                  title: 'CIE-1 Internal Assessment',
-                  window: '28 Sep – 01 Oct',
-                  badge: 'CIE Exam',
-                },
-                {
-                  title: 'Gandhi Jayanti',
-                  window: '02 Oct · Institutional Holiday',
-                  badge: 'Holiday',
-                },
-                {
-                  title: 'CIE-2 Internal Assessment',
-                  window: '02 Nov – 05 Nov',
-                  badge: 'CIE Exam',
-                },
-                {
-                  title: 'CIE-3 & Lab Internals',
-                  window: '07 Dec – 12 Dec',
-                  badge: 'Lab + CIE',
-                },
-              ].map((item) => (
-                <View key={item.title} style={styles.bentoRow}>
-                  <View style={styles.heading}>
-                    <Text style={styles.code}>{item.title}</Text>
-                    <Text style={styles.detail}>{item.window}</Text>
-                  </View>
-                  <View style={styles.calendarBadge}>
-                    <Text style={styles.calendarBadgeText}>{item.badge}</Text>
-                  </View>
-                </View>
-              ))}
-            </View>
-          </View>
         </View>
       )}
     </ScreenContainer>
@@ -788,34 +744,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#1D1D1F',
   },
-  bentoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(15, 23, 42, 0.08)',
-  },
-  calendarBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: '#EFF6FF',
-  },
-  calendarBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#0071E3',
-  },
   tabletSplit: {
     flexDirection: 'row',
     gap: 16,
   },
   tabletScheduleColumn: {
     flex: 3,
-  },
-  tabletInspectorColumn: {
-    flex: 2,
-    gap: 16,
   },
 });
