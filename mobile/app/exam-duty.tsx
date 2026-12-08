@@ -204,6 +204,7 @@ export default function ExamDutyScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.sessionScrollView}
           contentContainerStyle={styles.sessionScroll}
         >
           <Pressable
@@ -622,8 +623,11 @@ const styles = StyleSheet.create({
   segmentedArea: {
     marginBottom: 12,
   },
+  // Horizontal ScrollViews grow to fill a flex column; keep the chip row content-height.
+  sessionScrollView: { flexGrow: 0 },
   sessionScroll: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     paddingBottom: 12,
   },
