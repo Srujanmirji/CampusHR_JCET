@@ -32,7 +32,11 @@ import {
   mergeDatedDuties,
   weekDates,
 } from '../../lib/schedule-api';
-import { parseTimeToMinutes } from '../../lib/timetable-api';
+import {
+  formatHours,
+  parseTimeToMinutes,
+  scheduledMinutes,
+} from '../../lib/timetable-api';
 import { WebTopbar } from '../../components/layout/WebTopbar';
 import { WebPageHeader } from '../../components/shared/WebPageHeader';
 import { WebMetricCard } from '../../components/shared/WebMetricCard';
@@ -57,7 +61,6 @@ export default function TimetableScreen() {
     weekDates(clock.date).indexOf(clock.date),
   );
   const [focusedDate, setFocusedDate] = useState<string | null>(null);
-  const [swapRequested, setSwapRequested] = useState(false);
   const dates = weekDates(clock.date, offset);
   const date = view === 'TODAY' ? clock.date : dates[selected];
   const timetableAllowed = canSeeTimetableTab(user);
@@ -228,7 +231,9 @@ export default function TimetableScreen() {
           />
           <WebMetricCard
             label="Teaching Load"
-            value={`${entries.length * 2}h`}
+            value={formatHours(
+              scheduledMinutes(entries, regular.data?.periods ?? []),
+            )}
             detail="Hours scheduled today"
             icon="workload"
             accentColor="#F59E0B"
@@ -548,46 +553,6 @@ export default function TimetableScreen() {
 
           <View style={isTablet ? styles.tabletInspectorColumn : undefined}>
             <View style={styles.card}>
-              <View style={styles.bentoHeader}>
-                <View style={styles.heading}>
-                  <Text style={styles.sectionTitle}>Mutual Class Swap</Text>
-                  <Text style={styles.supporting}>
-                    Exchange a lecture period with a departmental peer without
-                    using casual leave.
-                  </Text>
-                </View>
-                <Button
-                  variant="secondary"
-                  accessibilityLabel={
-                    swapRequested
-                      ? 'Withdraw peer period swap proposal'
-                      : 'Propose peer period swap'
-                  }
-                  onPress={() => {
-                    selectionFeedback();
-                    setSwapRequested((prev) => !prev);
-                  }}
-                >
-                  {swapRequested ? 'Swap Proposed' : 'Propose Swap'}
-                </Button>
-              </View>
-              <View style={styles.bentoItem}>
-                <Text style={styles.code}>
-                  Prof. Asha Patil ⇄ Prof. Priya Kulkarni
-                </Text>
-                <Text style={styles.subject}>
-                  BCS501 Mon P2 (10:00) ⇄ BCS502 Wed P4 (12:00) · CSE-5A · Room
-                  204
-                </Text>
-                <Text style={styles.detail}>
-                  {swapRequested
-                    ? 'Your additional Fri P3 ⇄ Tue P2 swap proposal is queued for HOD review'
-                    : 'Approved by HOD · Zero leave balance deduction'}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.card}>
               <View style={styles.bentoRow}>
                 <View style={[styles.heading, { flex: 1 }]}>
                   <Text style={styles.sectionTitle}>Academic Calendar</Text>
@@ -873,12 +838,6 @@ const styles = StyleSheet.create({
   body: {
     fontSize: 14,
     color: '#1D1D1F',
-  },
-  bentoHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
   },
   bentoItem: {
     backgroundColor: '#F5F5F7',

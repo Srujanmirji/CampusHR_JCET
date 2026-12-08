@@ -29,12 +29,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
+    // When the actions leave too little room, they move below the title
+    // instead of squeezing it until words break.
+    flexWrap: 'wrap',
     gap: theme.spacing.md,
     marginTop: theme.spacing.sm,
     marginBottom: theme.spacing.sm,
   },
   textContainer: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 220,
     gap: 4,
   },
   title: {

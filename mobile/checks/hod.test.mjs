@@ -25,6 +25,7 @@ beforeEach(() => {
         name: 'Faculty One',
         employeeCode: 'CSE001',
         department: { id: 1, name: 'Computer Science', code: 'CSE' },
+        designation: { id: 1, name: 'Professor' },
       },
       totalHours: 15,
       minHours: 12,
@@ -36,6 +37,8 @@ beforeEach(() => {
 test('HOD workload uses an explicit department and validates its returned scope', async () => {
   const rows = await getDepartmentWorkload(user);
   assert.equal(rows[0].totalHours, 15);
+  // The screen shows the designation the server sends, not one guessed from the name.
+  assert.equal(rows[0].faculty.designation.name, 'Professor');
   assert.deepEqual(paths, ['/workload?departmentId=1']);
 });
 test('department screens reject missing department, other roles and absent grants before a request', async () => {

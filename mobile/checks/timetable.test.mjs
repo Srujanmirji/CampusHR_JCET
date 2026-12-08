@@ -18,8 +18,35 @@ mock.module('../lib/session.ts', {
     },
   },
 });
-const { getPeriods, getTimetableEntries } =
+const { getPeriods, getTimetableEntries, scheduledMinutes, formatHours } =
   await import('../lib/timetable-api.ts');
+
+test('teaching load adds real period lengths, not a fixed 2h per class', () => {
+  const periods = [
+    { number: 1, startTime: '09:00', endTime: '10:00' },
+    { number: 2, startTime: '10:00', endTime: '10:50' },
+    { number: 3, startTime: '11:15', endTime: '12:15' },
+    { number: 4, startTime: '12:15', endTime: '13:15' },
+  ];
+  assert.equal(
+    formatHours(scheduledMinutes([{ startPeriod: 1, endPeriod: 1 }], periods)),
+    '1h',
+  );
+  // A lab block over periods 3–4 is two hours; period 2 is 50 minutes.
+  assert.equal(
+    formatHours(
+      scheduledMinutes(
+        [
+          { startPeriod: 2, endPeriod: 2 },
+          { startPeriod: 3, endPeriod: 4 },
+        ],
+        periods,
+      ),
+    ),
+    '2h 50m',
+  );
+  assert.equal(formatHours(scheduledMinutes([], periods)), '0h');
+});
 
 test('demo schedules never call the server; signed-out callers get no schedule', async () => {
   const fetch = mock.method(globalThis, 'fetch', () => {
