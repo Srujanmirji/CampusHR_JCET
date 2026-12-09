@@ -26,12 +26,14 @@ import {
   createWorkAssignments,
   fetchAssignableEmployees,
   fetchWorkAssignments,
+  fetchWorkAssignmentById,
   reviewWorkAssignment,
   updateWorkStatus,
   type MobileWorkAssignment,
   type WorkCategory,
   type WorkPriority,
 } from '../lib/work-assignments-api';
+import { UUID_PARAM_RE } from '../lib/home-api';
 
 const CATEGORY_TABS: Array<{ key: string; label: string }> = [
   { key: '', label: 'All Tasks' },
@@ -51,7 +53,11 @@ const VIEW_OPTIONS = [
 
 export default function WorkAssignmentsScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ view?: string; status?: string }>();
+  const params = useLocalSearchParams<{
+    view?: string;
+    status?: string;
+    assignment?: string;
+  }>();
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -71,9 +77,25 @@ export default function WorkAssignmentsScreen() {
   }, []);
 
   // Modals
-  const [activeTask, setActiveTask] = useState<MobileWorkAssignment | null>(
+  const [pickedTask, setPickedTask] = useState<MobileWorkAssignment | null>(
     null,
   );
+  // A notification link names one task: open it straight away.
+  const linkedId =
+    params.assignment && UUID_PARAM_RE.test(params.assignment)
+      ? params.assignment
+      : null;
+  const linked = useQuery({
+    queryKey: ['work-assignments', 'one', linkedId],
+    queryFn: () => fetchWorkAssignmentById(linkedId as string),
+    enabled: linkedId !== null,
+    retry: false,
+  });
+  const activeTask = pickedTask ?? (linkedId ? (linked.data ?? null) : null);
+  const setActiveTask = (task: MobileWorkAssignment | null) => {
+    setPickedTask(task);
+    if (!task && linkedId) router.setParams({ assignment: undefined });
+  };
   const [showCreateModal, setShowCreateModal] = useState(false);
 
   // Status Action state
@@ -332,6 +354,13 @@ export default function WorkAssignmentsScreen() {
           );
         })}
       </ScrollView>
+
+      {linked.isError && (
+        <Text accessibilityRole="alert" style={styles.emptySubtitle}>
+          The task from your notification could not be opened. It may have
+          been removed, or you no longer have access to it.
+        </Text>
+      )}
 
       {/* Task List */}
       {isLoading ? (

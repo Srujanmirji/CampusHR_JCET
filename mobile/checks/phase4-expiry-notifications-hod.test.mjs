@@ -179,6 +179,14 @@ test('homeNotificationRoute maps role-appropriate screens and enforces restricti
   assert.equal(homeNotificationRoute('/exam-duty', facultyUser), '/exam-duty');
   assert.equal(homeNotificationRoute('/on-duty', facultyUser), '/on-duty');
   assert.equal(homeNotificationRoute('/work-assignments', facultyUser), '/work-assignments');
+  // Links that name one request open it; a malformed id falls back to the list.
+  const id = 'b0000000-0000-4000-8000-000000000123';
+  assert.equal(homeNotificationRoute(`/on-duty?request=${id}`, facultyUser), `/on-duty?request=${id}`);
+  assert.equal(
+    homeNotificationRoute(`/work-assignments?assignment=${id}`, facultyUser),
+    `/work-assignments?assignment=${id}`,
+  );
+  assert.equal(homeNotificationRoute('/on-duty?request=../../x', facultyUser), '/on-duty');
   assert.equal(homeNotificationRoute('/documents', facultyUser), '/documents');
   assert.equal(homeNotificationRoute('/academic-calendar', facultyUser), '/calendar');
   assert.equal(homeNotificationRoute('/circulars', facultyUser), '/circulars');

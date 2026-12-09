@@ -1,5 +1,5 @@
 import React, { useRef, useState, useSyncExternalStore } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   KeyboardAvoidingView,
@@ -22,6 +22,7 @@ import {
   applyOnDuty,
   cancelOnDuty,
   fetchOnDutyRequests,
+  getOnDutyRequest,
   reviewOnDuty,
   uploadOnDutyCertificate,
   type MobileOnDutyListResponse,
@@ -29,7 +30,7 @@ import {
   type OnDutyCategory,
   type OnDutyStatus,
 } from '../lib/on-duty-api';
-import { canReadHome } from '../lib/home-api';
+import { canReadHome, UUID_PARAM_RE as UUID_RE } from '../lib/home-api';
 import { Icon } from '../components/ui/Icon';
 import { Skeleton } from '../components/ui/Skeleton';
 import { getAppearance, subscribeAppearance, theme } from '../lib/theme';
@@ -66,7 +67,15 @@ export default function OnDutyScreen() {
   useSyncExternalStore(subscribeAppearance, getAppearance, getAppearance);
   const styles = createStyles();
   const { user } = useAuth();
-  const { apply } = useLocalSearchParams<{ apply?: string }>();
+  const router = useRouter();
+  const { apply, request: linkedRequestId } = useLocalSearchParams<{
+    apply?: string;
+    request?: string;
+  }>();
+  // A notification link names one request: show just that one until the
+  // user asks for the full list.
+  const focusId =
+    linkedRequestId && UUID_RE.test(linkedRequestId) ? linkedRequestId : null;
   const canApprove = canReadHome(user, 'on_duty.approve');
   const canApply = canReadHome(user, 'on_duty.apply');
   const isApprover = canAccessApprovals(user);
@@ -99,10 +108,21 @@ export default function OnDutyScreen() {
       }),
     retry: false,
   });
-  const requests = list.data?.data ?? [];
+  const linked = useQuery({
+    queryKey: [...scopeKey, 'one', focusId],
+    queryFn: () => getOnDutyRequest(focusId as string),
+    enabled: focusId !== null,
+    retry: false,
+  });
+  const shown = focusId ? linked : list;
+  const requests = focusId
+    ? linked.data
+      ? [linked.data]
+      : []
+    : (list.data?.data ?? []);
   const metrics = list.data?.metrics;
-  const { isPending: loading, isRefetching: refreshing } = list;
-  const error = list.isError ? list.error.message : null;
+  const { isPending: loading, isRefetching: refreshing } = shown;
+  const error = shown.isError ? shown.error.message : null;
 
   // Modals
   const [showApplyModal, setShowApplyModal] = useState(
@@ -141,7 +161,7 @@ export default function OnDutyScreen() {
   const [certificateUrl, setCertificateUrl] = useState('');
 
   const loadData = () => void cache.invalidateQueries({ queryKey: scopeKey });
-  const onRefresh = () => void list.refetch();
+  const onRefresh = () => void shown.refetch();
 
   const handleApply = async () => {
     if (!title.trim() || !venue.trim() || !description.trim()) {
@@ -385,6 +405,22 @@ export default function OnDutyScreen() {
           >
             <Text style={styles.applyButtonText}>+ Apply for On-Duty</Text>
           </Pressable>
+        )}
+
+        {focusId && (
+          <View style={styles.focusBar}>
+            <Text style={styles.focusText}>
+              Showing the request from your notification
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={8}
+              style={styles.focusButton}
+              onPress={() => router.setParams({ request: undefined })}
+            >
+              <Text style={styles.focusButtonText}>Show all requests</Text>
+            </Pressable>
+          </View>
         )}
 
         {loading ? (
@@ -993,6 +1029,28 @@ const createStyles = () =>
       color: theme.colors.coralInk,
       fontWeight: '600',
       fontSize: 12,
+    },
+    focusBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: theme.spacing.sm,
+      paddingVertical: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.md,
+      backgroundColor: theme.colors.muted,
+      borderRadius: 12,
+    },
+    focusText: {
+      flex: 1,
+      color: theme.colors.foreground,
+      fontFamily: theme.typography.bodyFamily,
+      fontSize: theme.typography.caption,
+    },
+    focusButton: { minHeight: 44, justifyContent: 'center' },
+    focusButtonText: {
+      color: theme.colors.primary,
+      fontWeight: '600',
+      fontSize: theme.typography.caption,
     },
     emptyCard: {
       padding: theme.spacing.xl,

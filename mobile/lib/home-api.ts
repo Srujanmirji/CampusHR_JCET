@@ -183,14 +183,16 @@ export type NotificationRoute =
   | '/notifications'
   | '/documents'
   | '/on-duty'
+  | `/on-duty?request=${string}`
   | '/exam-duty'
   | '/work-assignments'
+  | `/work-assignments?assignment=${string}`
   | '/leave/coverage'
   | `/leave/${string}`
   | '/calendar'
   | '/circulars';
 
-const UUID_PARAM_RE =
+export const UUID_PARAM_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 // Only protected native destinations; validate query parameters and never open arbitrary URLs.
@@ -259,19 +261,27 @@ export function homeNotificationRoute(
     return null;
   }
   if (path === '/on-duty') {
-    return canReadHome(user, 'on_duty.read') || canReadHome(user, 'on_duty.approve')
-      ? '/on-duty'
-      : null;
+    if (!canReadHome(user, 'on_duty.read') && !canReadHome(user, 'on_duty.approve'))
+      return null;
+    const requestId = params.get('request');
+    return requestId && UUID_PARAM_RE.test(requestId)
+      ? `/on-duty?request=${requestId}`
+      : '/on-duty';
   }
   if (path === '/exam-duty') {
     if (isNonTeachingStaff(user)) return null;
     return canReadHome(user, 'exam_duty.read') ? '/exam-duty' : null;
   }
   if (path === '/work-assignments') {
-    return canReadHome(user, 'work_assignment.read') ||
-      canReadHome(user, 'work_assignment.assign')
-      ? '/work-assignments'
-      : null;
+    if (
+      !canReadHome(user, 'work_assignment.read') &&
+      !canReadHome(user, 'work_assignment.assign')
+    )
+      return null;
+    const assignmentId = params.get('assignment');
+    return assignmentId && UUID_PARAM_RE.test(assignmentId)
+      ? `/work-assignments?assignment=${assignmentId}`
+      : '/work-assignments';
   }
   if (path === '/documents') {
     return user.employeeId && canReadHome(user, 'document.read')

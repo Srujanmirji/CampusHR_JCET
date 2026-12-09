@@ -224,7 +224,7 @@ export function createOnDutyService(
             kind: 'on_duty_applied',
             title: 'New On-Duty Application',
             body: `${employee.firstName} ${employee.lastName} applied for On-Duty: ${input.title} (${totalDays} ${totalDays === 1 ? 'day' : 'days'}).`,
-            link: '/on-duty',
+            link: `/on-duty?request=${created.id}`,
           },
           access.employeeId,
         ).catch(() => {});
@@ -273,7 +273,7 @@ export function createOnDutyService(
               kind: 'on_duty_recommended',
               title: 'On-Duty Recommended by HOD',
               body: `HOD recommended On-Duty for ${request.employee.firstName} ${request.employee.lastName} (${request.title}) for approval.`,
-              link: '/on-duty',
+              link: `/on-duty?request=${id}`,
             }).catch(() => {});
           }
 
@@ -293,7 +293,7 @@ export function createOnDutyService(
               kind: 'on_duty_rejected',
               title: 'On-Duty Request Rejected',
               body: `Your On-Duty request for "${request.title}" was not recommended by HOD. Reason: ${input.note || 'None specified'}.`,
-              link: '/on-duty',
+              link: `/on-duty?request=${id}`,
             }).catch(() => {});
           }
 
@@ -332,7 +332,7 @@ export function createOnDutyService(
             kind: 'on_duty_approved',
             title: 'On-Duty Approved & Attendance Credited!',
             body: `Your On-Duty request for "${request.title}" (${request.totalDays} ${request.totalDays === 1 ? 'day' : 'days'}) has been approved. Attendance has been credited.`,
-            link: '/on-duty',
+            link: `/on-duty?request=${id}`,
           }).catch(() => {});
         }
 
@@ -352,7 +352,7 @@ export function createOnDutyService(
             kind: 'on_duty_rejected',
             title: 'On-Duty Request Rejected',
             body: `Your On-Duty request for "${request.title}" was rejected by Principal. Reason: ${input.note || 'None specified'}.`,
-            link: '/on-duty',
+            link: `/on-duty?request=${id}`,
           }).catch(() => {});
         }
 

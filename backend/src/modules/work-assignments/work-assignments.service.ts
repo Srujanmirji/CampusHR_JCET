@@ -121,7 +121,7 @@ export function createWorkAssignmentService(
               kind: 'work.assigned',
               title: `${priorityTag}New Work Assignment: ${input.title}`,
               body: `You have been assigned official work due by ${dueStr}. Tap to review instructions.`,
-              link: '/work-assignments',
+              link: `/work-assignments?assignment=${assignment.id}`,
             })
             .catch(() => {});
         }
@@ -237,7 +237,7 @@ export function createWorkAssignmentService(
               kind: 'work.submitted',
               title: 'Work Submitted for Review',
               body: `${assignment.assignedTo.firstName} ${assignment.assignedTo.lastName} has submitted work for "${assignment.title}".`,
-              link: '/work-assignments',
+              link: `/work-assignments?assignment=${id}`,
             })
             .catch(() => {});
         }
@@ -280,7 +280,7 @@ export function createWorkAssignmentService(
             body: isApprove
               ? `Your work on "${assignment.title}" has been approved.`
               : `Feedback on "${assignment.title}": ${input.feedback || 'Please revise and resubmit.'}`,
-            link: '/work-assignments',
+            link: `/work-assignments?assignment=${id}`,
           })
           .catch(() => {});
       }
