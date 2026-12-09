@@ -76,6 +76,9 @@ import { createOnboardingRouter } from './modules/onboarding/onboarding.routes.j
 import { createOnDutyRepository } from './modules/on-duty/on-duty.repository.js';
 import { createOnDutyService } from './modules/on-duty/on-duty.service.js';
 import { createOnDutyRouter } from './modules/on-duty/on-duty.routes.js';
+import { createAcademicRecordsRepository } from './modules/academic-records/academic-records.repository.js';
+import { createAcademicRecordsRouter } from './modules/academic-records/academic-records.routes.js';
+import { createAcademicRecordsService } from './modules/academic-records/academic-records.service.js';
 import { createAcademicCalendarRepository } from './modules/academic-calendar/academic-calendar.repository.js';
 import { createAcademicCalendarService } from './modules/academic-calendar/academic-calendar.service.js';
 import {
@@ -344,6 +347,13 @@ export function createApp(
         createOnDutyRepository(prisma),
         notifications.notifier,
       ),
+    ),
+  );
+  app.use(
+    '/api/v1/academic-records',
+    createAcademicRecordsRouter(
+      auth,
+      createAcademicRecordsService(createAcademicRecordsRepository(prisma)),
     ),
   );
   app.use(
