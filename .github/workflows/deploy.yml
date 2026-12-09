@@ -1,0 +1,30 @@
+name: Deploy to Railway
+
+# Deploys main to production after "CampusHR quality" passes on it.
+# Uses a Railway project token, so it doesn't depend on Railway's GitHub link.
+on:
+  workflow_run:
+    workflows: [CampusHR quality]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: railway-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Check token
+        run: test -n "$RAILWAY_TOKEN" || { echo "::error::Add the RAILWAY_TOKEN secret (Railway project token, production)."; exit 1; }
+      - name: Deploy
+        run: npx -y @railway/cli@latest up --ci --service CampusHR_JCET --environment production
