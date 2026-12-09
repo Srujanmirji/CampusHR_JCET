@@ -67,6 +67,18 @@ export function createOnDutyService(
   repo: OnDutyRepository,
   notifier?: Notifier,
 ): OnDutyService {
+  async function transition(
+    request: OnDutyRecord,
+    data: Parameters<OnDutyRepository['transition']>[2],
+    attendance?: Parameters<OnDutyRepository['transition']>[3],
+  ) {
+    const updated = await repo.transition(request.id, request.status, data, attendance);
+    if (!updated) {
+      throw new HttpError(409, 'CONFLICT', 'This On-Duty request has changed. Refresh and try again.');
+    }
+    return updated;
+  }
+
   function applyScope(
     access: Access,
     queryDept?: number,
@@ -186,6 +198,9 @@ export function createOnDutyService(
         throw new HttpError(400, 'VALIDATION_ERROR', 'The selected dates fall only on non-working days.');
       }
 
+      // A request with no HOD above it (the HOD's own, or a department
+      // without one) goes straight to the Principal instead of waiting forever.
+      const needsHod = await repo.hasHodReviewer(employee.departmentId, employee.id);
       const created = await repo.create({
         employee: { connect: { id: access.employeeId } },
         category: input.category,
@@ -195,7 +210,7 @@ export function createOnDutyService(
         startDate: new Date(`${input.startDate}T00:00:00Z`),
         endDate: new Date(`${input.endDate}T00:00:00Z`),
         totalDays,
-        status: 'PENDING',
+        status: needsHod ? 'PENDING' : 'RECOMMENDED',
         attachmentUrl: input.attachmentUrl,
         attachmentName: input.attachmentName,
       });
@@ -203,12 +218,12 @@ export function createOnDutyService(
       // Notify leadership of application
       if (notifier) {
         notifier.notifyRole(
-          'HOD',
-          employee.departmentId,
+          needsHod ? 'HOD' : 'Principal',
+          needsHod ? employee.departmentId : null,
           {
             kind: 'on_duty_applied',
             title: 'New On-Duty Application',
-            body: `${employee.firstName} ${employee.lastName} applied for On-Duty: ${input.title} (${totalDays} days).`,
+            body: `${employee.firstName} ${employee.lastName} applied for On-Duty: ${input.title} (${totalDays} ${totalDays === 1 ? 'day' : 'days'}).`,
             link: '/on-duty',
           },
           access.employeeId,
@@ -225,10 +240,6 @@ export function createOnDutyService(
         throw new HttpError(404, 'NOT_FOUND', 'On-Duty request not found.');
       }
 
-      if (request.status === 'APPROVED' || request.status === 'REJECTED') {
-        throw new HttpError(409, 'CONFLICT', `Request has already been ${request.status.toLowerCase()}.`);
-      }
-
       const isHod = access.scope === 'department';
       const isExecutive = access.scope === 'all';
 
@@ -240,12 +251,19 @@ export function createOnDutyService(
         throw new HttpError(403, 'FORBIDDEN', 'Cannot review requests from another department.');
       }
 
+      if (request.status !== 'PENDING' && request.status !== 'RECOMMENDED') {
+        throw new HttpError(409, 'CONFLICT', `Request has already been ${request.status.toLowerCase()}.`);
+      }
+
       // HOD action
       if (isHod) {
         if (input.decision === 'RECOMMEND') {
-          const updated = await repo.update(id, {
+          if (request.status !== 'PENDING') {
+            throw new HttpError(409, 'CONFLICT', 'The department has already recommended this On-Duty request.');
+          }
+          const updated = await transition(request, {
             status: 'RECOMMENDED',
-            hodReviewedBy: { connect: { id: access.userId } },
+            hodReviewedById: access.userId,
             hodReviewedAt: new Date(),
             hodNote: input.note,
           });
@@ -263,9 +281,9 @@ export function createOnDutyService(
         }
 
         if (input.decision === 'REJECT') {
-          const updated = await repo.update(id, {
+          const updated = await transition(request, {
             status: 'REJECTED',
-            hodReviewedBy: { connect: { id: access.userId } },
+            hodReviewedById: access.userId,
             hodReviewedAt: new Date(),
             hodNote: input.note,
           });
@@ -285,31 +303,35 @@ export function createOnDutyService(
         throw new HttpError(400, 'VALIDATION_ERROR', 'HOD can only recommend or reject.');
       }
 
-      // Executive / Principal action (scope === 'all')
+      // Executive / Principal action (scope === 'all'): only after the HOD step.
+      if (request.status !== 'RECOMMENDED') {
+        throw new HttpError(
+          409,
+          'CONFLICT',
+          'This On-Duty request is waiting for the HOD recommendation.',
+        );
+      }
       if (input.decision === 'APPROVE') {
-        const updated = await repo.update(id, {
-          status: 'APPROVED',
-          finalApprovedBy: { connect: { id: access.userId } },
-          finalApprovedAt: new Date(),
-          finalNote: input.note,
-        });
-
-        // Credit attendance automatically for working days!
         const startDateStr = request.startDate.toISOString().slice(0, 10);
         const endDateStr = request.endDate.toISOString().slice(0, 10);
         const { dates } = calculateWorkingDays(startDateStr, endDateStr);
 
-        await repo.creditAttendanceForDates({
-          employeeId: request.employeeId,
-          dates,
-          dutyTitle: request.title,
-        });
+        const updated = await transition(
+          request,
+          {
+            status: 'APPROVED',
+            finalApprovedById: access.userId,
+            finalApprovedAt: new Date(),
+            finalNote: input.note,
+          },
+          { employeeId: request.employeeId, dates, dutyTitle: request.title },
+        );
 
         if (notifier) {
           notifier.notifyEmployee(request.employeeId, {
             kind: 'on_duty_approved',
             title: 'On-Duty Approved & Attendance Credited!',
-            body: `Your On-Duty request for "${request.title}" (${request.totalDays} days) has been approved. Attendance has been credited.`,
+            body: `Your On-Duty request for "${request.title}" (${request.totalDays} ${request.totalDays === 1 ? 'day' : 'days'}) has been approved. Attendance has been credited.`,
             link: '/on-duty',
           }).catch(() => {});
         }
@@ -318,9 +340,9 @@ export function createOnDutyService(
       }
 
       if (input.decision === 'REJECT') {
-        const updated = await repo.update(id, {
+        const updated = await transition(request, {
           status: 'REJECTED',
-          finalApprovedBy: { connect: { id: access.userId } },
+          finalApprovedById: access.userId,
           finalApprovedAt: new Date(),
           finalNote: input.note,
         });
@@ -368,11 +390,13 @@ export function createOnDutyService(
         throw new HttpError(403, 'FORBIDDEN', 'Cannot cancel another staff request.');
       }
 
-      if (request.status === 'APPROVED') {
-        throw new HttpError(409, 'CONFLICT', 'Approved On-Duty requests cannot be cancelled.');
+      if (request.status === 'CANCELLED') return request;
+
+      if (request.status !== 'PENDING' && request.status !== 'RECOMMENDED') {
+        throw new HttpError(409, 'CONFLICT', `${request.status === 'APPROVED' ? 'Approved' : 'Rejected'} On-Duty requests cannot be cancelled.`);
       }
 
-      return repo.update(id, { status: 'CANCELLED' });
+      return transition(request, { status: 'CANCELLED' });
     },
   };
 }

@@ -20,7 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useLocalSearchParams, usePathname } from 'expo-router';
 import { useRouter } from 'expo-router';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useNavigation } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
@@ -118,7 +118,11 @@ function LeaveRecords({
   const [overview, setOverview] = useState(
     inApprovals && params.personal !== '1' && !params.category,
   );
-  useEffect(() => {
+  // A new `category` link (e.g. from Home) opens that category. Adjusting state
+  // during render when the param changes avoids an extra effect pass.
+  const [linkedCategory, setLinkedCategory] = useState(params.category);
+  if (params.category !== linkedCategory) {
+    setLinkedCategory(params.category);
     if (
       params.category === 'LEAVE' ||
       params.category === 'ATTENDANCE' ||
@@ -127,7 +131,16 @@ function LeaveRecords({
       setApprovalCategory(params.category);
       setOverview(false);
     }
-  }, [params.category]);
+  }
+  // Pressing this screen's tab always lands on the approvals overview, not the
+  // last category. (The path still names the previous tab when this fires, so
+  // don't gate on it; the overview only renders on the Approvals tab anyway.)
+  const navigation = useNavigation();
+  useEffect(
+    () =>
+      navigation.addListener('tabPress' as never, () => setOverview(true)),
+    [navigation],
+  );
   const [personalSection, setPersonalSection] = useState('balances');
   const [leaveTypeFilter, setLeaveTypeFilter] = useState('ALL');
   const [needle, setNeedle] = useState('');
@@ -215,7 +228,8 @@ function LeaveRecords({
     queryFn: async () => {
       const { meta } = await fetchOnDutyRequests({
         view: 'approvals-queue',
-        status: 'PENDING',
+        // Executives sanction what the HOD has already recommended.
+        status: isExecutiveRole(user) ? 'RECOMMENDED' : 'PENDING',
         pageSize: 1,
       });
       if (!Number.isSafeInteger(meta?.total) || meta.total < 0)
@@ -410,6 +424,10 @@ function LeaveRecords({
               pendingOnDuty.isRefetching
             }
             onRefresh={() => void refresh()}
+            // Keep colours set: switching to a RefreshControl without them
+            // sends Android an empty list and crashes SwipeRefreshLayout.
+            tintColor={theme.colors.primary}
+            colors={[theme.colors.primary]}
           />
         }
       >

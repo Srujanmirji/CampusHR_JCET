@@ -78,9 +78,12 @@ export default function LeavePage() {
           )
         }
       />
-      <Tabs value={tab} onValueChange={(value) => update({ tab: value })}>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => update({ tab: value, apply: null })}
+      >
         {tabs.length > 1 && (
-          <TabsList className="mb-4">
+          <TabsList className="leave-tabs mb-4">
             {canApply && <TabsTrigger value="mine">My leave</TabsTrigger>}
             {canSeeOthers && (
               <TabsTrigger value="requests">
@@ -101,7 +104,11 @@ export default function LeavePage() {
         )}
         {canApply && (
           <TabsContent value="mine">
-            <MyLeave onOpen={open} />
+            <MyLeave
+              onOpen={open}
+              applying={params.get('apply') === '1'}
+              onApplyChange={(next) => update({ apply: next ? '1' : null })}
+            />
           </TabsContent>
         )}
         {canSeeOthers && (

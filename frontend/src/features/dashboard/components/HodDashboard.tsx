@@ -3,10 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   CalendarCheck2,
-  CalendarDays,
   CalendarRange,
-  ChartNoAxesCombined,
-  Clock,
   Repeat2,
   UsersRound,
   ArrowRight,
@@ -40,6 +37,7 @@ import {
   listAttendance,
   listAttendanceCorrections,
 } from '@/features/attendance/api/attendance';
+import { collectAttendancePages } from '@/features/attendance/api/attendance-summary';
 import { listApprovedLeave } from '@/features/substitution/api/substitution';
 import {
   listWorkload,
@@ -50,12 +48,16 @@ import { listEntries, listPeriods } from '@/features/timetable/api/timetable';
 import { leaveDates } from '@/features/leave/utils/leave';
 import { fetchWorkAssignments } from '@/features/work-assignments/api/workAssignments';
 
+import { TodayAtJcet } from './TodayAtJcet';
+import { queueDetail } from './queueDetail';
+import { useCan } from '@/features/auth/hooks/useCan';
 import { NotificationsPreview } from './NotificationsPreview';
 import { PunchCard } from '@/features/attendance/components/PunchCard';
 
 export function HodDashboard() {
   const session = useSession();
   const navigate = useNavigate();
+  const can = useCan();
   const user = session.status === 'signedIn' ? session.user : null;
 
   // 1. Pending Leaves Query awaiting HOD's approval
@@ -66,6 +68,7 @@ export function HodDashboard() {
   const correctionsQuery = useQuery({
     queryKey: ['attendance', 'corrections', { status: 'PENDING' }],
     queryFn: () => listAttendanceCorrections({ status: 'PENDING' }),
+    enabled: can('attendance_correction.approve'),
   });
   const pendingCorrections = correctionsQuery.data?.data ?? [];
 
@@ -73,6 +76,7 @@ export function HodDashboard() {
   const substitutionQuery = useQuery({
     queryKey: ['substitution', 'leave'],
     queryFn: listApprovedLeave,
+    enabled: can('substitution.read'),
   });
   const affectedLeaves = substitutionQuery.data ?? [];
 
@@ -80,6 +84,7 @@ export function HodDashboard() {
   const workloadQuery = useQuery({
     queryKey: ['workload', 'department'],
     queryFn: () => listWorkload(),
+    enabled: can('workload.read'),
   });
   const workloadList = workloadQuery.data ?? [];
 
@@ -87,19 +92,26 @@ export function HodDashboard() {
   const timetableQuery = useQuery({
     queryKey: ['timetable', 'entries'],
     queryFn: () => listEntries({}),
+    enabled: can('timetable.read'),
   });
   const periodsQuery = useQuery({
     queryKey: ['timetable', 'periods'],
     queryFn: listPeriods,
+    enabled: can('timetable.read'),
   });
 
   // 6. Attendance Query
-  const todayISO = new Date().toISOString().split('T')[0];
+  const todayISO = new Date().toISOString().slice(0, 10);
   const attendanceQuery = useQuery({
     queryKey: ['attendance', 'departmentToday', todayISO],
-    queryFn: () => listAttendance({ date: todayISO }),
+    enabled: can('attendance.read'),
+    queryFn: ({ signal }) =>
+      collectAttendancePages(
+        (page) => listAttendance({ date: todayISO, page, limit: 200 }),
+        signal,
+      ),
   });
-  const attendanceList = attendanceQuery.data?.data ?? [];
+  const attendanceList = attendanceQuery.data ?? [];
 
   // 7. Department Work Assignments awaiting review
   const workAssignmentsQuery = useQuery({
@@ -112,18 +124,8 @@ export function HodDashboard() {
   const matchingFaculty = workloadList.find(
     (w) => w.faculty.id === user?.employeeId,
   );
-  const hodDisplayName =
-    matchingFaculty?.faculty.name ??
-    (user?.email
-      ? user.email
-          .split('@')[0]
-          .split('.')
-          .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
-          .join(' ')
-      : 'Department Head');
-
   // Metric computations
-  const totalFaculty = workloadList.length;
+  const configuredFaculty = workloadList.filter((row) => row.status !== null);
   const presentCount =
     attendanceList.length > 0
       ? attendanceList.filter(
@@ -134,7 +136,7 @@ export function HodDashboard() {
     (row) => row.status === 'ON_LEAVE',
   ).length;
   const pendingLeavesCount = pendingLeaves.length;
-  const pendingCorrectionsCount = pendingCorrections.length;
+  const pendingCorrectionsCount = correctionsQuery.data?.meta.total;
 
   const totalClassesAffected = affectedLeaves.reduce(
     (acc, l) => acc + l.classes,
@@ -149,15 +151,13 @@ export function HodDashboard() {
     totalClassesAffected - totalClassesCovered,
   );
 
-  // Workload compliance: proportion in NORMAL band
-  const compliantCount =
-    workloadList.length > 0
-      ? workloadList.filter((w) => w.status === 'NORMAL').length
-      : 0;
-  const compliancePercent =
-    workloadList.length > 0
-      ? Math.round((compliantCount / workloadList.length) * 100)
-      : 0;
+  const compliancePercent = configuredFaculty.length
+    ? Math.round(
+        (configuredFaculty.filter((row) => row.status === 'NORMAL').length /
+          configuredFaculty.length) *
+          100,
+      )
+    : null;
 
   // Department name
   const departmentName =
@@ -196,13 +196,9 @@ export function HodDashboard() {
             periodNumber: period.number,
             time: `${period.startTime} – ${period.endTime}`,
             subjectCode: match?.subject.code ?? null,
-            subjectName: match
-              ? match.subject.name
-              : 'HOD Office & Academic Governance',
-            batch: match
-              ? `Sem ${match.semester}-${match.section}`
-              : 'HOD Desk',
-            room: match?.room.name ?? 'HOD Cabin',
+            subjectName: match?.subject.name ?? 'No class scheduled',
+            batch: match ? `Sem ${match.semester}-${match.section}` : '—',
+            room: match?.room.name ?? '—',
             kind: match ? match.subject.kind : 'FREE',
             isCurrent:
               campusTime >= period.startTime && campusTime < period.endTime,
@@ -242,103 +238,108 @@ export function HodDashboard() {
           reflect available records.
         </p>
       )}
-      {/* 1. Established JCET Welcome Banner */}
-      <section className="welcome-banner" aria-labelledby="welcome-title">
-        <div>
-          <h2 id="welcome-title">
-            Welcome,{' '}
-            {hodDisplayName.startsWith('Dr.') ||
-            hodDisplayName.startsWith('Prof.')
-              ? hodDisplayName
-              : `Prof. Dr. ${hodDisplayName}`}
-          </h2>
-          <p>Head of Department · {departmentName} · JCET Hubballi</p>
-          <span>
-            Department Leadership <b>•</b> AY 2025–26 (Even Sem) <b>•</b>{' '}
-            Timetable & Substitutions <b>•</b> {totalFaculty} Faculty Members
-          </span>
-        </div>
-
-        <img
-          src="/assets/jcet-campus.png"
-          alt="JCET Campus"
-          width="656"
-          height="305"
-        />
-      </section>
-
+      <TodayAtJcet
+        context={`${departmentName} · JCET Hubballi`}
+        items={[
+          {
+            label: 'Uncovered classes',
+            detail: queueDetail(
+              substitutionQuery.data ? uncoveredClassesCount : undefined,
+              substitutionQuery.isPending,
+              substitutionQuery.isError,
+              'awaiting coverage',
+            ),
+            href: '/substitution',
+            permission: 'substitution.read',
+            primary: true,
+          },
+          {
+            label: 'Review leave requests',
+            detail: queueDetail(
+              pendingLeavesQuery.data?.length,
+              pendingLeavesQuery.isPending,
+              pendingLeavesQuery.isError,
+              'awaiting your decision',
+            ),
+            href: '/leave?tab=requests',
+            permission: 'leave.approve',
+          },
+          {
+            label: 'Faculty availability',
+            detail: attendanceList.length
+              ? `${presentCount} present · ${onLeaveCount} on leave in today’s records`
+              : attendanceQuery.isError
+                ? 'Attendance could not load'
+                : attendanceQuery.isPending
+                  ? 'Loading attendance…'
+                  : 'No attendance recorded today',
+            href: '/attendance',
+            permission: 'attendance.read',
+          },
+          {
+            label: 'Department workload',
+            detail:
+              compliancePercent === null
+                ? 'Review faculty workload bands'
+                : `${compliancePercent}% within configured workload bands`,
+            href: '/workload',
+            permission: 'workload.read',
+          },
+        ]}
+      />
       {/* Web Attendance Punch Card for HOD */}
       <PunchCard />
 
       {/* 2. Established 6-Card Metrics Grid */}
       <section aria-label="Department key indicators" className="metrics-grid">
         <MetricCard
-          label="Faculty present today"
-          value={
-            presentCount === 0
-              ? 'Not marked'
-              : `${presentCount} / ${totalFaculty}`
-          }
+          label="Department staff present"
+          value={attendanceList.length ? presentCount : '—'}
           detail={
-            presentCount === 0
-              ? 'Shift begins at 09:00 AM · 2 on leave'
-              : `${Math.round((presentCount / totalFaculty) * 100)}% present · ${onLeaveCount} on leave`
+            attendanceList.length
+              ? 'Present or late among recorded attendance'
+              : 'No recorded attendance available'
           }
-          icon={CalendarCheck2}
-          index={0}
           href="/attendance"
         />
 
         <MetricCard
-          label="Faculty on leave"
-          value={`${onLeaveCount} on leave`}
-          detail="Prof. Patil (CL), Prof. Kulkarni (ML)"
-          icon={CalendarDays}
-          index={1}
+          label="Department staff on leave"
+          value={attendanceList.length ? onLeaveCount : '—'}
+          detail="Recorded as on leave today"
+
           href="/leave"
         />
 
         <MetricCard
           label="Pending leave sign-offs"
-          value={`${pendingLeavesCount} pending`}
-          detail="Awaiting HOD review (Step 1)"
-          icon={Clock}
-          index={2}
+          value={pendingLeavesQuery.data ? pendingLeavesCount : '—'}
+          detail="Awaiting your decision"
+
           href="/leave?tab=requests"
         />
 
         <MetricCard
           label="Active substitution needs"
-          value={`${uncoveredClassesCount} slot action`}
-          detail="1 class requires substitute today"
-          icon={Repeat2}
-          index={3}
+          value={substitutionQuery.data ? uncoveredClassesCount : '—'}
+          detail="Uncovered classes on approved leave"
+
           href="/substitution"
         />
 
         <MetricCard
           label="Punch corrections"
-          value={`${pendingCorrectionsCount} to review`}
+          value={pendingCorrectionsCount ?? '—'}
           detail="Faculty attendance corrections"
-          icon={CheckCheck}
-          index={4}
+
           href="/attendance"
         />
 
         <MetricCard
           label="Workload compliance"
-          value={
-            compliancePercent === 0
-              ? 'Under review'
-              : `${compliancePercent}% compliant`
-          }
-          detail={
-            compliancePercent === 0
-              ? 'Even sem allocations in progress'
-              : 'All faculty within AICTE 14–18h band'
-          }
-          icon={ChartNoAxesCombined}
-          index={5}
+          value={compliancePercent === null ? '—' : `${compliancePercent}%`}
+          detail="Faculty within their configured workload bands"
+
           href="/workload"
         />
       </section>
@@ -350,7 +351,7 @@ export function HodDashboard() {
           <CardHeader>
             <SectionHeader
               title="Today's teaching schedule"
-              description={`Live teaching allocations & academic slots for ${hodDisplayName}`}
+              description="Your scheduled teaching periods"
             />
           </CardHeader>
           <CardContent className="flex-1 p-0">
@@ -367,7 +368,11 @@ export function HodDashboard() {
                 {scheduleSlots.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={6}>
-                      No classes to display for today.
+                      {timetableQuery.isError || periodsQuery.isError
+                        ? 'Timetable unavailable.'
+                        : timetableQuery.isPending || periodsQuery.isPending
+                          ? 'Loading timetable…'
+                          : 'No classes to display for today.'}
                     </TableCell>
                   </TableRow>
                 )}
@@ -456,17 +461,11 @@ export function HodDashboard() {
                         <span className="font-semibold text-sm text-foreground">
                           {req.employee.name}
                         </span>
-                        <StatusBadge
-                          status="Pending"
-                          label={req.leaveType.name}
-                        />
+                        <StatusBadge status="Pending" />
                       </div>
                       <p className="text-xs text-muted-foreground">
                         {leaveDates(req)} · {req.days}{' '}
                         {req.days === 1 ? 'day' : 'days'}
-                      </p>
-                      <p className="text-xs text-muted-foreground italic">
-                        &quot;{req.reason}&quot;
                       </p>
                     </div>
                     <Button
@@ -498,9 +497,6 @@ export function HodDashboard() {
                       </div>
                       <p className="text-xs text-muted-foreground">
                         Date: {corr.date} · Req: {corr.requestedStatus}
-                      </p>
-                      <p className="text-xs text-muted-foreground italic">
-                        &quot;{corr.reason}&quot;
                       </p>
                     </div>
                     <Button
@@ -561,14 +557,28 @@ export function HodDashboard() {
               </div>
             ) : (
               <div className="rounded-xl border border-dashed border-border p-4 text-center space-y-1.5">
-                <CheckCircle2 className="mx-auto h-6 w-6 text-success" />
-                <h4 className="font-semibold text-sm text-foreground">
-                  All caught up!
-                </h4>
-                <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                  No pending leave requests, punch corrections, or work task
-                  submissions awaiting HOD review for your department.
-                </p>
+                {pendingLeavesQuery.isError ||
+                correctionsQuery.isError ||
+                workAssignmentsQuery.isError ? (
+                  <p role="alert">
+                    The approval queue could not be loaded. Refresh to retry.
+                  </p>
+                ) : pendingLeavesQuery.isPending ||
+                  correctionsQuery.isPending ||
+                  workAssignmentsQuery.isPending ? (
+                  <p role="status">Loading approvals…</p>
+                ) : (
+                  <>
+                    <CheckCircle2 className="mx-auto h-6 w-6 text-success" />
+                    <h4 className="font-semibold text-sm text-foreground">
+                      All caught up!
+                    </h4>
+                    <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                      No pending leave requests, punch corrections, or work task
+                      submissions awaiting HOD review for your department.
+                    </p>
+                  </>
+                )}
               </div>
             )}
 
@@ -580,12 +590,19 @@ export function HodDashboard() {
                 </span>
                 <StatusBadge
                   status={uncoveredClassesCount ? 'Late' : 'Approved'}
-                  label={uncoveredClassesCount ? 'Action Needed' : 'Covered'}
+                  label={
+                    substitutionQuery.data
+                      ? uncoveredClassesCount
+                        ? 'Action needed'
+                        : 'No uncovered classes'
+                      : 'Unavailable'
+                  }
                 />
               </div>
               <p className="text-xs text-foreground font-medium">
-                {uncoveredClassesCount} affected classes still need coverage in
-                the current leave list.
+                {substitutionQuery.data
+                  ? `${uncoveredClassesCount} affected classes still need coverage in the current leave list.`
+                  : 'Class coverage could not be verified.'}
               </p>
               <div className="pt-1">
                 <Button

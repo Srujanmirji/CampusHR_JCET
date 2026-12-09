@@ -5,6 +5,7 @@ import type {
   ExamDutySwapStatus,
   ExamSessionStatus,
   ExamType,
+  Prisma,
   PrismaClient,
 } from '../../generated/prisma/client.js';
 
@@ -219,7 +220,7 @@ export function createExamDutyRepository(prisma: PrismaClient): ExamDutyReposito
     },
 
     async listDuties(filters) {
-      const where: any = {};
+      const where: Prisma.ExamDutyWhereInput = {};
       if (filters.sessionId) where.sessionId = filters.sessionId;
       if (filters.date) where.date = filters.date;
       if (filters.facultyId) where.facultyId = filters.facultyId;
@@ -311,7 +312,7 @@ export function createExamDutyRepository(prisma: PrismaClient): ExamDutyReposito
     },
 
     async findEligibleFaculty(options) {
-      const where: any = {
+      const where: Prisma.EmployeeWhereInput = {
         status: 'ACTIVE',
         designation: { category: 'TEACHING' },
       };

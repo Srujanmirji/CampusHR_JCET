@@ -11,7 +11,6 @@ import {
   LockKeyhole,
   ShieldCheck,
 } from 'lucide-react';
-import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -110,12 +109,15 @@ export default function LoginPage() {
           </p>
         </div>
         <div className="login-campus">
-          <img
-            src="/assets/jcet-campus.png"
-            alt="JCET Hubballi campus architectural visual"
-            width="656"
-            height="305"
-          />
+          <picture>
+            <source media="(width >= 768px)" srcSet="/assets/jcet-campus.png" />
+            <img
+              src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+              alt="JCET Hubballi campus architectural visual"
+              width="656"
+              height="305"
+            />
+          </picture>
           <div>
             <span>OUR CAMPUS. OUR PEOPLE.</span>
             <p>One institution. One connected team.</p>
@@ -136,11 +138,7 @@ export default function LoginPage() {
           />
           <span>JCET Hubballi</span>
         </div>
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="login-form-content"
-        >
+        <div className="login-form-content">
           <div className="login-brand">
             <span className="brand-symbol" aria-hidden="true">
               <ShieldCheck />
@@ -252,7 +250,7 @@ export default function LoginPage() {
               {!isSubmitting && <ArrowRight data-icon="inline-end" />}
             </Button>
           </form>
-        </motion.div>
+        </div>
         <footer className="login-form-footer">
           Jain College of Engineering and Technology, Hubballi
           <br />

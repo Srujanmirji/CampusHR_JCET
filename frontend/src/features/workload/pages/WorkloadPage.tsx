@@ -1,12 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import {
-  ChartNoAxesCombined,
-  CheckCircle2,
-  Clock,
-  Flame,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { MetricCard } from '@/components/shared/MetricCard';
 import { PageHeader, SectionHeader } from '@/components/shared/PageHeader';
@@ -141,29 +135,21 @@ export default function WorkloadPage() {
                 label="Faculty"
                 value={all.length}
                 detail="Active teaching staff"
-                icon={ChartNoAxesCombined}
-                index={0}
               />
               <MetricCard
                 label="Normal"
                 value={count('NORMAL')}
                 detail="Within their band"
-                icon={CheckCircle2}
-                index={1}
               />
               <MetricCard
                 label="Underloaded"
                 value={count('UNDERLOADED')}
                 detail="Below the minimum; free for more classes"
-                icon={Clock}
-                index={2}
               />
               <MetricCard
                 label="Overloaded"
                 value={count('OVERLOADED')}
                 detail="Above the maximum"
-                icon={Flame}
-                index={3}
               />
             </section>
           )}

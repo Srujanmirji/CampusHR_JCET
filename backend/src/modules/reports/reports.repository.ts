@@ -8,6 +8,7 @@ import {
 } from '../substitution/substitution.rules.js';
 import { weeklyHours } from '../workload/workload.calc.js';
 import type { PrismaClient } from '../../generated/prisma/client.js';
+import { campusDay } from '../../common/campus-time.js';
 
 export interface ReportsRepository {
   getExecutiveSummary(departmentId?: number): Promise<{
@@ -198,8 +199,7 @@ export function createReportsRepository(
       }
 
       // Today's attendance
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const todayStart = new Date(`${todayStr}T00:00:00.000Z`);
+      const todayStart = campusDay();
 
       const attendanceToday = await prisma.attendance.findMany({
         where: {
@@ -261,12 +261,12 @@ export function createReportsRepository(
         }
       }
 
-      const departmentAverages = Array.from(deptAttendanceMap.values()).map(
-        (d) => ({
+      const departmentAverages = Array.from(deptAttendanceMap.values())
+        .filter((d) => d.total > 0)
+        .map((d) => ({
           department: d.name,
-          rate: d.total > 0 ? Math.round((d.present / d.total) * 1000) / 10 : 0,
-        }),
-      );
+          rate: Math.round((d.present / d.total) * 1000) / 10,
+        }));
 
       // Monthly leave metrics
       const now = new Date();
@@ -412,6 +412,7 @@ export function createReportsRepository(
       });
 
       let totalRateSum = 0;
+      let employeesRecorded = 0;
       const records = employees.map((emp) => {
         let present = 0;
         let late = 0;
@@ -435,7 +436,10 @@ export function createReportsRepository(
             ? Math.round((effectivePresent / totalRecorded) * 1000) / 10
             : 0;
 
-        totalRateSum += attendanceRate;
+        if (totalRecorded > 0) {
+          totalRateSum += attendanceRate;
+          employeesRecorded++;
+        }
 
         return {
           employeeId: emp.id,
@@ -453,8 +457,8 @@ export function createReportsRepository(
         };
       });
 
-      const averageRate = records.length
-        ? Math.round((totalRateSum / records.length) * 10) / 10
+      const averageRate = employeesRecorded
+        ? Math.round((totalRateSum / employeesRecorded) * 10) / 10
         : 0;
 
       return {

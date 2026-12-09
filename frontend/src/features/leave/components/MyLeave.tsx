@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarPlus, ShieldCheck } from 'lucide-react';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -20,15 +19,18 @@ import { RequestsTable } from './RequestsTable';
 /** The signed-in employee's balances and requests. */
 export function MyLeave({
   onOpen,
+  applying,
+  onApplyChange,
 }: {
   onOpen: (request: LeaveRequest) => void;
+  applying: boolean;
+  onApplyChange: (open: boolean) => void;
 }) {
   const session = useSession();
   const employeeId =
     session.status === 'signedIn'
       ? (session.user.employeeId ?? undefined)
       : undefined;
-  const [applying, setApplying] = useState(false);
   const currentYear = new Date().getFullYear();
 
   const types = useQuery({
@@ -89,7 +91,7 @@ export function MyLeave({
             </h2>
           </div>
           <Button
-            onClick={() => setApplying(true)}
+            onClick={() => onApplyChange(true)}
             disabled={activeTypes.length === 0}
             className="shadow-sm"
           >
@@ -235,11 +237,11 @@ export function MyLeave({
         </CardContent>
       </Card>
 
-      {applying && (
+      {applying && activeTypes.length > 0 && (
         <ApplyLeaveDialog
           types={activeTypes}
           balances={balances.data ?? []}
-          onClose={() => setApplying(false)}
+          onClose={() => onApplyChange(false)}
         />
       )}
     </div>

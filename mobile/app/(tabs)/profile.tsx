@@ -115,19 +115,13 @@ export default function ProfileTab() {
               <Text style={styles.detail}>Experience</Text>
             </View>
           )}
-          <View
-            style={[
-              styles.stat,
-              row?.experienceYears != null && styles.statDivider,
-            ]}
-          >
-            <Text style={[styles.value, { color: theme.colors.mintInk }]}>
-              Present
-            </Text>
-            <Text style={styles.detail}>Attendance</Text>
-          </View>
           {workload.isSuccess && (
-            <View style={[styles.stat, styles.statDivider]}>
+            <View
+              style={[
+                styles.stat,
+                row?.experienceYears != null && styles.statDivider,
+              ]}
+            >
               <Text style={styles.value}>
                 {workload.data.totalHours}
                 {workload.data.maxHours != null
@@ -160,7 +154,7 @@ export default function ProfileTab() {
           />
           <ProfileListRow
             label="Academic profile"
-            detail="Qualifications, subjects & committees"
+            detail="Qualifications, specialization & experience"
             icon="school"
             onPress={() => router.push('/profile/details?section=academic')}
           />
@@ -199,18 +193,6 @@ export default function ProfileTab() {
             detail="Verified, pending & expiring records"
             icon="document"
             onPress={() => router.push('/documents')}
-          />
-          <ProfileListRow
-            label="Research & publications"
-            detail="Papers, patents, grants & FDPs"
-            icon="school"
-            onPress={() => router.push('/profile/details?section=research')}
-          />
-          <ProfileListRow
-            label="Performance"
-            detail="Current appraisal cycle & KRAs"
-            icon="workload"
-            onPress={() => router.push('/profile/details?section=performance')}
           />
           <ProfileListRow
             label="Service history"
@@ -258,17 +240,12 @@ export default function ProfileTab() {
         </Text>
         <View style={styles.group}>
           <ProfileListRow
-            label="Notification preferences"
-            icon="bell"
-            onPress={() => router.push('/profile/settings')}
-          />
-          <ProfileListRow
             label="Privacy & security"
             icon="lock"
             onPress={() => router.push('/profile/password')}
           />
           <ProfileListRow
-            label="Settings"
+            label="Settings & notifications"
             icon="settings"
             onPress={() => router.push('/profile/settings')}
           />

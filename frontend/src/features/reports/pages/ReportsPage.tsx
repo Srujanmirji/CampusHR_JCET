@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { PageTransition } from '@/components/shared/PageTransition';
 import { ReportPreviewModal } from '../components/ReportPreviewModal';
@@ -16,41 +15,17 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { useReportsSummary } from '../api/reports';
-import {
-  FileText,
-  Repeat2,
-  CalendarCheck2,
-  CalendarDays,
-  ChartNoAxesCombined,
-  Building2,
-  GraduationCap,
-  Award,
-  ArrowRight,
-  type LucideIcon,
-  Loader2,
-} from 'lucide-react';
+import { Repeat2, ArrowRight, Loader2 } from 'lucide-react';
 
 export interface ReportCategory {
   id: string;
   title: string;
   category: string;
   description: string;
-  badge?: string;
   metricLabel: string;
   metricValue: string;
-  iconName: string;
   updatedAt: string;
 }
-
-const iconMap: Record<string, LucideIcon> = {
-  Repeat2,
-  CalendarCheck2,
-  CalendarDays,
-  ChartNoAxesCombined,
-  Building2,
-  GraduationCap,
-  Award,
-};
 
 export default function ReportsPage() {
   const { data: summary, isLoading, isError, refetch } = useReportsSummary();
@@ -59,7 +34,9 @@ export default function ReportsPage() {
   );
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  const continuityRate = summary?.continuity.coverageRate ?? '—';
+  const continuityRate = summary?.continuity.affectedClasses
+    ? `${summary.continuity.coverageRate}%`
+    : '—';
   const affectedLectures = summary?.continuity.affectedClasses ?? '—';
   const coveredLectures = summary?.continuity.classesCovered ?? '—';
 
@@ -69,44 +46,41 @@ export default function ReportsPage() {
       title: 'Academic Continuity Report',
       category: 'Academics & Operations',
       description:
-        'Tracks teaching continuity, affected lectures due to faculty leaves, Smart Substitution assignments, and coverage efficiency.',
-      badge: 'Key Executive KPI',
+        'Classes affected by approved leave, substitute assignments, and uncovered periods.',
       metricLabel: 'Coverage Rate',
-      metricValue: `${continuityRate}%`,
-      iconName: 'Repeat2',
-      updatedAt: 'Live synchronization',
+      metricValue: continuityRate,
+      updatedAt: 'Current month',
     },
     {
       id: 'attendance-analytics',
       title: 'Attendance Report',
       category: 'Workforce & Compliance',
       description:
-        'Daily check-ins, late arrivals, half-day leaves, and department-wise attendance averages across campus.',
+        'Check-ins, late arrivals, half days, and recorded attendance by department.',
       metricLabel: 'Campus Attendance',
-      metricValue: `${summary?.attendance.todayRate ?? '—'}%`,
-      iconName: 'CalendarCheck2',
+      metricValue: summary?.attendance.totalToday
+        ? `${summary.attendance.todayRate}%`
+        : '—',
       updatedAt: 'Today',
     },
     {
       id: 'leave-analytics',
       title: 'Leave Analytics & Trends',
       category: 'HR Management',
-      description:
-        'Monthly distribution of Casual, Medical, and Earned leaves, departmental absence frequencies, and quota utilization.',
+      description: 'Monthly leave days and trends by leave type.',
       metricLabel: 'Monthly Leave Days',
-      metricValue: `${summary?.leave.monthlyLeaveDays ?? '—'} Days`,
-      iconName: 'CalendarDays',
+      metricValue: summary ? `${summary.leave.monthlyLeaveDays} days` : '—',
       updatedAt: 'Current month',
     },
     {
       id: 'faculty-workload',
       title: 'Faculty Workload Distribution',
       category: 'Academics & Accreditation',
-      description:
-        'Audit of VTU/AICTE teaching hours per week across Professors, Associate Professors, and Assistant Professors.',
+      description: 'Weekly teaching hours against configured workload bands.',
       metricLabel: 'Faculty at Normal Load',
-      metricValue: `${summary?.workload.normalLoadPercentage ?? '—'}%`,
-      iconName: 'ChartNoAxesCombined',
+      metricValue: summary?.workload.totalAudited
+        ? `${summary.workload.normalLoadPercentage}%`
+        : '—',
       updatedAt: 'Weekly audit',
     },
   ];
@@ -123,34 +97,25 @@ export default function ReportsPage() {
     <PageTransition>
       <PageHeader
         title="Reports & Institutional Analytics"
-        description="Accreditation dossier generation, academic continuity tracking, and campus audit metrics."
+        description="Preview and export class coverage, attendance, leave and workload reports."
       />
 
       {isError && (
         <div role="alert">
-          Reports could not be loaded.{' '}
+          {summary
+            ? 'Showing the last loaded summary. Refresh failed.'
+            : 'Reports could not be loaded.'}{' '}
           <Button onClick={() => void refetch()}>Retry</Button>
         </div>
       )}
       {/* Featured KPI: Academic Continuity Banner */}
-      <div className="mb-6 rounded-xl border-2 border-primary/30 bg-primary/5 p-5 shadow-xs">
+      <div className="mb-6 rounded-lg border bg-card p-4">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Badge className="bg-primary text-primary-foreground font-semibold">
-                High-Impact Operational Metric
-              </Badge>
-              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                Smart Substitution Efficacy
-              </span>
-            </div>
-            <h3 className="text-xl font-bold text-foreground">
-              Academic Continuity Rate: {continuityRate}%
-            </h3>
-            <p className="text-xs text-muted-foreground max-w-2xl leading-relaxed">
-              When faculty members submit leave requests, CampusHR automatically
-              computes timetable conflicts and suggests substitute allocations
-              to help administrators arrange class coverage.
+            <h2 className="workspace-section-title">Class coverage</h2>
+            <p className="font-semibold tabular-nums">{continuityRate}</p>
+            <p className="text-sm text-muted-foreground">
+              Share of affected classes with an assigned substitute.
             </p>
           </div>
 
@@ -171,9 +136,9 @@ export default function ReportsPage() {
               <span className="text-[11px] text-muted-foreground">
                 Covered / Not Needed
               </span>
-              <div className="text-xl font-bold text-emerald-600">
+              <div className="text-xl font-bold text-positive-ink">
                 {isLoading ? (
-                  <Loader2 className="h-5 w-5 animate-spin mx-auto text-emerald-600" />
+                  <Loader2 className="h-5 w-5 animate-spin mx-auto text-positive-ink" />
                 ) : (
                   coveredLectures
                 )}
@@ -190,72 +155,34 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      {/* Report Categories Grid */}
-      <div className="mb-8">
-        <h3 className="mb-4 text-base font-bold text-foreground flex items-center gap-2">
-          <FileText className="h-4 w-4 text-primary" />
-          Executive Audit & Statutory Reports
-        </h3>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {dynamicCategories.map((report) => {
-            const Icon = iconMap[report.iconName] ?? FileText;
-            const isContinuity = report.id === 'academic-continuity';
-
-            return (
-              <button
-                type="button"
-                key={report.id}
-                onClick={() => handleOpenReport(report)}
-                className={cn(
-                  'group cursor-pointer rounded-xl border p-4 text-left transition-all hover:border-primary/50 hover:shadow-md',
-                  isContinuity
-                    ? 'border-primary/40 bg-card'
-                    : 'border-border bg-card',
-                )}
-              >
-                <div className="flex items-start justify-between">
-                  <div className="rounded-lg bg-primary/10 p-2.5 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  {report.badge ? (
-                    <Badge
-                      variant="outline"
-                      className="border-primary/40 text-[10px] text-primary"
-                    >
-                      {report.badge}
-                    </Badge>
-                  ) : (
-                    <Badge variant="secondary" className="text-[10px]">
-                      {report.category.split(' ')[0]}
-                    </Badge>
-                  )}
-                </div>
-
-                <h4 className="mt-3.5 font-bold text-sm text-foreground group-hover:text-primary transition-colors">
-                  {report.title}
-                </h4>
-                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground leading-relaxed">
+      <section aria-labelledby="report-index">
+        <h2 id="report-index" className="workspace-section-title mb-3">
+          Reports
+        </h2>
+        <ul className="divide-y rounded-lg border bg-card">
+          {dynamicCategories.map((report) => (
+            <li
+              key={report.id}
+              className="grid min-w-0 gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4"
+            >
+              <div>
+                <h3 className="font-semibold">{report.title}</h3>
+                <p className="mt-0.5 text-sm text-muted-foreground">
                   {report.description}
                 </p>
-
-                <div className="mt-4 flex items-center justify-between border-t pt-3">
-                  <div>
-                    <span className="block text-[10px] text-muted-foreground uppercase tracking-wider">
-                      {report.metricLabel}
-                    </span>
-                    <span className="font-bold text-sm text-foreground">
-                      {report.metricValue}
-                    </span>
-                  </div>
-                  <span className="text-xs font-semibold text-primary group-hover:translate-x-1 transition-transform flex items-center gap-0.5">
-                    Preview <ArrowRight className="h-3 w-3" />
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+              </div>
+              <Button
+                variant="outline"
+                className="justify-self-start"
+                onClick={() => handleOpenReport(report)}
+                aria-label={`Preview ${report.title}`}
+              >
+                Preview <ArrowRight aria-hidden="true" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {/* Analytics Charts Grid */}
       <div className="grid gap-6 lg:grid-cols-2 mb-6">
@@ -263,107 +190,134 @@ export default function ReportsPage() {
         <div className="min-w-0 rounded-xl border bg-card p-5 shadow-xs">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h3 className="font-semibold text-foreground">
+              <h2 className="workspace-section-title">
                 Attendance Rate by Department
-              </h3>
+              </h2>
               <p className="text-xs text-muted-foreground">
-                Average daily presence percentage across departments
+                Today’s attendance rate for departments with records
               </p>
             </div>
-            <Badge variant="outline">Live Attendance</Badge>
+            <Badge variant="outline">Today</Badge>
           </div>
-          <div className="h-[250px] w-full min-w-0 overflow-hidden">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={deptAttendanceData}
-                margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  opacity={0.3}
-                />
-                <XAxis dataKey="department" tick={{ fontSize: 12 }} />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} unit="%" />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: '8px',
-                    backgroundColor: 'var(--popover)',
-                    borderColor: 'var(--border)',
-                    fontSize: '12px',
-                  }}
-                  formatter={(value: unknown) => [
-                    `${Number(value)}%`,
-                    'Attendance Rate',
-                  ]}
-                />
-                <Bar
-                  dataKey="rate"
-                  fill="#0284c7"
-                  radius={[4, 4, 0, 0]}
-                  name="Attendance Rate"
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {deptAttendanceData.length > 0 ? (
+            <div className="h-[250px] w-full min-w-0 overflow-hidden">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={deptAttendanceData}
+                  margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    opacity={0.3}
+                  />
+                  <XAxis dataKey="department" tick={{ fontSize: 12 }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} unit="%" />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '8px',
+                      backgroundColor: 'var(--popover)',
+                      borderColor: 'var(--border)',
+                      fontSize: '12px',
+                    }}
+                    formatter={(value: unknown) => [
+                      `${Number(value)}%`,
+                      'Attendance Rate',
+                    ]}
+                  />
+                  <Bar
+                    dataKey="rate"
+                    fill="#0284c7"
+                    radius={[4, 4, 0, 0]}
+                    name="Attendance Rate"
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {isLoading
+                ? 'Loading attendance summary…'
+                : summary
+                  ? 'No department attendance recorded today.'
+                  : 'Attendance summary unavailable.'}
+            </p>
+          )}
         </div>
 
         {/* Monthly Leave Trend */}
         <div className="min-w-0 rounded-xl border bg-card p-5 shadow-xs">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h3 className="font-semibold text-foreground">
+              <h2 className="workspace-section-title">
                 Leave Trend by Quota Category
-              </h3>
+              </h2>
               <p className="text-xs text-muted-foreground">
                 Monthly utilization of Casual, Medical, and Earned leaves
               </p>
             </div>
-            <Badge variant="outline">Odd Semester</Badge>
+            <Badge variant="outline">Last 4 months</Badge>
           </div>
-          <div className="h-[250px] w-full min-w-0 overflow-hidden">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={leaveTrendsData}
-                margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  opacity={0.3}
-                />
-                <XAxis dataKey="month" tick={{ fontSize: 12 }} />
-                <YAxis tick={{ fontSize: 12 }} />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: '8px',
-                    backgroundColor: 'var(--popover)',
-                    borderColor: 'var(--border)',
-                    fontSize: '12px',
-                  }}
-                />
-                <Legend iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
-                <Bar
-                  dataKey="CL"
-                  stackId="a"
-                  fill="#ea580c"
-                  name="Casual Leave"
-                />
-                <Bar
-                  dataKey="ML"
-                  stackId="a"
-                  fill="#0284c7"
-                  name="Medical Leave"
-                />
-                <Bar
-                  dataKey="EL"
-                  stackId="a"
-                  fill="#10b981"
-                  name="Earned Leave"
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {leaveTrendsData.length > 0 ? (
+            <div className="h-[250px] w-full min-w-0 overflow-hidden">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={leaveTrendsData}
+                  margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    opacity={0.3}
+                  />
+                  <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                  <YAxis tick={{ fontSize: 12 }} />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '8px',
+                      backgroundColor: 'var(--popover)',
+                      borderColor: 'var(--border)',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Legend
+                    iconType="circle"
+                    wrapperStyle={{ fontSize: '12px' }}
+                  />
+                  <Bar
+                    dataKey="CL"
+                    stackId="a"
+                    fill="#ea580c"
+                    name="Casual Leave"
+                  />
+                  <Bar
+                    dataKey="ML"
+                    stackId="a"
+                    fill="#0284c7"
+                    name="Medical Leave"
+                  />
+                  <Bar
+                    dataKey="EL"
+                    stackId="a"
+                    fill="#10b981"
+                    name="Earned Leave"
+                  />
+                  <Bar
+                    dataKey="other"
+                    stackId="a"
+                    fill="var(--muted-foreground)"
+                    name="Other Leave"
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {isLoading
+                ? 'Loading leave summary…'
+                : 'Leave summary unavailable.'}
+            </p>
+          )}
         </div>
       </div>
 

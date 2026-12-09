@@ -104,15 +104,15 @@ export interface CalendarListResponse {
 }
 
 export async function fetchCalendarOverview(): Promise<CalendarOverview> {
-  return (await apiRequest('/api/v1/academic-calendar/overview')) as CalendarOverview;
+  return (await apiRequest('/academic-calendar/overview')) as CalendarOverview;
 }
 
 export async function fetchAcademicYears(): Promise<AcademicYear[]> {
-  return (await apiRequest('/api/v1/academic-years')) as AcademicYear[];
+  return (await apiRequest('/academic-years')) as AcademicYear[];
 }
 
 export async function getCurrentAcademicYear(): Promise<AcademicYear | null> {
-  return (await apiRequest('/api/v1/academic-years/current')) as AcademicYear | null;
+  return (await apiRequest('/academic-years/current')) as AcademicYear | null;
 }
 
 export async function createAcademicYear(payload: {
@@ -121,9 +121,9 @@ export async function createAcademicYear(payload: {
   endDate: string;
   isCurrent?: boolean;
 }): Promise<AcademicYear> {
-  return (await apiRequest('/api/v1/academic-years', {
+  return (await apiRequest('/academic-years', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: payload,
   })) as AcademicYear;
 }
 
@@ -131,21 +131,25 @@ export async function updateAcademicYear(
   id: string,
   payload: Partial<AcademicYear>,
 ): Promise<AcademicYear> {
-  return (await apiRequest(`/api/v1/academic-years/${id}`, {
+  return (await apiRequest(`/academic-years/${id}`, {
     method: 'PATCH',
-    body: JSON.stringify(payload),
+    body: payload,
   })) as AcademicYear;
 }
 
-export async function setCurrentAcademicYear(id: string): Promise<AcademicYear> {
-  return (await apiRequest(`/api/v1/academic-years/${id}/set-current`, {
+export async function setCurrentAcademicYear(
+  id: string,
+): Promise<AcademicYear> {
+  return (await apiRequest(`/academic-years/${id}/set-current`, {
     method: 'POST',
   })) as AcademicYear;
 }
 
-export async function fetchSemesters(academicYearId?: string): Promise<Semester[]> {
+export async function fetchSemesters(
+  academicYearId?: string,
+): Promise<Semester[]> {
   const query = academicYearId ? `?academicYearId=${academicYearId}` : '';
-  return (await apiRequest(`/api/v1/semesters${query}`)) as Semester[];
+  return (await apiRequest(`/semesters${query}`)) as Semester[];
 }
 
 export async function createSemester(payload: {
@@ -160,9 +164,9 @@ export async function createSemester(payload: {
   examEndDate?: string | null;
   isCurrent?: boolean;
 }): Promise<Semester> {
-  return (await apiRequest('/api/v1/semesters', {
+  return (await apiRequest('/semesters', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: payload,
   })) as Semester;
 }
 
@@ -170,14 +174,14 @@ export async function updateSemester(
   id: string,
   payload: Partial<Semester>,
 ): Promise<Semester> {
-  return (await apiRequest(`/api/v1/semesters/${id}`, {
+  return (await apiRequest(`/semesters/${id}`, {
     method: 'PATCH',
-    body: JSON.stringify(payload),
+    body: payload,
   })) as Semester;
 }
 
 export async function setCurrentSemester(id: string): Promise<Semester> {
-  return (await apiRequest(`/api/v1/semesters/${id}/set-current`, {
+  return (await apiRequest(`/semesters/${id}/set-current`, {
     method: 'POST',
   })) as Semester;
 }
@@ -196,20 +200,27 @@ export async function fetchCalendarDays(filters: {
   pageSize?: number;
 }): Promise<CalendarListResponse> {
   const params = new URLSearchParams();
-  if (filters.academicYearId) params.set('academicYearId', filters.academicYearId);
+  if (filters.academicYearId)
+    params.set('academicYearId', filters.academicYearId);
   if (filters.semesterId) params.set('semesterId', filters.semesterId);
   if (filters.startDate) params.set('startDate', filters.startDate);
   if (filters.endDate) params.set('endDate', filters.endDate);
   if (filters.month) params.set('month', filters.month);
-  if (filters.dayType && filters.dayType !== 'ALL') params.set('dayType', filters.dayType);
-  if (filters.isWorkingDay !== undefined) params.set('isWorkingDay', String(filters.isWorkingDay));
-  if (filters.departmentId) params.set('departmentId', String(filters.departmentId));
-  if (filters.appliesToEmployeeType) params.set('appliesToEmployeeType', filters.appliesToEmployeeType);
+  if (filters.dayType && filters.dayType !== 'ALL')
+    params.set('dayType', filters.dayType);
+  if (filters.isWorkingDay !== undefined)
+    params.set('isWorkingDay', String(filters.isWorkingDay));
+  if (filters.departmentId)
+    params.set('departmentId', String(filters.departmentId));
+  if (filters.appliesToEmployeeType)
+    params.set('appliesToEmployeeType', filters.appliesToEmployeeType);
   if (filters.page) params.set('page', String(filters.page));
   if (filters.pageSize) params.set('pageSize', String(filters.pageSize));
 
   const queryStr = params.toString() ? `?${params.toString()}` : '';
-  return (await apiRequest(`/api/v1/academic-calendar${queryStr}`)) as CalendarListResponse;
+  return (await apiRequest(
+    `/academic-calendar${queryStr}`,
+  )) as CalendarListResponse;
 }
 
 export async function createCalendarDay(payload: {
@@ -223,9 +234,9 @@ export async function createCalendarDay(payload: {
   departmentId?: number | null;
   appliesToEmployeeType?: string | null;
 }): Promise<CalendarDay> {
-  return (await apiRequest('/api/v1/academic-calendar', {
+  return (await apiRequest('/academic-calendar', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: payload,
   })) as CalendarDay;
 }
 
@@ -241,9 +252,9 @@ export async function createCalendarRange(payload: {
   departmentId?: number | null;
   appliesToEmployeeType?: string | null;
 }): Promise<{ count: number }> {
-  return (await apiRequest('/api/v1/academic-calendar/range', {
+  return (await apiRequest('/academic-calendar/range', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: payload,
   })) as { count: number };
 }
 
@@ -251,26 +262,32 @@ export async function updateCalendarDay(
   id: string,
   payload: Partial<CalendarDay>,
 ): Promise<CalendarDay> {
-  return (await apiRequest(`/api/v1/academic-calendar/${id}`, {
+  return (await apiRequest(`/academic-calendar/${id}`, {
     method: 'PATCH',
-    body: JSON.stringify(payload),
+    body: payload,
   })) as CalendarDay;
 }
 
 export async function deleteCalendarDay(id: string): Promise<CalendarDay> {
-  return (await apiRequest(`/api/v1/academic-calendar/${id}`, {
+  return (await apiRequest(`/academic-calendar/${id}`, {
     method: 'DELETE',
   })) as CalendarDay;
 }
 
-export async function fetchHolidays(academicYearId?: string): Promise<CalendarDay[]> {
+export async function fetchHolidays(
+  academicYearId?: string,
+): Promise<CalendarDay[]> {
   const query = academicYearId ? `?academicYearId=${academicYearId}` : '';
-  return (await apiRequest(`/api/v1/holidays${query}`)) as CalendarDay[];
+  return (await apiRequest(`/holidays${query}`)) as CalendarDay[];
 }
 
-export async function fetchRestrictedHolidays(annualYear?: string): Promise<RestrictedHoliday[]> {
+export async function fetchRestrictedHolidays(
+  annualYear?: string,
+): Promise<RestrictedHoliday[]> {
   const query = annualYear ? `?annualYear=${annualYear}` : '';
-  return (await apiRequest(`/api/v1/restricted-holidays${query}`)) as RestrictedHoliday[];
+  return (await apiRequest(
+    `/restricted-holidays${query}`,
+  )) as RestrictedHoliday[];
 }
 
 export async function createRestrictedHoliday(payload: {
@@ -281,9 +298,9 @@ export async function createRestrictedHoliday(payload: {
   description?: string | null;
   active?: boolean;
 }): Promise<RestrictedHoliday> {
-  return (await apiRequest('/api/v1/restricted-holidays', {
+  return (await apiRequest('/restricted-holidays', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: payload,
   })) as RestrictedHoliday;
 }
 
@@ -291,21 +308,23 @@ export async function updateRestrictedHoliday(
   id: string,
   payload: Partial<RestrictedHoliday>,
 ): Promise<RestrictedHoliday> {
-  return (await apiRequest(`/api/v1/restricted-holidays/${id}`, {
+  return (await apiRequest(`/restricted-holidays/${id}`, {
     method: 'PATCH',
-    body: JSON.stringify(payload),
+    body: payload,
   })) as RestrictedHoliday;
 }
 
 export async function fetchWeeklyPatterns(): Promise<WeeklyWorkingPattern[]> {
-  return (await apiRequest('/api/v1/academic-calendar/working-pattern')) as WeeklyWorkingPattern[];
+  return (await apiRequest(
+    '/academic-calendar/working-pattern',
+  )) as WeeklyWorkingPattern[];
 }
 
 export async function updateWeeklyPatterns(
   patterns: WeeklyWorkingPattern[],
 ): Promise<WeeklyWorkingPattern[]> {
-  return (await apiRequest('/api/v1/academic-calendar/working-pattern', {
+  return (await apiRequest('/academic-calendar/working-pattern', {
     method: 'PATCH',
-    body: JSON.stringify({ patterns }),
+    body: { patterns },
   })) as WeeklyWorkingPattern[];
 }

@@ -3,11 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   CalendarCheck2,
-  FileUp,
   GraduationCap,
   Info,
   LoaderCircle,
-  Paperclip,
   ShieldCheck,
   TriangleAlert,
 } from 'lucide-react';
@@ -86,7 +84,6 @@ export function ApplyLeaveDialog({
   const [organisation, setOrganisation] = useState('');
   const [location, setLocation] = useState('');
   const [referenceNumber, setReferenceNumber] = useState('');
-  const [attachmentName, setAttachmentName] = useState('');
 
   // Restricted Holiday and Vacation selections
   const [restrictedHolidayId, setRestrictedHolidayId] = useState('');
@@ -134,15 +131,6 @@ export function ApplyLeaveDialog({
     }
   }
 
-  // Handle mock file upload
-  function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (file) {
-      setAttachmentName(file.name);
-      toast.success(`Attached ${file.name}`);
-    }
-  }
-
   const isNonTeaching =
     session.status === 'signedIn' &&
     (session.user.role === 'NON_TEACHING' ||
@@ -152,7 +140,7 @@ export function ApplyLeaveDialog({
   const requiresOperationalCoverage = Boolean(
     (balance as unknown as { requiresOperationalCoverage?: boolean })
       ?.requiresOperationalCoverage ??
-      (code === 'CL' || code === 'EL' || code === 'SPL_ML'),
+    (code === 'CL' || code === 'EL' || code === 'SPL_ML'),
   );
 
   // Academic Impact: query scheduled teaching entries
@@ -201,7 +189,6 @@ export function ApplyLeaveDialog({
         organisation: isOfficialDuty ? organisation : undefined,
         location: isOfficialDuty ? location : undefined,
         referenceNumber: isOfficialDuty ? referenceNumber : undefined,
-        attachmentName: attachmentName || undefined,
         restrictedHolidayId: isRestrictedHoliday
           ? restrictedHolidayId
           : undefined,
@@ -264,10 +251,8 @@ export function ApplyLeaveDialog({
       );
       return;
     }
-    if (isMedical && !reason.trim() && !attachmentName) {
-      setProblem(
-        'Please provide a reason or medical certificate for Special / Medical Leave.',
-      );
+    if (isMedical && !reason.trim()) {
+      setProblem('Please provide a reason for Special / Medical Leave.');
       return;
     }
     if (isOfficialDuty && !dutyType && !reason.trim()) {
@@ -591,31 +576,11 @@ export function ApplyLeaveDialog({
             </div>
           )}
 
-          {/* Attachments Section (Medical for SPL_ML, Order for OOD/ODE) */}
           {(isMedical || isOfficialDuty) && (
-            <Field className="rounded-xl border border-dashed p-3 bg-muted/20">
-              <FieldLabel className="flex items-center gap-1.5 text-xs font-semibold">
-                <Paperclip className="size-3.5" />
-                {isMedical
-                  ? 'Medical Certificate / Document'
-                  : 'Official Order / Letter Attachment'}
-              </FieldLabel>
-              <div className="mt-1.5 flex items-center gap-3">
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted">
-                  <FileUp className="size-4" />
-                  Choose File
-                  <input
-                    type="file"
-                    className="sr-only"
-                    accept=".pdf,.png,.jpg,.jpeg"
-                    onChange={handleFileUpload}
-                  />
-                </label>
-                <span className="text-xs text-muted-foreground truncate max-w-[16rem]">
-                  {attachmentName || 'No file selected (.pdf, .jpg, .png)'}
-                </span>
-              </div>
-            </Field>
+            <p className="text-sm text-muted-foreground">
+              Cannot attach documents to this leave form. Contact HR for the
+              approved way to submit supporting evidence.
+            </p>
           )}
 
           {/* Reason Field */}

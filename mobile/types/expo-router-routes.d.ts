@@ -44,6 +44,8 @@ declare module 'expo-router' {
 
     type RouteWithQuery<R extends string> = R | `${R}?${string}` | `${R}#${string}`;
 
+    // T must match expo-router's own declaration for the interfaces to merge.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     export interface __routes<T extends string | object = string> {
       hrefInputParams:
         | { pathname: Router.RelativePathString; params?: Router.UnknownInputParams }

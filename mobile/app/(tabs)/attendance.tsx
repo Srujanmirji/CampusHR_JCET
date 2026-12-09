@@ -52,7 +52,7 @@ import { theme } from '../../lib/theme';
 const displayTime = (iso: string | null) =>
   iso
     ? new Date(iso).toLocaleTimeString('en-GB', {
-        timeZone: 'UTC',
+        timeZone: 'Asia/Kolkata',
         hour: '2-digit',
         minute: '2-digit',
       })
@@ -515,7 +515,7 @@ export default function AttendanceTab() {
               <WebMetricCard
                 label="Check-in Time"
                 value={displayTime(record?.checkIn ?? null)}
-                detail="IST / UTC recorded"
+                detail="Recorded in IST"
                 icon="clock"
                 accentColor="#0071E3"
               />
@@ -525,7 +525,7 @@ export default function AttendanceTab() {
               <WebMetricCard
                 label="Check-out Time"
                 value={displayTime(record?.checkOut ?? null)}
-                detail="IST / UTC recorded"
+                detail="Recorded in IST"
                 icon="clock"
                 accentColor="#8B5CF6"
               />
@@ -577,7 +577,7 @@ export default function AttendanceTab() {
                       </Text>
                     )}
                     <Text style={styles.featureDetail}>
-                      Recorded times · UTC
+                      Recorded times · IST
                     </Text>
                   </View>
                   {!punchUnavailable && !punchBlocked && !record?.checkOut && (
@@ -672,7 +672,7 @@ export default function AttendanceTab() {
           />
           {policy.data && !policy.isError && (
             <Text style={styles.detail}>
-              Policy: {policy.data.workDayStart}–{policy.data.workDayEnd} UTC ·{' '}
+              Policy: {policy.data.workDayStart}–{policy.data.workDayEnd} IST ·{' '}
               {policy.data.gracePeriodMinutes} minute grace · half day{' '}
               {policy.data.halfDayHours}h / full day {policy.data.fullDayHours}h.
             </Text>
@@ -741,7 +741,7 @@ export default function AttendanceTab() {
               Recent activity
             </Text>
             <Text style={styles.detail}>
-              All records for the selected month · UTC
+              All records for the selected month · IST
             </Text>
             {history.isSuccess && history.data.length === 0 && (
               <Text style={styles.supporting}>
@@ -792,7 +792,7 @@ export default function AttendanceTab() {
                       </View>
                       <Text style={styles.supporting}>
                         {displayTime(item.checkIn)} –{' '}
-                        {displayTime(item.checkOut)} UTC
+                        {displayTime(item.checkOut)} IST
                       </Text>
                       <Text style={styles.detail}>
                         {recordedDuration(item) || 'No completed duration'} ·{' '}
@@ -840,7 +840,7 @@ export default function AttendanceTab() {
                   </Text>
                   <Text style={styles.supporting}>
                     HR/HOD reviews your request. These times replace the day’s
-                    times if approved; blank fields request removal. Enter UTC
+                    times if approved; blank fields request removal. Enter IST
                     times in 24-hour format.
                   </Text>
 
@@ -898,7 +898,7 @@ export default function AttendanceTab() {
                             {displayTime(
                               ownExistingCorrection.requestedCheckOut,
                             )}{' '}
-                            UTC
+                            IST
                           </Text>
                           {ownExistingCorrection.reviewNote && (
                             <Text style={styles.supporting}>
@@ -920,7 +920,7 @@ export default function AttendanceTab() {
                   )}
 
                   <DateField
-                    label="Attendance date (UTC)"
+                    label="Attendance date (IST)"
                     value={form.date}
                     onChangeText={(value) => change('date', value)}
                     disabled={!!pending || correctionBlocked}
@@ -969,7 +969,7 @@ export default function AttendanceTab() {
                   </View>
 
                   <Input
-                    label="Requested check-in (UTC)"
+                    label="Requested check-in (IST)"
                     value={form.checkIn}
                     onChangeText={(value) => change('checkIn', value)}
                     placeholder="HH:mm"
@@ -978,7 +978,7 @@ export default function AttendanceTab() {
                   />
 
                   <Input
-                    label="Requested check-out (UTC, optional)"
+                    label="Requested check-out (IST, optional)"
                     value={form.checkOut}
                     onChangeText={(value) => change('checkOut', value)}
                     placeholder="HH:mm"
@@ -1112,7 +1112,7 @@ export default function AttendanceTab() {
                     <Text style={styles.detail}>
                       {item.requestedStatus.replaceAll('_', ' ')} ·{' '}
                       {displayTime(item.requestedCheckIn)}–
-                      {displayTime(item.requestedCheckOut)} UTC
+                      {displayTime(item.requestedCheckOut)} IST
                     </Text>
                     {item.reviewNote && (
                       <Text style={styles.supporting}>

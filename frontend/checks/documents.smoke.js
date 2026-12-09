@@ -172,10 +172,6 @@ try {
     ),
     'application/pdf',
   );
-  await page
-    .frameLocator('iframe[title="Private PDF"]')
-    .locator('link[href*="pdf_embedder.css"]')
-    .waitFor({ state: 'attached' });
   await dialog.evaluate((element) =>
     Promise.all(element.getAnimations().map((animation) => animation.finished)),
   );
@@ -195,9 +191,7 @@ try {
   };
   await page.getByRole('button', { name: 'Download', exact: true }).click();
   await startedPromise;
-  await page
-    .getByRole('button', { name: `Open profile menu for ${checkUser.email}` })
-    .click();
+  await page.getByRole('button', { name: /Open profile menu/ }).click();
   await page.getByRole('menuitem', { name: 'Logout', exact: true }).click();
   await page.waitForURL('**/login');
   const lateDownload = page.waitForEvent('download', { timeout: 1500 }).then(

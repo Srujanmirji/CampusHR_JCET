@@ -117,3 +117,11 @@ Verification and launch steps: `frontend/README.md`.
 
 - [x] Notification center
 - [x] Realtime unread count
+
+## FE-016 iPhone PWA
+
+Use the existing web app over HTTPS for iPhone users.
+
+- [x] Add the web app manifest, install icons, standalone launch configuration, and a service worker for the public offline fallback. Keep authenticated API responses and private documents out of the service worker cache.
+- [ ] Verify Safari Home Screen installation, standalone launch, updates, session recovery, and logout on a physical iPhone.
+- [ ] Verify role-appropriate timetable, attendance, leave, notifications, and document workflows in standalone mode. Check VoiceOver and large text.

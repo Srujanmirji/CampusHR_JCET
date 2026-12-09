@@ -35,6 +35,7 @@ describe('auth API', () => {
         status: 'ACTIVE',
         role: 'HOD',
         permissions: defaultGrants('HOD'),
+        name: 'Ramesh K',
       },
       {
         id: '22222222-2222-4222-8222-222222222222',
@@ -106,6 +107,7 @@ describe('auth API', () => {
       permissions: defaultGrants('HOD'),
       employeeId: null,
       departmentId: null,
+      name: 'Ramesh K',
     });
     const { header } = refreshCookie(response);
     assert.match(header, /HttpOnly/);
@@ -346,7 +348,15 @@ test('changing your password keeps this session and ends the others', async () =
     code: 'INVALID_CREDENTIALS',
   });
   assert.ok(await auth.login('c@jcet.test', 'brand-new-password-1', {}));
-  assert.ok(await auth.refresh(here.refreshToken, {}), 'this session stays');
+  const refreshed = await auth.refresh(here.refreshToken, {});
+  assert.equal(
+    (await auth.authenticateAccessToken(refreshed.accessToken)).userId,
+    userId,
+    'the device that changed the password stays signed in',
+  );
+  await assert.rejects(auth.authenticateAccessToken(phone.accessToken), {
+    code: 'SESSION_EXPIRED',
+  });
   await assert.rejects(auth.refresh(phone.refreshToken, {}), {
     code: 'SESSION_EXPIRED',
   });

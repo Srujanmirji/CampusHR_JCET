@@ -49,7 +49,11 @@ test('email service builds password reset email with JCET branding and 6-digit O
 
 test('email service builds notification email with link action', async () => {
   let capturedMessage: EmailMessage | undefined;
-  const service = createEmailService('re_test_key_12345');
+  const service = createEmailService(
+    're_test_key_12345',
+    undefined,
+    'https://campushr.jcet.edu',
+  );
 
   service.send = async (msg) => {
     capturedMessage = msg;
@@ -74,6 +78,48 @@ test('email service builds notification email with link action', async () => {
   assert.ok(
     capturedMessage.text.includes('https://campushr.jcet.edu/leave/123'),
   );
+});
+
+test('notification renders staff copy as text and resolves an internal action', async () => {
+  const messages: EmailMessage[] = [];
+  const service = createEmailService(
+    're_test_key_12345',
+    undefined,
+    'https://campushr.jcet.edu',
+  );
+  service.send = async (message) => {
+    messages.push(message);
+    return { id: 'captured' };
+  };
+  const title = 'Research & Development';
+  const body = 'Keep values < 5 and use the "Faculty" tab.';
+  await service.sendNotification(
+    'faculty@example.test',
+    title,
+    body,
+    '/leave?tab=requests&request=example',
+  );
+  assert.match(messages[0].html, /Research &amp; Development/);
+  assert.match(messages[0].html, /values &lt; 5/);
+  assert.match(
+    messages[0].html,
+    /href="https:\/\/campushr\.jcet\.edu\/leave\?tab=requests&amp;request=example"/,
+  );
+  assert.ok(messages[0].text.includes(body));
+  assert.ok(
+    messages[0].text.includes(
+      'https://campushr.jcet.edu/leave?tab=requests&request=example',
+    ),
+  );
+
+  await service.sendNotification(
+    'faculty@example.test',
+    title,
+    body,
+    'https://other.example.test/leave',
+  );
+  assert.doesNotMatch(messages[1].html, /<a\s/);
+  assert.doesNotMatch(messages[1].text, /https:\/\//);
 });
 
 test('sendResendResetMail bridges ResetMail to email service', async () => {

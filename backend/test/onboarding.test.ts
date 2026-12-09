@@ -252,6 +252,11 @@ test('formatAppointmentLetter generates non-financial terms without salary detai
   assert.equal(letter.candidateName, 'Ananya Bhat');
   assert.equal(letter.designation, 'Assistant Professor');
   assert.equal(letter.department, 'Computer Science and Engineering');
+  assert.match(letter.institution.name, /Hubballi/);
+  assert.equal(
+    letter.institution.address,
+    '404/4/5, Hebballi Road, Sai Nagar, Unkal, Hubballi – 580031, Karnataka',
+  );
   assert.equal(letter.probationMonths, 12);
   assert.equal(letter.noticePeriodMonths, 3);
   assert.ok(letter.termsAndConditions.length >= 4);
@@ -295,7 +300,10 @@ test('HR Admin can create candidate and issue official appointment letter', asyn
   assert.equal(issued.issuedById, hrAccess.userId);
   assert(issued.letter.refNo.startsWith('JCET/APPT/2026/'));
   assert.equal(issued.letter.candidateName, 'Ananya Bhat');
-  assert.equal(issued.letter.institution.name, 'Jain College of Engineering & Technology (JCET)');
+  assert.equal(
+    issued.letter.institution.name,
+    'Jain College of Engineering & Technology (JCET), Hubballi',
+  );
 });
 
 test('HOD is scoped to own department when viewing candidates and cannot create candidates', async () => {

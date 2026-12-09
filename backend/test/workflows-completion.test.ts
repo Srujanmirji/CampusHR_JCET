@@ -6,6 +6,9 @@ import { createAttendanceService } from '../src/modules/attendance/attendance.se
 import { createMemoryAttendanceRepository } from './attendance-memory.js';
 import type { AcademicCalendarService } from '../src/modules/academic-calendar/academic-calendar.service.js';
 import type { SubstitutionRepository } from '../src/modules/substitution/substitution.repository.js';
+import type { TimetableRepository } from '../src/modules/timetable/timetable.repository.js';
+import type { Access } from '../src/modules/auth/auth.service.js';
+import { HttpError } from '../src/common/http-error.js';
 import type { Notifier } from '../src/modules/notifications/notifications.service.js';
 
 const mockNotifier: Notifier = {
@@ -17,17 +20,17 @@ test('Academic Calendar ↔ Timetable: rejects scheduling on non-working day', a
   const mockCalendarService: Partial<AcademicCalendarService> = {
     async getWeeklyWorkingPatterns() {
       return [
-        { id: '1', dayOfWeek: 1, dayName: 'Monday', isWorkingDay: true, description: null },
-        { id: '2', dayOfWeek: 2, dayName: 'Tuesday', isWorkingDay: true, description: null },
-        { id: '3', dayOfWeek: 3, dayName: 'Wednesday', isWorkingDay: true, description: null },
-        { id: '4', dayOfWeek: 4, dayName: 'Thursday', isWorkingDay: true, description: null },
-        { id: '5', dayOfWeek: 5, dayName: 'Friday', isWorkingDay: true, description: null },
-        { id: '6', dayOfWeek: 6, dayName: 'Saturday', isWorkingDay: false, description: 'Weekend Off' },
+        { id: '1', dayOfWeek: 1, dayName: 'Monday', isWorkingDay: true, description: null, updatedAt: new Date() },
+        { id: '2', dayOfWeek: 2, dayName: 'Tuesday', isWorkingDay: true, description: null, updatedAt: new Date() },
+        { id: '3', dayOfWeek: 3, dayName: 'Wednesday', isWorkingDay: true, description: null, updatedAt: new Date() },
+        { id: '4', dayOfWeek: 4, dayName: 'Thursday', isWorkingDay: true, description: null, updatedAt: new Date() },
+        { id: '5', dayOfWeek: 5, dayName: 'Friday', isWorkingDay: true, description: null, updatedAt: new Date() },
+        { id: '6', dayOfWeek: 6, dayName: 'Saturday', isWorkingDay: false, description: 'Weekend Off', updatedAt: new Date() },
       ];
     },
   };
 
-  const mockRepo: any = {
+  const mockRepo = {
     async findDepartment() { return { id: 1 }; },
     async findSubject() { return { id: 10, departmentId: 1, semester: 5, kind: 'THEORY' }; },
     async findFaculty() { return { id: 'f1', status: 'ACTIVE', designation: { category: 'TEACHING' } }; },
@@ -35,8 +38,8 @@ test('Academic Calendar ↔ Timetable: rejects scheduling on non-working day', a
     async periods() { return [{ number: 1 }, { number: 2 }, { number: 3 }]; },
   };
 
-  const service = createTimetableService(mockRepo, mockCalendarService as AcademicCalendarService);
-  const access: any = { userId: 'admin', scope: 'all' };
+  const service = createTimetableService(mockRepo as unknown as TimetableRepository, mockCalendarService as AcademicCalendarService);
+  const access: Access = { userId: 'admin', scope: 'all', employeeId: null, departmentId: null };
 
   await assert.rejects(
     () =>
@@ -52,7 +55,8 @@ test('Academic Calendar ↔ Timetable: rejects scheduling on non-working day', a
         startPeriod: 1,
         endPeriod: 2,
       }),
-    (err: any) => {
+    (err) => {
+      assert.ok(err instanceof HttpError);
       assert.equal(err.status, 400);
       assert.equal(err.code, 'NON_WORKING_DAY');
       assert.ok(err.message.includes('configured as a non-working day'));
@@ -95,7 +99,7 @@ test('Smart Substitution: detects Exam Duty & On-Duty conflicts with clear reaso
     },
   ];
 
-  const mockRepo: any = {
+  const mockRepo = {
     teachingStaff: async () => staffFaculty,
     onLeave: async () => new Set<string>(),
     onExamDuty: async () => new Set(['f-exam']),
@@ -134,8 +138,8 @@ test('Smart Substitution: detects Exam Duty & On-Duty conflicts with clear reaso
     }),
   };
 
-  const service = createSubstitutionService(mockRepo as SubstitutionRepository, mockNotifier);
-  const access: any = { userId: 'hod-1', scope: 'department', departmentId: 1 };
+  const service = createSubstitutionService(mockRepo as unknown as SubstitutionRepository, mockNotifier);
+  const access: Access = { userId: 'hod-1', scope: 'department', employeeId: null, departmentId: 1 };
 
   const candidates = await service.candidates(access, 'leave-1', 'tt-1', '2026-11-09');
 
@@ -161,7 +165,8 @@ test('Smart Substitution: detects Exam Duty & On-Duty conflicts with clear reaso
         date: '2026-11-09',
         substituteId: 'f-exam',
       }),
-    (err: any) => {
+    (err) => {
+      assert.ok(err instanceof HttpError);
       assert.equal(err.status, 400);
       assert.equal(err.code, 'NOT_AVAILABLE');
       assert.equal(err.message, 'Assigned to Exam Duty on this date.');
@@ -174,13 +179,12 @@ test('Attendance Regularisation: prevents duplicate requests and conflicting lea
   const repo = createMemoryAttendanceRepository();
   const service = createAttendanceService(repo);
 
-  const facultyAccess: any = {
+  const facultyAccess: Access = {
     userId: 'user-1',
     role: 'Faculty',
     scope: 'own',
     employeeId: 'emp-1',
     departmentId: 1,
-    permissions: new Set(['attendance.read', 'attendance_correction.request']),
   };
 
   // 1. Submit first correction request
@@ -199,7 +203,8 @@ test('Attendance Regularisation: prevents duplicate requests and conflicting lea
         requestedStatus: 'PRESENT',
         reason: 'Duplicate request test',
       }),
-    (err: any) => {
+    (err) => {
+      assert.ok(err instanceof HttpError);
       assert.equal(err.status, 409);
       assert.equal(err.code, 'ALREADY_REQUESTED');
       return true;
@@ -219,7 +224,8 @@ test('Attendance Regularisation: prevents duplicate requests and conflicting lea
         requestedStatus: 'PRESENT',
         reason: 'On leave date correction',
       }),
-    (err: any) => {
+    (err) => {
+      assert.ok(err instanceof HttpError);
       assert.equal(err.status, 409);
       assert.equal(err.code, 'CONFLICTING_SCHEDULE');
       return true;
@@ -238,7 +244,8 @@ test('Attendance Regularisation: prevents duplicate requests and conflicting lea
   // 5. Trying to cancel an already cancelled request must be rejected
   await assert.rejects(
     () => service.cancelCorrection(facultyAccess, first.id),
-    (err: any) => {
+    (err) => {
+      assert.ok(err instanceof HttpError);
       assert.equal(err.status, 400);
       assert.equal(err.code, 'CANNOT_CANCEL');
       return true;

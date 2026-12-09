@@ -1,4 +1,6 @@
-# iOS delivery tasks
+# Archived native iOS delivery tasks
+
+The release plan now covers [native Android](MOBILE_TASKS.md) and the [iPhone PWA](FRONTEND_TASKS.md#fe-016-iphone-pwa). The checklist below records the previous native iOS plan and its verification evidence.
 
 Baseline: 21 October 2026. All tasks below are open until their acceptance evidence exists. Existing shared code is a starting point, not a second app to rewrite.
 

@@ -76,20 +76,21 @@ export async function fetchCirculars(params?: {
   const search = new URLSearchParams();
   if (params?.category) search.set('category', params.category);
   if (params?.priority) search.set('priority', params.priority);
-  if (params?.targetAudience) search.set('targetAudience', params.targetAudience);
+  if (params?.targetAudience)
+    search.set('targetAudience', params.targetAudience);
   if (params?.search) search.set('search', params.search);
   if (params?.page) search.set('page', String(params.page));
   if (params?.pageSize) search.set('pageSize', String(params.pageSize));
 
   const query = search.toString() ? `?${search.toString()}` : '';
-  return (await apiRequest(`/api/v1/circulars${query}`)) as {
+  return (await apiRequest(`/circulars${query}`)) as {
     data: Circular[];
     total: number;
   };
 }
 
 export async function fetchCircularById(id: string): Promise<Circular> {
-  const res = (await apiRequest(`/api/v1/circulars/${id}`)) as {
+  const res = (await apiRequest(`/circulars/${id}`)) as {
     data: Circular;
   };
   return res.data;
@@ -107,7 +108,7 @@ export async function createCircular(data: {
   isPublished?: boolean;
   expiresAt?: string;
 }): Promise<Circular> {
-  const res = (await apiRequest('/api/v1/circulars', {
+  const res = (await apiRequest('/circulars', {
     method: 'POST',
     body: data,
   })) as { data: Circular };
@@ -117,7 +118,7 @@ export async function createCircular(data: {
 export async function acknowledgeCircular(
   id: string,
 ): Promise<{ acknowledged: boolean }> {
-  const res = (await apiRequest(`/api/v1/circulars/${id}/acknowledge`, {
+  const res = (await apiRequest(`/circulars/${id}/acknowledge`, {
     method: 'POST',
   })) as { data: { acknowledged: boolean } };
   return res.data;
@@ -126,14 +127,14 @@ export async function acknowledgeCircular(
 export async function fetchCircularCompliance(
   id: string,
 ): Promise<CircularCompliance> {
-  const res = (await apiRequest(`/api/v1/circulars/${id}/compliance`)) as {
+  const res = (await apiRequest(`/circulars/${id}/compliance`)) as {
     data: CircularCompliance;
   };
   return res.data;
 }
 
 export async function exportComplianceCsv(id: string): Promise<Blob> {
-  return (await apiRequest(`/api/v1/circulars/${id}/compliance/export`, {
+  return (await apiRequest(`/circulars/${id}/compliance/export`, {
     responseType: 'blob',
   })) as Blob;
 }

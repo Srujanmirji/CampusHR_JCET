@@ -35,7 +35,7 @@ const actions = [
   {
     label: 'Apply Leave',
     icon: CalendarDays,
-    path: '/leave',
+    path: '/leave?tab=mine&apply=1',
     permission: 'leave.apply',
   },
   {

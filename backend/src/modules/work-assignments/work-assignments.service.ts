@@ -116,12 +116,14 @@ export function createWorkAssignmentService(
             year: 'numeric',
           });
 
-          notifier.notifyEmployee(employeeId, {
-            kind: 'work.assigned',
-            title: `${priorityTag}New Work Assignment: ${input.title}`,
-            body: `You have been assigned official work due by ${dueStr}. Tap to review instructions.`,
-            link: '/work-assignments',
-          }).catch(() => {});
+          notifier
+            .notifyEmployee(employeeId, {
+              kind: 'work.assigned',
+              title: `${priorityTag}New Work Assignment: ${input.title}`,
+              body: `You have been assigned official work due by ${dueStr}. Tap to review instructions.`,
+              link: '/work-assignments',
+            })
+            .catch(() => {});
         }
       }
 
@@ -139,36 +141,30 @@ export function createWorkAssignmentService(
         pageSize: query.pageSize,
       };
 
-      // Handle view scoping
-      if (query.view === 'assigned-to-me') {
-        if (!access.employeeId) {
-          return {
-            items: [],
-            total: 0,
-            metrics: { assigned: 0, inProgress: 0, submitted: 0, completed: 0 },
-          };
-        }
+      const noAssignments = {
+        items: [],
+        total: 0,
+        metrics: { assigned: 0, inProgress: 0, submitted: 0, completed: 0 },
+      };
+      if (
+        query.view === 'assigned-to-me' ||
+        (query.view === 'all' && access.scope === 'own')
+      ) {
+        if (!access.employeeId) return noAssignments;
         filters.assignedToId = access.employeeId;
       } else if (query.view === 'assigned-by-me') {
         filters.assignedById = access.userId;
-      } else {
-        // View 'all'
-        if (access.scope === 'department') {
-          filters.departmentId = access.departmentId ?? undefined;
-        } else if (access.scope === 'own') {
-          filters.assignedToId = access.employeeId ?? undefined;
-        }
+      } else if (access.scope === 'department') {
+        if (!access.departmentId) return noAssignments;
+        filters.departmentId = access.departmentId;
       }
 
       const [result, metrics] = await Promise.all([
         repo.listAssignments(filters),
         repo.countMetrics({
-          assignedToId:
-            query.view === 'assigned-to-me'
-              ? (access.employeeId ?? undefined)
-              : undefined,
-          assignedById:
-            query.view === 'assigned-by-me' ? access.userId : undefined,
+          assignedToId: filters.assignedToId,
+          assignedById: filters.assignedById,
+          departmentId: filters.departmentId,
         }),
       ]);
 
@@ -236,12 +232,14 @@ export function createWorkAssignmentService(
       if (input.status === 'SUBMITTED' && notifier) {
         const assignerEmpId = assignment.assignedBy.employee?.id;
         if (assignerEmpId) {
-          notifier.notifyEmployee(assignerEmpId, {
-            kind: 'work.submitted',
-            title: 'Work Submitted for Review',
-            body: `${assignment.assignedTo.firstName} ${assignment.assignedTo.lastName} has submitted work for "${assignment.title}".`,
-            link: '/work-assignments',
-          }).catch(() => {});
+          notifier
+            .notifyEmployee(assignerEmpId, {
+              kind: 'work.submitted',
+              title: 'Work Submitted for Review',
+              body: `${assignment.assignedTo.firstName} ${assignment.assignedTo.lastName} has submitted work for "${assignment.title}".`,
+              link: '/work-assignments',
+            })
+            .catch(() => {});
         }
       }
 
@@ -256,10 +254,7 @@ export function createWorkAssignmentService(
       }
 
       // Reviewer must be assigner or admin
-      if (
-        access.scope === 'own' &&
-        assignment.assignedById !== access.userId
-      ) {
+      if (access.scope === 'own' && assignment.assignedById !== access.userId) {
         throw new HttpError(
           403,
           'FORBIDDEN',
@@ -276,16 +271,18 @@ export function createWorkAssignmentService(
       });
 
       if (notifier) {
-        notifier.notifyEmployee(assignment.assignedToId, {
-          kind: isApprove ? 'work.approved' : 'work.revision_requested',
-          title: isApprove
-            ? 'Work Assignment Completed & Approved'
-            : 'Work Revision Requested',
-          body: isApprove
-            ? `Your work on "${assignment.title}" has been approved.`
-            : `Feedback on "${assignment.title}": ${input.feedback || 'Please revise and resubmit.'}`,
-          link: '/work-assignments',
-        }).catch(() => {});
+        notifier
+          .notifyEmployee(assignment.assignedToId, {
+            kind: isApprove ? 'work.approved' : 'work.revision_requested',
+            title: isApprove
+              ? 'Work Assignment Completed & Approved'
+              : 'Work Revision Requested',
+            body: isApprove
+              ? `Your work on "${assignment.title}" has been approved.`
+              : `Feedback on "${assignment.title}": ${input.feedback || 'Please revise and resubmit.'}`,
+            link: '/work-assignments',
+          })
+          .catch(() => {});
       }
 
       return updated;

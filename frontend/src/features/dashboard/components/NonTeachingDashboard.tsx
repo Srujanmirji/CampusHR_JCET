@@ -4,7 +4,6 @@ import {
   CalendarDays,
   Clock,
   Wrench,
-  Server,
   FlaskConical,
   ShieldCheck,
   Plus,
@@ -16,7 +15,12 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card';
+import {
+  Card,
+  CardHeader,
+  CardContent,
+  CardFooter,
+} from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -37,28 +41,12 @@ import {
   DialogFooter,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { MetricCard } from '@/components/shared/MetricCard';
-import { StatusBadge } from '@/components/shared/StatusBadge';
 import { PunchCard } from '@/features/attendance/components/PunchCard';
-import { useSession } from '@/features/auth/hooks/useSession';
+import { TodayAtJcet } from './TodayAtJcet';
+import { queueDetail } from './queueDetail';
+import { useAssignedWorkSummary } from './useAssignedWorkSummary';
+import { useCan } from '@/features/auth/hooks/useCan';
 import { NotificationsPreview } from './NotificationsPreview';
-
-interface LabDuty {
-  id: string;
-  timeSlot: string;
-  labName: string;
-  dutyType: string;
-  facultyInCharge: string;
-  status: 'ACTIVE' | 'UPCOMING' | 'COMPLETED';
-}
 
 interface MaintenanceTicket {
   id: string;
@@ -70,112 +58,38 @@ interface MaintenanceTicket {
   loggedAt: string;
 }
 
-const INITIAL_LAB_DUTIES: LabDuty[] = [
-  {
-    id: 'duty-1',
-    timeSlot: '09:00 – 11:00',
-    labName: 'Systems Lab 1 (Room 304)',
-    dutyType: 'Compiler & Systems Lab (21CSL66) · Workstation Setup & Network Check',
-    facultyInCharge: 'Prof. Rajeshwari M',
-    status: 'COMPLETED',
-  },
-  {
-    id: 'duty-2',
-    timeSlot: '11:15 – 13:15',
-    labName: 'Cloud & AI Lab (Room 306)',
-    dutyType: 'Cloud Computing Lab · OS Environment & Docker Container Assistance',
-    facultyInCharge: 'Dr. Rajesh Kulkarni (HOD)',
-    status: 'ACTIVE',
-  },
-  {
-    id: 'duty-3',
-    timeSlot: '14:00 – 15:30',
-    labName: 'IoT & Embedded Systems Lab (Room 202)',
-    dutyType: 'Arduino & Raspberry Pi Kits Hardware Testing & Inventory Return Log',
-    facultyInCharge: 'Prof. Ravi Hegde',
-    status: 'UPCOMING',
-  },
-  {
-    id: 'duty-4',
-    timeSlot: '15:30 – 17:00',
-    labName: 'Central Computing Facility (CSE Wing)',
-    dutyType: 'Preventive Workstation Maintenance, Antivirus Update & Safe Shutdown',
-    facultyInCharge: 'Technical Supervisor',
-    status: 'UPCOMING',
-  },
-];
-
-const INITIAL_TICKETS: MaintenanceTicket[] = [
-  {
-    id: 'TKT-1042',
-    lab: 'Systems Lab 1',
-    item: 'Workstation Node-14',
-    issue: 'Display flickering intermittently during graphics rendering.',
-    priority: 'HIGH',
-    status: 'IN_PROGRESS',
-    loggedAt: 'Today, 09:30 AM',
-  },
-  {
-    id: 'TKT-1039',
-    lab: 'Cloud & AI Lab',
-    item: 'Ceiling Projector & HDMI',
-    issue: 'HDMI audio feed desynced with seminar speaker output.',
-    priority: 'MEDIUM',
-    status: 'PENDING',
-    loggedAt: 'Yesterday',
-  },
-  {
-    id: 'TKT-1031',
-    lab: 'IoT Systems Lab',
-    item: 'Power Strip / Spike Guard',
-    issue: 'Replaced faulty power distribution strip on Bench 3.',
-    priority: 'LOW',
-    status: 'RESOLVED',
-    loggedAt: '19 Oct 2026',
-  },
-];
-
 export function NonTeachingDashboard() {
-  const session = useSession();
-  const user = session.status === 'signedIn' ? session.user : null;
-  const userEmail = user?.email ?? 'staff@jcethbl.edu.in';
-  const staffDisplayName =
-    user?.email === 'lab.cse@jcethbl.edu.in'
-      ? 'Ramesh Kumar'
-      : user?.email
-        ? user.email
-            .split('@')[0]
-            .split('.')
-            .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
-            .join(' ')
-        : 'Technical Staff';
+  const can = useCan();
+  const work = useAssignedWorkSummary();
 
   // State for interactive lab readiness checklist
   const [checklist, setChecklist] = useState({
-    upsMains: true,
-    lanSwitch: true,
-    workstationsBoot: true,
-    projectorMic: true,
-    softwareLicenses: true,
-    fireExtinguisher: true,
+    upsMains: false,
+    lanSwitch: false,
+    workstationsBoot: false,
+    projectorMic: false,
+    softwareLicenses: false,
+    fireExtinguisher: false,
     doorLocks: false,
   });
 
   // State for maintenance tickets
-  const [tickets, setTickets] = useState<MaintenanceTicket[]>(INITIAL_TICKETS);
+  const [tickets, setTickets] = useState<MaintenanceTicket[]>([]);
   const [ticketModalOpen, setTicketModalOpen] = useState(false);
-  const [newLab, setNewLab] = useState('Systems Lab 1');
+  const [newLab, setNewLab] = useState('');
   const [newItem, setNewItem] = useState('');
   const [newIssue, setNewIssue] = useState('');
-  const [newPriority, setNewPriority] = useState<'HIGH' | 'MEDIUM' | 'LOW'>('MEDIUM');
+  const [newPriority, setNewPriority] = useState<'HIGH' | 'MEDIUM' | 'LOW'>(
+    'MEDIUM',
+  );
 
   function toggleCheck(key: keyof typeof checklist) {
     setChecklist((prev) => {
       const next = { ...prev, [key]: !prev[key] };
       toast.success(
         next[key]
-          ? 'Protocol task verified and marked complete.'
-          : 'Protocol task marked pending.',
+          ? 'Marked complete in this session.'
+          : 'Marked pending in this session.',
       );
       return next;
     });
@@ -183,14 +97,14 @@ export function NonTeachingDashboard() {
 
   function handleLogTicket(e: React.FormEvent) {
     e.preventDefault();
-    if (!newItem.trim() || !newIssue.trim()) {
-      toast.error('Please enter the equipment/asset name and description.');
+    if (!newLab.trim() || !newItem.trim() || !newIssue.trim()) {
+      toast.error('Enter the laboratory, equipment name and issue.');
       return;
     }
 
     const created: MaintenanceTicket = {
-      id: `TKT-${Math.floor(1000 + Math.random() * 9000)}`,
-      lab: newLab,
+      id: `TKT-${crypto.randomUUID().slice(0, 8)}`,
+      lab: newLab.trim(),
       item: newItem.trim(),
       issue: newIssue.trim(),
       priority: newPriority,
@@ -199,7 +113,10 @@ export function NonTeachingDashboard() {
     };
 
     setTickets((prev) => [created, ...prev]);
-    toast.success(`Maintenance ticket ${created.id} submitted to Systems Administration.`);
+    toast.success(
+      `Maintenance ticket ${created.id} added to this session’s drafts.`,
+    );
+    setNewLab('');
     setNewItem('');
     setNewIssue('');
     setNewPriority('MEDIUM');
@@ -211,72 +128,48 @@ export function NonTeachingDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Welcome Banner */}
-      <section className="welcome-banner" aria-labelledby="welcome-title">
-        <div>
-          <Badge className="mb-2 bg-accent/20 text-accent font-semibold tracking-wide uppercase text-[10px]">
-            Technical Operations & Laboratory Services
-          </Badge>
-          <h2 id="welcome-title" className="text-2xl font-bold tracking-tight">
-            Welcome, {staffDisplayName}
-          </h2>
-          <p className="text-muted-foreground text-sm font-medium">
-            Lab Instructor & Technical Staff · Dept. of Computer Science & Engineering
-          </p>
-          <span className="text-xs text-muted-foreground/90 mt-1 block">
-            Employee Code: <b>JCET-CSE-004</b> ({userEmail}) <b>•</b> Shift: <b>08:30 AM – 05:00 PM</b>{' '}
-            <b>•</b> Systems Lab 1 & Cloud Lab
-          </span>
-        </div>
-        <img
-          src="/assets/jcet-campus.png"
-          alt="JCET Hubballi Campus Building"
-          width="656"
-          height="305"
-          className="rounded-lg object-cover"
-        />
-      </section>
+      <TodayAtJcet
+        context="Staff services · JCET Hubballi"
+        items={[
+          {
+            label: 'Assigned responsibilities',
+            detail: queueDetail(
+              work.count,
+              work.isPending,
+              work.isError,
+              'to complete',
+            ),
+            href: '/work-assignments',
+            permission: 'work_assignment.read',
+            primary: true,
+          },
+          {
+            label: 'Your attendance',
+            detail: 'Record or review your attendance',
+            href: '/attendance',
+            permission: 'attendance.read',
+          },
+          {
+            label: 'Campus announcements',
+            detail: 'Read published circulars and notices',
+            href: '/circulars',
+            permission: 'circular.read',
+          },
+          {
+            label: 'Your leave',
+            detail: 'Review balances and requests',
+            href: '/leave?tab=mine',
+            permission: 'leave.read',
+          },
+        ]}
+      />
 
       {/* 2. Web Attendance Punch Card */}
       <PunchCard />
 
-      {/* 3. Operational & Service KPI Metrics */}
-      <section aria-label="Staff Key Performance Indicators" className="metrics-grid">
-        <MetricCard
-          label="Today's Shift Hours"
-          value="8.5 hrs"
-          detail="Official shift: 08:30 AM – 05:00 PM"
-          icon={Clock}
-          index={0}
-          href="/attendance"
-        />
-        <MetricCard
-          label="Leave Balance Available"
-          value="18 Days"
-          detail="8 Casual · 5 Sick · 5 Earned"
-          icon={CalendarDays}
-          index={1}
-          href="/leave"
-        />
-        <MetricCard
-          label="Assigned Laboratories"
-          value="3 Facilities"
-          detail="Systems Lab 1, Cloud Lab & CCF"
-          icon={Server}
-          index={2}
-        />
-        <MetricCard
-          label="Equipment Maintenance"
-          value={`${tickets.filter((t) => t.status !== 'RESOLVED').length} Active`}
-          detail={`${tickets.filter((t) => t.status === 'RESOLVED').length} resolved this month`}
-          icon={Wrench}
-          index={3}
-        />
-      </section>
-
       {/* 4. Core Middle Section: Lab Duties vs Lab Readiness Protocol */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left Column: Today's Lab Duty Schedule */}
+        {/* Left Column: Lab duty schedule */}
         <div className="lg:col-span-7 flex flex-col gap-6">
           <Card className="flex flex-col h-full shadow-xs">
             <CardHeader className="pb-3 border-b border-border/40">
@@ -285,74 +178,34 @@ export function NonTeachingDashboard() {
                   <div className="flex items-center gap-2">
                     <FlaskConical className="h-4 w-4 text-primary" />
                     <h3 className="font-semibold text-foreground text-base">
-                      Today's Lab Duty Schedule
+                      Lab duty schedule
                     </h3>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Laboratory practical sessions, machine setup & faculty support allocations
+                    Laboratory practical sessions, machine setup & faculty
+                    support allocations
                   </p>
                 </div>
                 <Badge variant="outline" className="font-medium text-xs">
-                  {INITIAL_LAB_DUTIES.length} Sessions Today
+                  Schedule unavailable
                 </Badge>
               </div>
             </CardHeader>
 
-            <CardContent className="p-0 flex-1">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="w-[120px] text-xs">Time Slot</TableHead>
-                    <TableHead className="text-xs">Laboratory & Duty Activity</TableHead>
-                    <TableHead className="w-[110px] text-right text-xs">Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {INITIAL_LAB_DUTIES.map((duty) => (
-                    <TableRow key={duty.id} className="hover:bg-muted/40 transition-colors">
-                      <TableCell className="align-top py-3 text-xs font-semibold text-foreground">
-                        <div className="flex items-center gap-1.5">
-                          <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                          <span>{duty.timeSlot}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="align-top py-3">
-                        <div className="space-y-0.5">
-                          <div className="text-xs font-bold text-foreground">
-                            {duty.labName}
-                          </div>
-                          <p className="text-xs text-muted-foreground leading-relaxed">
-                            {duty.dutyType}
-                          </p>
-                          <span className="text-[11px] text-primary/80 block pt-0.5">
-                            Coordinator: {duty.facultyInCharge}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="align-top text-right py-3">
-                        {duty.status === 'ACTIVE' ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                            In Session
-                          </span>
-                        ) : duty.status === 'COMPLETED' ? (
-                          <StatusBadge status="Approved" label="Done" />
-                        ) : (
-                          <span className="text-xs text-muted-foreground font-medium">
-                            Upcoming
-                          </span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <CardContent>
+              <p className="text-sm text-muted-foreground">
+                Lab schedules are unavailable in CampusHR.
+              </p>
+              {can('work_assignment.read') && (
+                <Button asChild variant="link" className="px-0">
+                  <Link to="/work-assignments">
+                    Open assigned responsibilities
+                  </Link>
+                </Button>
+              )}
             </CardContent>
 
             <CardFooter className="mt-auto pt-3 border-t border-border/40 flex items-center justify-between">
-              <span className="text-xs text-muted-foreground">
-                Assigned under Head of Department, CSE
-              </span>
               <Button asChild variant="link" className="px-0 text-xs">
                 <Link to="/attendance">
                   Verify Attendance Logs
@@ -381,10 +234,12 @@ export function NonTeachingDashboard() {
                   </p>
                 </div>
                 <Badge
-                  variant={verifiedTasksCount === totalTasks ? 'default' : 'secondary'}
+                  variant={
+                    verifiedTasksCount === totalTasks ? 'default' : 'secondary'
+                  }
                   className="text-xs font-semibold"
                 >
-                  {verifiedTasksCount} / {totalTasks} Verified
+                  {verifiedTasksCount} / {totalTasks} completed in this session
                 </Badge>
               </div>
             </CardHeader>
@@ -432,7 +287,9 @@ export function NonTeachingDashboard() {
                   <button
                     key={item.key}
                     type="button"
-                    onClick={() => toggleCheck(item.key as keyof typeof checklist)}
+                    onClick={() =>
+                      toggleCheck(item.key as keyof typeof checklist)
+                    }
                     className={`w-full text-left p-2.5 rounded-lg border transition-all flex items-start gap-3 ${
                       checked
                         ? 'bg-emerald-500/5 border-emerald-500/20 text-foreground'
@@ -481,9 +338,16 @@ export function NonTeachingDashboard() {
                     Report hardware breakdowns and track technician repairs
                   </p>
                 </div>
-                <Dialog open={ticketModalOpen} onOpenChange={setTicketModalOpen}>
+                <Dialog
+                  open={ticketModalOpen}
+                  onOpenChange={setTicketModalOpen}
+                >
                   <DialogTrigger asChild>
-                    <Button size="sm" variant="outline" className="h-8 gap-1 text-xs">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 gap-1 text-xs"
+                    >
                       <Plus className="h-3.5 w-3.5" />
                       Log Issue
                     </Button>
@@ -491,31 +355,29 @@ export function NonTeachingDashboard() {
                   <DialogContent className="sm:max-w-md">
                     <form onSubmit={handleLogTicket}>
                       <DialogHeader>
-                        <DialogTitle>Log Equipment / Lab Maintenance Ticket</DialogTitle>
+                        <DialogTitle>
+                          Log Equipment / Lab Maintenance Ticket
+                        </DialogTitle>
                         <DialogDescription>
-                          Report damaged components, wiring faults, or software issues to the
-                          campus technical team.
+                          Save an equipment issue as a draft for this session.
                         </DialogDescription>
                       </DialogHeader>
 
                       <div className="space-y-4 py-4">
                         <div className="space-y-1.5">
                           <Label htmlFor="ticket-lab">Laboratory Venue</Label>
-                          <Select value={newLab} onValueChange={setNewLab}>
-                            <SelectTrigger id="ticket-lab">
-                              <SelectValue placeholder="Select Lab" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="Systems Lab 1">Systems Lab 1 (Room 304)</SelectItem>
-                              <SelectItem value="Cloud & AI Lab">Cloud & AI Lab (Room 306)</SelectItem>
-                              <SelectItem value="IoT Systems Lab">IoT & Embedded Systems Lab</SelectItem>
-                              <SelectItem value="Hardware Maintenance Lab">Hardware Lab</SelectItem>
-                            </SelectContent>
-                          </Select>
+                          <Input
+                            id="ticket-lab"
+                            value={newLab}
+                            onChange={(event) => setNewLab(event.target.value)}
+                            required
+                          />
                         </div>
 
                         <div className="space-y-1.5">
-                          <Label htmlFor="ticket-item">Equipment / Asset Tag</Label>
+                          <Label htmlFor="ticket-item">
+                            Equipment / Asset Tag
+                          </Label>
                           <Input
                             id="ticket-item"
                             placeholder="e.g. Node-22 PC, Projector HDMI, Switch Port 18"
@@ -526,7 +388,9 @@ export function NonTeachingDashboard() {
                         </div>
 
                         <div className="space-y-1.5">
-                          <Label htmlFor="ticket-priority">Urgency / Impact</Label>
+                          <Label htmlFor="ticket-priority">
+                            Urgency / Impact
+                          </Label>
                           <Select
                             value={newPriority}
                             onValueChange={(val) =>
@@ -537,15 +401,23 @@ export function NonTeachingDashboard() {
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="HIGH">High (Blocks Student Practical)</SelectItem>
-                              <SelectItem value="MEDIUM">Medium (Degraded Function)</SelectItem>
-                              <SelectItem value="LOW">Low (Minor / Preventive)</SelectItem>
+                              <SelectItem value="HIGH">
+                                High (Blocks Student Practical)
+                              </SelectItem>
+                              <SelectItem value="MEDIUM">
+                                Medium (Degraded Function)
+                              </SelectItem>
+                              <SelectItem value="LOW">
+                                Low (Minor / Preventive)
+                              </SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
 
                         <div className="space-y-1.5">
-                          <Label htmlFor="ticket-issue">Issue Description</Label>
+                          <Label htmlFor="ticket-issue">
+                            Issue Description
+                          </Label>
                           <Input
                             id="ticket-issue"
                             placeholder="Describe symptoms, error beep, or damaged part..."
@@ -566,7 +438,7 @@ export function NonTeachingDashboard() {
                         </Button>
                         <Button type="submit" variant="accent">
                           <Send className="mr-1.5 h-3.5 w-3.5" />
-                          Submit Ticket
+                          Save draft
                         </Button>
                       </DialogFooter>
                     </form>
@@ -603,7 +475,9 @@ export function NonTeachingDashboard() {
                           : 'Pending'}
                     </Badge>
                   </div>
-                  <p className="text-xs text-muted-foreground">{ticket.issue}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {ticket.issue}
+                  </p>
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground/80 pt-1">
                     <span>Ticket: {ticket.id}</span>
                     <span>{ticket.loggedAt}</span>
@@ -624,11 +498,16 @@ export function NonTeachingDashboard() {
                 Staff Quick Actions & Self-Service
               </h3>
               <p className="text-xs text-muted-foreground">
-                Direct shortcuts for leave requests, document submissions, and campus services
+                Direct shortcuts for leave requests, document submissions, and
+                campus services
               </p>
             </CardHeader>
             <CardContent className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Button asChild variant="outline" className="h-auto p-3 flex-col items-start gap-1">
+              <Button
+                asChild
+                variant="outline"
+                className="h-auto p-3 flex-col items-start gap-1"
+              >
                 <Link to="/leave">
                   <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
                     <CalendarDays className="h-4 w-4 text-primary" />
@@ -640,7 +519,11 @@ export function NonTeachingDashboard() {
                 </Link>
               </Button>
 
-              <Button asChild variant="outline" className="h-auto p-3 flex-col items-start gap-1">
+              <Button
+                asChild
+                variant="outline"
+                className="h-auto p-3 flex-col items-start gap-1"
+              >
                 <Link to="/attendance">
                   <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
                     <Clock className="h-4 w-4 text-emerald-600" />
@@ -652,7 +535,11 @@ export function NonTeachingDashboard() {
                 </Link>
               </Button>
 
-              <Button asChild variant="outline" className="h-auto p-3 flex-col items-start gap-1">
+              <Button
+                asChild
+                variant="outline"
+                className="h-auto p-3 flex-col items-start gap-1"
+              >
                 <Link to="/documents">
                   <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
                     <ShieldCheck className="h-4 w-4 text-blue-600" />

@@ -87,7 +87,7 @@ export function RequestsTable({
             <TableCell className="pr-6 text-right">
               <Button
                 variant="outline"
-                aria-label={`View ${showEmployee ? `${request.employee.name}’s ` : ''}${request.leaveType.name} request`}
+                aria-label={`Details · View ${showEmployee ? `${request.employee.name}’s ` : ''}${request.leaveType.name} request`}
                 onClick={() => onOpen(request)}
               >
                 Details

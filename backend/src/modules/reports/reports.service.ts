@@ -125,7 +125,7 @@ export function createReportsService(repo: ReportsRepository): ReportsService {
           r.absent,
           r.onLeave,
           r.totalRecorded,
-          r.attendanceRate,
+          r.totalRecorded ? r.attendanceRate : null,
         ]);
         return { data, csv: toCsv(headers, rows) };
       }

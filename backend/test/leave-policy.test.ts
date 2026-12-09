@@ -69,6 +69,10 @@ function createMemoryPolicyRepository(): LeavePolicyRepository {
   ];
 
   return {
+    writePolicy(write) {
+      return write(this);
+    },
+
     async findPolicies(where) {
       return policies.filter((p) => {
         if (where.policyYear && p.policyYear !== where.policyYear) return false;

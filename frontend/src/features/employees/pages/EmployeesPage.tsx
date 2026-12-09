@@ -1,16 +1,12 @@
 import { useEffect, useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useLocation } from 'react-router-dom';
+import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import {
-  Briefcase,
-  Building2,
   ChevronLeft,
   ChevronRight,
   FilterX,
-  GraduationCap,
   Search,
   UserPlus,
-  Users,
 } from 'lucide-react';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { PageTransition } from '@/components/shared/PageTransition';
@@ -35,6 +31,7 @@ import { useSession } from '@/features/auth/hooks/useSession';
 import { listDepartments } from '@/features/departments/api/departments';
 import {
   EMPLOYMENT_TYPES,
+  getEmployee,
   listEmployees,
   type Employee,
   type EmployeeFilters,
@@ -55,6 +52,8 @@ export default function EmployeesPage() {
   const readScope = scopeOf('employee.read');
   const isDeptScoped = readScope === 'department';
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedEmployeeId = readScope ? searchParams.get('employee') : null;
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [chosenDepartmentId, setChosenDepartmentId] = useState(ALL);
@@ -101,6 +100,11 @@ export default function EmployeesPage() {
     queryKey: ['departments'],
     queryFn: listDepartments,
   });
+  const linkedEmployee = useQuery({
+    queryKey: ['employees', 'detail', linkedEmployeeId],
+    queryFn: linkedEmployeeId ? () => getEmployee(linkedEmployeeId) : skipToken,
+    retry: false,
+  });
 
   const departmentChoices =
     readScope === 'all'
@@ -109,7 +113,8 @@ export default function EmployeesPage() {
 
   // Keep the open drawer in step with the latest data.
   const current =
-    (selected && employees.data?.data.find((row) => row.id === selected.id)) ??
+    (linkedEmployeeId && linkedEmployee.data) ||
+    (selected && employees.data?.data.find((row) => row.id === selected.id)) ||
     selected;
   const meta = employees.data?.meta;
   const pages = meta ? Math.max(1, Math.ceil(meta.total / meta.pageSize)) : 1;
@@ -122,6 +127,17 @@ export default function EmployeesPage() {
   function open(employee: Employee) {
     setSelected(employee);
     setDrawerOpen(true);
+    clearLinkedEmployee();
+  }
+  function clearLinkedEmployee() {
+    if (!linkedEmployeeId) return;
+    const remaining = new URLSearchParams(searchParams);
+    remaining.delete('employee');
+    setSearchParams(remaining, { replace: true });
+  }
+  function closeDrawer() {
+    clearLinkedEmployee();
+    setDrawerOpen(false);
   }
   function resetFilters() {
     setSearch('');
@@ -149,6 +165,27 @@ export default function EmployeesPage() {
           ) : undefined
         }
       />
+      {linkedEmployeeId && linkedEmployee.isPending && (
+        <p role="status" className="mb-4 text-sm text-muted-foreground">
+          Loading employee profile…
+        </p>
+      )}
+      {linkedEmployeeId && linkedEmployee.isError && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-sm text-destructive">
+            Could not open this employee profile.
+          </p>
+          <Button
+            variant="outline"
+            onClick={() => void linkedEmployee.refetch()}
+          >
+            Retry
+          </Button>
+          <Button variant="ghost" onClick={clearLinkedEmployee}>
+            Dismiss
+          </Button>
+        </div>
+      )}
 
       <section
         aria-label="Employee summary"
@@ -158,29 +195,21 @@ export default function EmployeesPage() {
           label={status === 'ACTIVE' ? 'Employees' : 'Archived'}
           value={meta?.total ?? '—'}
           detail={filtered ? 'Matching your filters' : 'In your directory'}
-          icon={Users}
-          index={0}
         />
         <MetricCard
           label="Teaching"
           value={meta?.teaching ?? '—'}
           detail="Professors and lecturers"
-          icon={GraduationCap}
-          index={1}
         />
         <MetricCard
           label="Non-teaching"
           value={meta?.nonTeaching ?? '—'}
           detail="Technical and administrative"
-          icon={Briefcase}
-          index={2}
         />
         <MetricCard
           label="Departments"
           value={departments.data?.length ?? '—'}
           detail="Including Administration"
-          icon={Building2}
-          index={3}
         />
       </section>
 
@@ -437,10 +466,12 @@ export default function EmployeesPage() {
 
       <EmployeeProfileDrawer
         employee={current}
-        open={drawerOpen}
-        onOpenChange={setDrawerOpen}
+        open={linkedEmployeeId ? Boolean(linkedEmployee.data) : drawerOpen}
+        onOpenChange={(next) => {
+          if (!next) closeDrawer();
+        }}
         onEdit={() => {
-          setDrawerOpen(false);
+          closeDrawer();
           setForm({ open: true, employee: current ?? undefined });
         }}
       />

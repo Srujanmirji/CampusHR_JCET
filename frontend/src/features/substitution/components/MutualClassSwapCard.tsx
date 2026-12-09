@@ -217,10 +217,10 @@ export function MutualClassSwapCard({
                   variant="outline"
                   className={
                     swap.status === 'APPROVED'
-                      ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-800'
+                      ? 'border-positive-ink/25 bg-positive-surface text-positive-ink'
                       : swap.status === 'DECLINED'
-                        ? 'border-red-500/30 bg-red-500/15 text-red-800'
-                        : 'border-amber-500/30 bg-amber-500/15 text-amber-800'
+                        ? 'border-negative-ink/25 bg-negative-surface text-negative-ink'
+                        : 'border-warning-ink/25 bg-warning-surface text-warning-ink'
                   }
                 >
                   {swap.status}

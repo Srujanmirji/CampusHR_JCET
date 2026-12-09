@@ -36,7 +36,7 @@ Read first: `mobile/MOBILE_APP.md`, `design/MOBILE_UX.md`,
 - [x] Profile: own documents, native picker/upload, status and permission-checked preview (IOS-011)
 - [x] Profile: session-aware password change and private temporary-file cleanup (IOS-011)
 
-[Profile verification](../../mobile/ios-docs/PROFILE_AND_DOCUMENTS.md); native picker/PDF and physical-device acceptance remain IOS-012/013.
+[Profile verification](../../mobile/ios-docs/PROFILE_AND_DOCUMENTS.md); Android picker, PDF and physical-device acceptance are tracked in [MB-010](../MOBILE_TASKS.md#mb-010-android-release).
 
 ## 4. Notifications — MB-007
 
@@ -46,16 +46,10 @@ In-app server integration is complete for IOS-009; [evidence and limits](../../m
 - [x] Register the device push token with the session-owned API; renewal/logout and account-transfer cleanup implemented
 - [x] Allowlisted, permission-checked in-app notification navigation (IOS-009)
 - [x] Guard remote taps with restored auth, recipient ownership and server-fetched links (IOS-010)
-- [ ] Verify real foreground/background/cold-start delivery on a signed iPhone (IOS-010/012)
+- [ ] Verify real foreground, background and cold-start push delivery on Android (MB-007).
 - [x] Paged own inbox, unread count, read/read-all and authenticated realtime refresh (IOS-009)
 - [x] Home links to the real inbox; no local test-notification button
 
 ## Done means
 
-`npm run typecheck` and `lint` pass for `mobile/`; `npx expo export` builds iOS
-and Android bundles; tested on a simulator or phone; tasks ticked in
-`MOBILE_TASKS.md`; reviewed by Arihant.
-
-## iOS delivery
-
-Follow [IOS_TASKS.md](../IOS_TASKS.md): IOS-001–004 (setup/session/home), IOS-009–012 (notifications/profile/build), joint QA (IOS-013), and release with Srujan (IOS-014). Start with [the iOS guide](../../mobile/ios-docs/README.md). Keep Android working while changing shared code.
+Android export, mobile typecheck and lint pass. Verify sessions, notifications, profile and documents on a physical Android device. Record the results in [MB-010](../MOBILE_TASKS.md#mb-010-android-release) and request review from Arihant.

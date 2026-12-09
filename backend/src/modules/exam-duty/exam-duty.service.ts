@@ -58,7 +58,7 @@ export function createExamDutyService(
   notifier?: Notifier,
 ): ExamDutyService {
   return {
-    async listSessions(_access) {
+    async listSessions() {
       return repo.listSessions();
     },
 

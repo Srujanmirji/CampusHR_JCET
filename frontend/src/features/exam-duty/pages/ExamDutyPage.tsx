@@ -1,4 +1,8 @@
-import { useEffect, useState } from 'react';
+import { usePendingAction } from '@/lib/usePendingAction';
+import { WorkflowDialog } from '@/components/shared/WorkflowDialog';
+import { DialogTitle } from '@/components/ui/dialog';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   GraduationCap,
   CalendarCheck2,
@@ -29,39 +33,58 @@ import {
 } from '../api/examDuty';
 
 export default function ExamDutyPage() {
+  const { pending: actionPending, run: runAction } = usePendingAction();
   const session = useSession();
   const user = session.status === 'signedIn' ? session.user : null;
   const can = useCan();
   const canManage = can('exam_duty.manage');
 
-  const [sessions, setSessions] = useState<ExamSession[]>([]);
-  const [selectedSessionId, setSelectedSessionId] = useState<string>('');
-  const [duties, setDuties] = useState<ExamDuty[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [chosenSessionId, setChosenSessionId] = useState('');
   const [activeTab, setActiveTab] = useState<'roster' | 'my-duties'>('roster');
+  const queryClient = useQueryClient();
+  const sessionsQuery = useQuery({
+    queryKey: ['exam-duty', 'sessions'],
+    queryFn: fetchExamSessions,
+  });
+  const sessions = sessionsQuery.data ?? [];
+  const selectedSessionId =
+    chosenSessionId ||
+    (sessions.find((session) => session.status === 'ACTIVE') ?? sessions[0])
+      ?.id ||
+    '';
+  const dutiesQuery = useQuery({
+    queryKey: ['exam-duty', 'duties', selectedSessionId],
+    queryFn: () => fetchExamDuties({ sessionId: selectedSessionId }),
+    enabled: Boolean(selectedSessionId),
+  });
+  const duties = dutiesQuery.data ?? [];
+  const loading =
+    sessionsQuery.isPending ||
+    (Boolean(selectedSessionId) && dutiesQuery.isPending);
 
   // Modals state
   const [showAutoAllotModal, setShowAutoAllotModal] = useState(false);
   const [showNewSessionModal, setShowNewSessionModal] = useState(false);
   const [showSwapModal, setShowSwapModal] = useState(false);
-  const [selectedDutyForSwap, setSelectedDutyForSwap] = useState<ExamDuty | null>(null);
+  const [selectedDutyForSwap, setSelectedDutyForSwap] =
+    useState<ExamDuty | null>(null);
 
   // Form states
-  const [newSessionForm, setNewSessionForm] = useState({
+  const [newSessionForm, setNewSessionForm] = useState(() => ({
     name: '',
     academicYear: '2026-27',
-    examType: 'VTU_SEMESTER',
+    examType: 'VTU_SEMESTER' as ExamSession['examType'],
     startDate: new Date().toISOString().slice(0, 10),
     endDate: new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10),
     notes: '',
-  });
+  }));
 
-  const [autoAllotForm, setAutoAllotForm] = useState({
+  const [autoAllotForm, setAutoAllotForm] = useState(() => ({
     date: new Date().toISOString().slice(0, 10),
     sessionTime: 'MORNING' as 'MORNING' | 'AFTERNOON',
     reportingTime: '09:00 AM',
     roomInput: '101, 102, 103, 104, 105',
-  });
+  }));
 
   const [swapForm, setSwapForm] = useState({
     swapWithFacultyId: '',
@@ -71,32 +94,10 @@ export default function ExamDutyPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
-  const loadData = async () => {
-    setLoading(true);
-    setActionError(null);
-    try {
-      const sessList = await fetchExamSessions();
-      setSessions(sessList);
-      const activeSess = sessList.find((s) => s.status === 'ACTIVE') ?? sessList[0];
-      const sid = selectedSessionId || activeSess?.id || '';
-      setSelectedSessionId(sid);
-
-      if (sid) {
-        const dutyList = await fetchExamDuties({ sessionId: sid });
-        setDuties(dutyList);
-      } else {
-        setDuties([]);
-      }
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to load exam duties.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, [selectedSessionId]);
+  const pageError =
+    actionError ?? sessionsQuery.error?.message ?? dutiesQuery.error?.message;
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: ['exam-duty'] });
 
   const handleCreateSession = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,11 +105,15 @@ export default function ExamDutyPage() {
     try {
       const created = await createExamSession(newSessionForm);
       setShowNewSessionModal(false);
-      setSelectedSessionId(created.id);
+      setChosenSessionId(created.id);
       setActionSuccess('Exam session successfully created.');
-      await loadData();
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to create exam session.');
+      await refresh();
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to create exam session.',
+      );
     }
   };
 
@@ -139,9 +144,13 @@ export default function ExamDutyPage() {
       setActionSuccess(
         `Fair Allotment completed: ${res.allottedCount} faculty successfully assigned to ${roomIds.length} examination halls.`,
       );
-      await loadData();
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to run auto-allotment.');
+      await refresh();
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to run auto-allotment.',
+      );
     }
   };
 
@@ -157,24 +166,36 @@ export default function ExamDutyPage() {
       setShowSwapModal(false);
       setSelectedDutyForSwap(null);
       setSwapForm({ swapWithFacultyId: '', reason: '' });
-      setActionSuccess('Swap request submitted. Awaiting HOD / Chief Superintendent review.');
-      await loadData();
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to request duty swap.');
+      setActionSuccess(
+        'Swap request submitted. Awaiting HOD / Chief Superintendent review.',
+      );
+      await refresh();
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : 'Failed to request duty swap.',
+      );
     }
   };
 
-  const handleDecideSwap = async (dutyId: string, decision: 'APPROVED' | 'REJECTED') => {
+  const handleDecideSwap = async (
+    dutyId: string,
+    decision: 'APPROVED' | 'REJECTED',
+  ) => {
     setActionError(null);
     try {
       await decideDutySwap(dutyId, {
         decision,
-        remarks: decision === 'APPROVED' ? 'Approved by Examination Cell' : 'Rejected',
+        remarks:
+          decision === 'APPROVED' ? 'Approved by Examination Cell' : 'Rejected',
       });
       setActionSuccess(`Swap request ${decision.toLowerCase()} successfully.`);
-      await loadData();
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to process swap decision.');
+      await refresh();
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to process swap decision.',
+      );
     }
   };
 
@@ -187,8 +208,10 @@ export default function ExamDutyPage() {
       a.download = `JCET-Exam-Duty-Roster-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       window.URL.revokeObjectURL(url);
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to export CSV.');
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : 'Failed to export CSV.',
+      );
     }
   };
 
@@ -210,8 +233,9 @@ export default function ExamDutyPage() {
               <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                 Exam Duty & Invigilation Allotment
               </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                VTU semester & internal examination duty scheduling, fair auto-allotment & duty swaps
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground">
+                VTU semester & internal examination duty scheduling, fair
+                auto-allotment & duty swaps
               </p>
             </div>
           </div>
@@ -221,7 +245,7 @@ export default function ExamDutyPage() {
           {sessions.length > 0 && (
             <select
               value={selectedSessionId}
-              onChange={(e) => setSelectedSessionId(e.target.value)}
+              onChange={(e) => setChosenSessionId(e.target.value)}
               className="text-sm border rounded-lg px-3 py-2 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 font-medium"
             >
               {sessions.map((s) => (
@@ -269,57 +293,65 @@ export default function ExamDutyPage() {
           <span>{actionSuccess}</span>
         </div>
       )}
-      {actionError && (
+      {pageError && (
         <div className="p-4 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 flex items-center gap-2 text-sm">
           <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-          <span>{actionError}</span>
+          <span>{pageError}</span>
         </div>
       )}
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-slate-800 border rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider">
+          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
             <span>Total Duties Allotted</span>
             <Users className="w-4 h-4 text-indigo-500" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
             {duties.length}
           </div>
-          <div className="mt-1 text-xs text-slate-400">Current exam schedule</div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            Current exam schedule
+          </div>
         </div>
 
         <div className="bg-white dark:bg-slate-800 border rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider">
+          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
             <span>My Assigned Duties</span>
             <CalendarCheck2 className="w-4 h-4 text-emerald-500" />
           </div>
           <div className="mt-2 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
             {myDuties.length}
           </div>
-          <div className="mt-1 text-xs text-slate-400">Duties requiring your attendance</div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            Duties requiring your attendance
+          </div>
         </div>
 
         <div className="bg-white dark:bg-slate-800 border rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider">
+          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
             <span>Pending Swap Requests</span>
             <Repeat2 className="w-4 h-4 text-amber-500" />
           </div>
           <div className="mt-2 text-2xl font-bold text-amber-600 dark:text-amber-400">
             {duties.filter((d) => d.status === 'SWAP_REQUESTED').length}
           </div>
-          <div className="mt-1 text-xs text-slate-400">Requires HOD / Admin approval</div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            Requires HOD / Admin approval
+          </div>
         </div>
 
         <div className="bg-white dark:bg-slate-800 border rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase tracking-wider">
+          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
             <span>Examination Halls</span>
             <Building className="w-4 h-4 text-sky-500" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
             {new Set(duties.map((d) => d.roomId).filter(Boolean)).size}
           </div>
-          <div className="mt-1 text-xs text-slate-400">Active rooms mapped</div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            Active rooms mapped
+          </div>
         </div>
       </div>
 
@@ -330,7 +362,7 @@ export default function ExamDutyPage() {
           className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
             activeTab === 'roster'
               ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-              : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+              : 'border-transparent text-muted-foreground hover:text-slate-700 dark:hover:text-slate-300'
           }`}
         >
           Allotment Roster ({duties.length})
@@ -340,7 +372,7 @@ export default function ExamDutyPage() {
           className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
             activeTab === 'my-duties'
               ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-              : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+              : 'border-transparent text-muted-foreground hover:text-slate-700 dark:hover:text-slate-300'
           }`}
         >
           My Exam Duties ({myDuties.length})
@@ -350,16 +382,16 @@ export default function ExamDutyPage() {
       {/* Table Section */}
       <div className="bg-white dark:bg-slate-800 border rounded-xl shadow-sm overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-slate-400 text-sm">
+          <div className="p-8 text-center text-muted-foreground text-sm">
             Loading examination duty roster...
           </div>
         ) : displayDuties.length === 0 ? (
-          <div className="p-12 text-center text-slate-400">
+          <div className="p-12 text-center text-muted-foreground">
             <GraduationCap className="w-10 h-10 mx-auto text-slate-300 mb-3" />
             <p className="text-base font-semibold text-slate-700 dark:text-slate-200">
               No exam duties found for this view
             </p>
-            <p className="text-sm mt-1 text-slate-400">
+            <p className="text-sm mt-1 text-muted-foreground">
               {canManage
                 ? 'Click "Fair Auto-Allot" above to automatically distribute invigilation duties.'
                 : 'You have no exam duties scheduled in this session.'}
@@ -369,7 +401,7 @@ export default function ExamDutyPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                <tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   <th className="py-3 px-4">Date & Session</th>
                   <th className="py-3 px-4">Room / Hall</th>
                   <th className="py-3 px-4">Faculty Member</th>
@@ -394,8 +426,8 @@ export default function ExamDutyPage() {
                           year: 'numeric',
                         })}
                       </div>
-                      <div className="flex items-center gap-1 text-xs text-slate-500 mt-0.5">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
+                        <Clock className="w-3.5 h-3.5 text-muted-foreground" />
                         <span>
                           {d.sessionTime === 'MORNING'
                             ? '09:30 AM – 12:30 PM'
@@ -406,19 +438,22 @@ export default function ExamDutyPage() {
                     </td>
 
                     <td className="py-3.5 px-4 font-medium text-slate-700 dark:text-slate-300">
-                      {d.room ? d.room.name : `Hall ${d.roomId ?? 'Unassigned'}`}
+                      {d.room
+                        ? d.room.name
+                        : `Hall ${d.roomId ?? 'Unassigned'}`}
                     </td>
 
                     <td className="py-3.5 px-4">
                       <div className="font-medium text-slate-900 dark:text-white">
                         {d.faculty?.firstName} {d.faculty?.lastName}
                       </div>
-                      <div className="text-xs text-slate-400">
-                        {d.faculty?.employeeCode} · {d.faculty?.designation?.name}
+                      <div className="text-xs text-muted-foreground">
+                        {d.faculty?.employeeCode} ·{' '}
+                        {d.faculty?.designation?.name}
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-4 text-slate-600 dark:text-slate-400">
+                    <td className="py-3.5 px-4 text-slate-600 dark:text-muted-foreground">
                       {d.faculty?.department?.code ?? '—'}
                     </td>
 
@@ -456,17 +491,18 @@ export default function ExamDutyPage() {
 
                     <td className="py-3.5 px-4 text-right">
                       {/* Action for faculty: Request Swap */}
-                      {d.facultyId === myEmployeeId && d.status === 'ASSIGNED' && (
-                        <button
-                          onClick={() => {
-                            setSelectedDutyForSwap(d);
-                            setShowSwapModal(true);
-                          }}
-                          className="text-xs font-medium text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 hover:underline mr-2"
-                        >
-                          Request Swap
-                        </button>
-                      )}
+                      {d.facultyId === myEmployeeId &&
+                        d.status === 'ASSIGNED' && (
+                          <button
+                            onClick={() => {
+                              setSelectedDutyForSwap(d);
+                              setShowSwapModal(true);
+                            }}
+                            className="text-xs font-medium text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 hover:underline mr-2"
+                          >
+                            Request Swap
+                          </button>
+                        )}
 
                       {/* Actions for HOD/Admin: Approve/Reject Swap */}
                       {canManage && d.status === 'SWAP_REQUESTED' && (
@@ -479,6 +515,7 @@ export default function ExamDutyPage() {
                             <Check className="w-4 h-4" />
                           </button>
                           <button
+                            aria-label="Close"
                             onClick={() => handleDecideSwap(d.id, 'REJECTED')}
                             className="p-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-400"
                             title="Reject Swap"
@@ -498,297 +535,382 @@ export default function ExamDutyPage() {
 
       {/* Auto-Allot Modal */}
       {showAutoAllotModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-xl max-w-md w-full p-6 shadow-xl border">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-indigo-600" />
-              Fair Auto-Allotment Engine
-            </h3>
-            <p className="text-xs text-slate-500 mt-1">
-              Select date, session time, and room IDs. The algorithm prioritizes faculty with lowest previous duties and excludes faculty on approved leave.
-            </p>
+        <WorkflowDialog
+          error={actionError}
+          busy={actionPending}
+          onDismiss={() => setShowAutoAllotModal(false)}
+          className="p-6 sm:max-w-md"
+        >
+          <DialogTitle className="text-lg font-bold flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-indigo-600" />
+            Fair Auto-Allotment Engine
+          </DialogTitle>
+          <p className="text-xs text-muted-foreground mt-1">
+            Select date, session time, and room IDs. The algorithm prioritizes
+            faculty with lowest previous duties and excludes faculty on approved
+            leave.
+          </p>
 
-            <form onSubmit={handleAutoAllot} className="mt-4 space-y-4">
+          <form
+            aria-busy={actionPending}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runAction(() => handleAutoAllot(event));
+            }}
+            className="mt-4 space-y-4"
+          >
+            <div>
+              <label
+                htmlFor="exam-duty-field-1"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Exam Date
+              </label>
+              <input
+                id="exam-duty-field-1"
+                type="date"
+                value={autoAllotForm.date}
+                onChange={(e) =>
+                  setAutoAllotForm({ ...autoAllotForm, date: e.target.value })
+                }
+                required
+                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white border-slate-300 dark:border-slate-700"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Exam Date
+                <label
+                  htmlFor="exam-duty-field-2"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Session Time
                 </label>
-                <input
-                  type="date"
-                  value={autoAllotForm.date}
-                  onChange={(e) =>
-                    setAutoAllotForm({ ...autoAllotForm, date: e.target.value })
-                  }
-                  required
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white border-slate-300 dark:border-slate-700"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Session Time
-                  </label>
-                  <select
-                    value={autoAllotForm.sessionTime}
-                    onChange={(e) =>
-                      setAutoAllotForm({
-                        ...autoAllotForm,
-                        sessionTime: e.target.value as any,
-                      })
-                    }
-                    className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white border-slate-300 dark:border-slate-700"
-                  >
-                    <option value="MORNING">Morning (09:30 AM)</option>
-                    <option value="AFTERNOON">Afternoon (02:00 PM)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Reporting Time
-                  </label>
-                  <input
-                    type="text"
-                    value={autoAllotForm.reportingTime}
-                    onChange={(e) =>
-                      setAutoAllotForm({
-                        ...autoAllotForm,
-                        reportingTime: e.target.value,
-                      })
-                    }
-                    className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white border-slate-300 dark:border-slate-700"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Room IDs / Examination Halls (Comma separated)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. 101, 102, 103, 104, 105"
-                  value={autoAllotForm.roomInput}
+                <select
+                  id="exam-duty-field-2"
+                  value={autoAllotForm.sessionTime}
                   onChange={(e) =>
                     setAutoAllotForm({
                       ...autoAllotForm,
-                      roomInput: e.target.value,
+                      sessionTime: e.target.value as ExamDuty['sessionTime'],
                     })
                   }
-                  required
+                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white border-slate-300 dark:border-slate-700"
+                >
+                  <option value="MORNING">Morning (09:30 AM)</option>
+                  <option value="AFTERNOON">Afternoon (02:00 PM)</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="exam-duty-field-3"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Reporting Time
+                </label>
+                <input
+                  id="exam-duty-field-3"
+                  type="text"
+                  value={autoAllotForm.reportingTime}
+                  onChange={(e) =>
+                    setAutoAllotForm({
+                      ...autoAllotForm,
+                      reportingTime: e.target.value,
+                    })
+                  }
                   className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white border-slate-300 dark:border-slate-700"
                 />
               </div>
+            </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button
-                  type="button"
-                  onClick={() => setShowAutoAllotModal(false)}
-                  className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
-                >
-                  Run Allotment
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div>
+              <label
+                htmlFor="exam-duty-field-4"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Room IDs / Examination Halls (Comma separated)
+              </label>
+              <input
+                id="exam-duty-field-4"
+                type="text"
+                placeholder="e.g. 101, 102, 103, 104, 105"
+                value={autoAllotForm.roomInput}
+                onChange={(e) =>
+                  setAutoAllotForm({
+                    ...autoAllotForm,
+                    roomInput: e.target.value,
+                  })
+                }
+                required
+                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white border-slate-300 dark:border-slate-700"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t">
+              <button
+                type="button"
+                onClick={() => setShowAutoAllotModal(false)}
+                className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={actionPending}
+                className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
+              >
+                Run Allotment
+              </button>
+            </div>
+          </form>
+        </WorkflowDialog>
       )}
 
       {/* New Session Modal */}
       {showNewSessionModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-xl max-w-md w-full p-6 shadow-xl border">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-              Create New Examination Schedule
-            </h3>
+        <WorkflowDialog
+          error={actionError}
+          busy={actionPending}
+          onDismiss={() => setShowNewSessionModal(false)}
+          className="p-6 sm:max-w-md"
+        >
+          <DialogTitle className="text-lg font-bold">
+            Create New Examination Schedule
+          </DialogTitle>
 
-            <form onSubmit={handleCreateSession} className="mt-4 space-y-4">
+          <form
+            aria-busy={actionPending}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runAction(() => handleCreateSession(event));
+            }}
+            className="mt-4 space-y-4"
+          >
+            <div>
+              <label
+                htmlFor="exam-duty-field-5"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Exam Title
+              </label>
+              <input
+                id="exam-duty-field-5"
+                type="text"
+                placeholder="e.g. VTU Dec 2026 Semester Examinations"
+                value={newSessionForm.name}
+                onChange={(e) =>
+                  setNewSessionForm({ ...newSessionForm, name: e.target.value })
+                }
+                required
+                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Exam Title
+                <label
+                  htmlFor="exam-duty-field-6"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Academic Year
                 </label>
                 <input
+                  id="exam-duty-field-6"
                   type="text"
-                  placeholder="e.g. VTU Dec 2026 Semester Examinations"
-                  value={newSessionForm.name}
+                  placeholder="2026-27"
+                  value={newSessionForm.academicYear}
                   onChange={(e) =>
-                    setNewSessionForm({ ...newSessionForm, name: e.target.value })
+                    setNewSessionForm({
+                      ...newSessionForm,
+                      academicYear: e.target.value,
+                    })
                   }
                   required
                   className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Academic Year
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="2026-27"
-                    value={newSessionForm.academicYear}
-                    onChange={(e) =>
-                      setNewSessionForm({
-                        ...newSessionForm,
-                        academicYear: e.target.value,
-                      })
-                    }
-                    required
-                    className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Exam Type
-                  </label>
-                  <select
-                    value={newSessionForm.examType}
-                    onChange={(e) =>
-                      setNewSessionForm({
-                        ...newSessionForm,
-                        examType: e.target.value as any,
-                      })
-                    }
-                    className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
-                  >
-                    <option value="VTU_SEMESTER">VTU Semester</option>
-                    <option value="INTERNAL_ASSESSMENT">Internal Assessment (IA)</option>
-                    <option value="LAB_EXAM">Lab Examination</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Start Date
-                  </label>
-                  <input
-                    type="date"
-                    value={newSessionForm.startDate}
-                    onChange={(e) =>
-                      setNewSessionForm({
-                        ...newSessionForm,
-                        startDate: e.target.value,
-                      })
-                    }
-                    required
-                    className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    End Date
-                  </label>
-                  <input
-                    type="date"
-                    value={newSessionForm.endDate}
-                    onChange={(e) =>
-                      setNewSessionForm({
-                        ...newSessionForm,
-                        endDate: e.target.value,
-                      })
-                    }
-                    required
-                    className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button
-                  type="button"
-                  onClick={() => setShowNewSessionModal(false)}
-                  className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
+              <div>
+                <label
+                  htmlFor="exam-duty-field-7"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
+                  Exam Type
+                </label>
+                <select
+                  id="exam-duty-field-7"
+                  value={newSessionForm.examType}
+                  onChange={(e) =>
+                    setNewSessionForm({
+                      ...newSessionForm,
+                      examType: e.target.value as ExamSession['examType'],
+                    })
+                  }
+                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
                 >
-                  Create Schedule
-                </button>
+                  <option value="VTU_SEMESTER">VTU Semester</option>
+                  <option value="INTERNAL_ASSESSMENT">
+                    Internal Assessment (IA)
+                  </option>
+                  <option value="LAB_EXAM">Lab Examination</option>
+                </select>
               </div>
-            </form>
-          </div>
-        </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="exam-duty-field-8"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Start Date
+                </label>
+                <input
+                  id="exam-duty-field-8"
+                  type="date"
+                  value={newSessionForm.startDate}
+                  onChange={(e) =>
+                    setNewSessionForm({
+                      ...newSessionForm,
+                      startDate: e.target.value,
+                    })
+                  }
+                  required
+                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="exam-duty-field-9"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  End Date
+                </label>
+                <input
+                  id="exam-duty-field-9"
+                  type="date"
+                  value={newSessionForm.endDate}
+                  onChange={(e) =>
+                    setNewSessionForm({
+                      ...newSessionForm,
+                      endDate: e.target.value,
+                    })
+                  }
+                  required
+                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t">
+              <button
+                type="button"
+                onClick={() => setShowNewSessionModal(false)}
+                className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={actionPending}
+                className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
+              >
+                Create Schedule
+              </button>
+            </div>
+          </form>
+        </WorkflowDialog>
       )}
 
       {/* Duty Swap Modal */}
       {showSwapModal && selectedDutyForSwap && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-xl max-w-md w-full p-6 shadow-xl border">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Repeat2 className="w-5 h-5 text-indigo-600" />
-              Request Invigilation Duty Swap
-            </h3>
-            <p className="text-xs text-slate-500 mt-1">
-              Duty on {new Date(selectedDutyForSwap.date).toLocaleDateString()} (
-              {selectedDutyForSwap.sessionTime}) at Hall {selectedDutyForSwap.roomId}.
-            </p>
+        <WorkflowDialog
+          error={actionError}
+          busy={actionPending}
+          onDismiss={() => setShowSwapModal(false)}
+          className="p-6 sm:max-w-md"
+        >
+          <DialogTitle className="text-lg font-bold flex items-center gap-2">
+            <Repeat2 className="w-5 h-5 text-indigo-600" />
+            Request Invigilation Duty Swap
+          </DialogTitle>
+          <p className="text-xs text-muted-foreground mt-1">
+            Duty on {new Date(selectedDutyForSwap.date).toLocaleDateString()} (
+            {selectedDutyForSwap.sessionTime}) at Hall{' '}
+            {selectedDutyForSwap.roomId}.
+          </p>
 
-            <form onSubmit={handleRequestSwap} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Substitute Faculty ID / UUID
-                </label>
-                <input
-                  type="text"
-                  placeholder="Enter colleague's employee UUID"
-                  value={swapForm.swapWithFacultyId}
-                  onChange={(e) =>
-                    setSwapForm({ ...swapForm, swapWithFacultyId: e.target.value })
-                  }
-                  required
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
-                />
-              </div>
+          <form
+            aria-busy={actionPending}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runAction(() => handleRequestSwap(event));
+            }}
+            className="mt-4 space-y-4"
+          >
+            <div>
+              <label
+                htmlFor="exam-duty-field-10"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Substitute Faculty ID / UUID
+              </label>
+              <input
+                id="exam-duty-field-10"
+                type="text"
+                placeholder="Enter colleague's employee UUID"
+                value={swapForm.swapWithFacultyId}
+                onChange={(e) =>
+                  setSwapForm({
+                    ...swapForm,
+                    swapWithFacultyId: e.target.value,
+                  })
+                }
+                required
+                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+              />
+            </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Reason for Swap
-                </label>
-                <textarea
-                  placeholder="e.g. Personal emergency, University committee meeting"
-                  rows={3}
-                  value={swapForm.reason}
-                  onChange={(e) =>
-                    setSwapForm({ ...swapForm, reason: e.target.value })
-                  }
-                  required
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
-                />
-              </div>
+            <div>
+              <label
+                htmlFor="exam-duty-field-11"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Reason for Swap
+              </label>
+              <textarea
+                id="exam-duty-field-11"
+                placeholder="e.g. Personal emergency, University committee meeting"
+                rows={3}
+                value={swapForm.reason}
+                onChange={(e) =>
+                  setSwapForm({ ...swapForm, reason: e.target.value })
+                }
+                required
+                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+              />
+            </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button
-                  type="button"
-                  onClick={() => setShowSwapModal(false)}
-                  className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
-                >
-                  Submit Swap Request
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="flex justify-end gap-2 pt-3 border-t">
+              <button
+                type="button"
+                onClick={() => setShowSwapModal(false)}
+                className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={actionPending}
+                className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
+              >
+                Submit Swap Request
+              </button>
+            </div>
+          </form>
+        </WorkflowDialog>
       )}
     </div>
   );

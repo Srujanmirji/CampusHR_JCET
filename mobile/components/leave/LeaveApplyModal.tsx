@@ -39,6 +39,7 @@ import {
 import {
   getTimetableEntries,
   JCET_PERIODS,
+  getPeriods,
   type TimetableEntryDto,
 } from '../../lib/timetable-api';
 import { getSession } from '../../lib/session';
@@ -146,6 +147,14 @@ export function LeaveApplyModal({
     queryFn: () => getTimetableEntries(token, { facultyId: currentUser.id }),
     enabled: !!token && !!currentUser.id && !isNonTeaching,
   });
+  // The college's own period timings; the built-in table is only a fallback.
+  const periodsQuery = useQuery({
+    queryKey: ['timetable', currentUser.id, 'periods'],
+    queryFn: () => getPeriods(token),
+    enabled: !!token && !isNonTeaching,
+    retry: false,
+  });
+  const periods = periodsQuery.data ?? JCET_PERIODS;
 
   const affectedClasses = useMemo(() => {
     if (isNonTeaching || !timetableQuery.data || !startDate || !endDate || endDate < startDate)
@@ -172,10 +181,10 @@ export function LeaveApplyModal({
       const day = WEEKDAYS[at.getUTCDay()];
       for (const entry of timetableQuery.data) {
         if (entry.day === day) {
-          const startPeriod = JCET_PERIODS.find(
+          const startPeriod = periods.find(
             (p) => p.number === entry.startPeriod,
           );
-          const endPeriod = JCET_PERIODS.find(
+          const endPeriod = periods.find(
             (p) => p.number === entry.endPeriod,
           );
           const periodTiming =
@@ -191,7 +200,7 @@ export function LeaveApplyModal({
       }
     }
     return classes;
-  }, [timetableQuery.data, startDate, endDate, isNonTeaching]);
+  }, [timetableQuery.data, periods, startDate, endDate, isNonTeaching]);
 
   const coverageRequired = isNonTeaching ? requiresOperationalCoverage : affectedClasses.length > 0;
 

@@ -86,7 +86,10 @@ export function createMemoryAuthRepository(users: StoredUser[] = []) {
           (user.authVersion ?? 0) !== expected.authVersion)
       )
         throw new Error('Password changed while request was pending.');
-      if (user) user.passwordHash = passwordHash;
+      if (user) {
+        user.passwordHash = passwordHash;
+        user.authVersion = (user.authVersion ?? 0) + 1;
+      }
       for (const session of sessions) {
         if (
           session.userId === userId &&

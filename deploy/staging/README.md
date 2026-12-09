@@ -1,4 +1,6 @@
-# CampusHR staging and signed iPhone handoff
+# CampusHR staging handoff
+
+Release scope is [native Android](../../tasks/MOBILE_TASKS.md#mb-010-android-release) and the [iPhone PWA](../../tasks/FRONTEND_TASKS.md#fe-016-iphone-pwa). The native iPhone instructions below are historical.
 
 Prepared 25 October 2026. This is a staged rollout environment, separate from production.
 
@@ -11,8 +13,7 @@ Prepared 25 October 2026. This is a staged rollout environment, separate from pr
   app service and HTTPS domain were created in a separate staging environment.
 - Administrator `srujanmirji10@gmail.com` was initialized with a private generated password
   in ignored `.env.admin.local`. Temporary seed variables were removed from Railway.
-- No signed iPhone build or TestFlight submission was performed. Expo ownership, Apple
-  signing and device acceptance remain separate prerequisites below.
+- Android device QA and iPhone PWA acceptance are tracked in the release checklists above.
 
 ## What is prepared
 
@@ -25,15 +26,15 @@ Prepared 25 October 2026. This is a staged rollout environment, separate from pr
   **before migrations**. It never prints variable values or credentials.
 - [Read-only smoke check](../../scripts/staging/smoke.mjs): HTTPS/API readiness, login page,
   protected API access and private-file routing after deployment.
-- [EAS profiles](../../mobile/eas.json): `staging` is an internal-distribution Release build
-  with bundled JavaScript (no Metro dependency); `staging-simulator` is a separate unsigned
-  simulator profile. OTA updates are disabled. Build numbers use EAS remote versioning.
-- [Dynamic Expo configuration](../../mobile/app.config.ts): explicit staging owner/project,
-  approved bundle ID and public HTTPS API required; local Expo Go remains unchanged.
+- [EAS profiles](../../mobile/eas.json) provide an internal Android APK with bundled JavaScript. Run
+  `npx eas-cli build --platform android --profile staging-apk` from `mobile/`. OTA updates are
+  disabled and EAS manages version codes.
+- [Dynamic Expo configuration](../../mobile/app.config.ts) requires a staging Expo owner, project ID,
+  and public HTTPS API. The Android package is `in.jcet.campushr`.
 - `.railwayignore` excludes env files, local databases, uploads, signing material, mobile,
   design captures and test fixtures from the API upload. Signing material is also Git-ignored.
 
-## Account details needed
+## Historical native iPhone account details
 
 1. **Railway:** staging is provisioned in the selected existing workspace. CLI access is
    restored and linked to staging; use explicit selectors to keep production separate.
@@ -94,7 +95,7 @@ Project ID: `0b628b3d-5ef8-4bb6-91cf-975c2f59a315`.
 Railway authentication does not establish monitoring, backups or restore acceptance. Record
 actual service IDs, domain, backup policy and smoke/restore evidence here once provisioning succeeds.
 
-## Build the signed iPhone app after staging is healthy
+## Historical signed iPhone build instructions
 
 From `mobile/`:
 

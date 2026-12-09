@@ -119,9 +119,10 @@ export interface ContinuityReportDto {
   }[];
 }
 
-export function useReportsSummary() {
+export function useReportsSummary(enabled = true) {
   return useQuery({
     queryKey: ['reports', 'summary'],
+    enabled,
     queryFn: async () => {
       const res = (await apiRequest('/reports/summary')) as {
         data: ExecutiveSummaryDto;

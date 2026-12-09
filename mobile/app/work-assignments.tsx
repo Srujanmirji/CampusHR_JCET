@@ -63,7 +63,6 @@ export default function WorkAssignmentsScreen() {
       : 'assigned-to-me';
   const [activeView, setActiveView] = useState<'assigned-to-me' | 'assigned-by-me' | 'all'>(initialView);
   const [selectedCategory, setSelectedCategory] = useState('');
-  const [selectedStatus, setSelectedStatus] = useState(params.status ?? '');
   const [searchQuery, setSearchQuery] = useState('');
   const [now, setNow] = useState(Date.now);
   useEffect(() => {

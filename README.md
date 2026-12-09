@@ -6,23 +6,23 @@ from its approved interface toward a production system.
 
 ## Current status
 
-| Part                   | State                                                                                                                                                                |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web app (`frontend/`)  | Full interface for every sidebar module. Sign-in, Employees, Departments and Timetable use the API; other screens use built-in sample data.                          |
-| API (`backend/`)       | Sign-in (email or employee ID), role permissions, employees, departments, designations and timetable, with an audit log. Other modules' endpoints are not built yet. |
-| Mobile app (`mobile/`) | Foundation screen with local notifications. Remote push needs an EAS project ID.                                                                                     |
+| Part | State |
+| --- | --- |
+| Web app (`frontend/`) | API-backed employee directory, attendance, documents, leave, academic scheduling, announcements, work delegation, onboarding and reporting. Institutional Settings includes a labeled preview. |
+| API (`backend/`) | Express routes enforce scoped permissions over PostgreSQL. Background jobs handle document reminders and configured email or push delivery. |
+| Mobile app (`mobile/`) | Expo client with staff and HOD workflows, native authentication and optional push. See the mobile and launch checklists for deployment acceptance. |
 
-Module sample data stays in place until each module's API endpoints exist.
 Payroll is out of scope and is not part of this product.
 
 ## Product surfaces
 
 - **Web app:** Admin, HR, Principal, HOD
-- **Mobile app:** Faculty, Staff, HOD
+- **Android app:** Faculty, Staff, HOD
+- **Windows and iPhone:** Installable CampusHR web app (PWA)
 - **Shared backend:** Node.js + Express + PostgreSQL (Prisma)
 - **Realtime:** Socket.IO
 - **Authentication:** JWT + RBAC
-- **File storage:** Supabase Storage or Cloudinary (to be chosen)
+- **File storage:** Private server directory for document bytes, with metadata and access rules in PostgreSQL. Hosted environments need persistent storage.
 
 ## Quick start
 
@@ -37,10 +37,6 @@ npm run dev:web     # http://localhost:5173 — needs the API for sign-in
 Full setup, environment files, the API, the database and the mobile app:
 see [SETUP.md](SETUP.md).
 
-## iOS app planning
-
-The existing Expo app targets iOS and Android. See the [iOS plan and setup](mobile/ios-docs/README.md) and [delivery tasks](tasks/IOS_TASKS.md). Native session persistence, remaining live integrations, physical-device QA and signing/distribution are still pending.
-
 ## Install CampusHR
 
 Open the deployed CampusHR HTTPS address and install it from your browser.
@@ -49,6 +45,8 @@ Open the deployed CampusHR HTTPS address and install it from your browser.
 - **iPhone:** In Safari, open **Share → Add to Home Screen**.
 
 Sign in with your regular CampusHR account. CampusHR requires a connection for sign-in and HR workflows. If you open the installed app while offline, it shows a reconnect page.
+
+Track [Android delivery](tasks/MOBILE_TASKS.md#mb-010-android-release) and [iPhone PWA verification](tasks/FRONTEND_TASKS.md#fe-016-iphone-pwa).
 
 ## Repository layout
 

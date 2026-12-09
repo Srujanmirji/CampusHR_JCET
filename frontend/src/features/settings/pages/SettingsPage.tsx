@@ -38,7 +38,7 @@ export default function SettingsPage() {
 
   function handleSaveSettings(e: React.FormEvent) {
     e.preventDefault();
-    toast.success('Settings saved for this session.');
+    toast.info('Preview only. These values have not been saved to CampusHR.');
   }
 
   return (
@@ -49,6 +49,14 @@ export default function SettingsPage() {
       />
 
       <form onSubmit={handleSaveSettings} className="space-y-6">
+        <p
+          role="note"
+          className="rounded-md border border-border bg-card p-4 text-sm"
+        >
+          Institutional settings below are a preview with sample defaults.
+          Editing them does not change the rules used by CampusHR. Appearance is
+          saved in this browser.
+        </p>
         {/* Section 0: Apple Appearance Mode */}
         <Card>
           <CardHeader>
@@ -100,8 +108,11 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label className="text-xs">College Name</Label>
+              <Label htmlFor="settings-field-1" className="text-xs">
+                College Name
+              </Label>
               <Input
+                id="settings-field-1"
                 value={settings.general.collegeName}
                 onChange={(e) =>
                   setSettings({
@@ -115,8 +126,11 @@ export default function SettingsPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Campus Location</Label>
+              <Label htmlFor="settings-field-2" className="text-xs">
+                Campus Location
+              </Label>
               <Input
+                id="settings-field-2"
                 value={settings.general.campusLocation}
                 onChange={(e) =>
                   setSettings({
@@ -130,8 +144,11 @@ export default function SettingsPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">University Affiliation</Label>
+              <Label htmlFor="settings-field-3" className="text-xs">
+                University Affiliation
+              </Label>
               <Input
+                id="settings-field-3"
                 value={settings.general.affiliation}
                 onChange={(e) =>
                   setSettings({
@@ -145,8 +162,11 @@ export default function SettingsPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Academic Year & Semester</Label>
+              <Label htmlFor="settings-field-4" className="text-xs">
+                Academic Year & Semester
+              </Label>
               <Input
+                id="settings-field-4"
                 value={`${settings.general.academicYear} · ${settings.general.currentSemester}`}
                 readOnly
                 className="bg-muted/40 font-mono text-xs"
@@ -171,9 +191,12 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
-              <Label className="text-xs">Assistant Professor Cap</Label>
+              <Label htmlFor="settings-field-5" className="text-xs">
+                Assistant Professor Cap
+              </Label>
               <div className="flex items-center gap-2">
                 <Input
+                  id="settings-field-5"
                   type="number"
                   value={settings.hrRules.workloadAssistantProf}
                   onChange={(e) =>
@@ -192,9 +215,12 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Associate Professor Cap</Label>
+              <Label htmlFor="settings-field-6" className="text-xs">
+                Associate Professor Cap
+              </Label>
               <div className="flex items-center gap-2">
                 <Input
+                  id="settings-field-6"
                   type="number"
                   value={settings.hrRules.workloadAssociateProf}
                   onChange={(e) =>
@@ -213,9 +239,12 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Professor & HOD Cap</Label>
+              <Label htmlFor="settings-field-7" className="text-xs">
+                Professor & HOD Cap
+              </Label>
               <div className="flex items-center gap-2">
                 <Input
+                  id="settings-field-7"
                   type="number"
                   value={settings.hrRules.workloadProfessor}
                   onChange={(e) =>
@@ -234,8 +263,11 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Leave Approval Hierarchy</Label>
+              <Label htmlFor="settings-field-8" className="text-xs">
+                Leave Approval Hierarchy
+              </Label>
               <Input
+                id="settings-field-8"
                 value={settings.hrRules.leaveApprovalLevels}
                 readOnly
                 className="bg-muted/40 text-xs"
@@ -243,8 +275,11 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Standard Campus Working Hours</Label>
+              <Label htmlFor="settings-field-9" className="text-xs">
+                Standard Campus Working Hours
+              </Label>
               <Input
+                id="settings-field-9"
                 value={`${settings.hrRules.workingHoursStart} – ${settings.hrRules.workingHoursEnd}`}
                 readOnly
                 className="bg-muted/40 text-xs font-mono"
@@ -252,8 +287,11 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Minimum Biometric Attendance</Label>
+              <Label htmlFor="settings-field-10" className="text-xs">
+                Minimum Biometric Attendance
+              </Label>
               <Input
+                id="settings-field-10"
                 value={`${settings.hrRules.minimumAttendanceThreshold}%`}
                 readOnly
                 className="bg-muted/40 text-xs font-mono"
@@ -366,7 +404,7 @@ export default function SettingsPage() {
         <div className="flex justify-end gap-3 pt-2">
           <Button type="submit" className="gap-2">
             <Save className="h-4 w-4" />
-            Save Configuration
+            Review configuration preview
           </Button>
         </div>
       </form>

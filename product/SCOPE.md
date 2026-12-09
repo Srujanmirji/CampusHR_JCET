@@ -12,7 +12,7 @@
 - Documents
 - Notifications
 - Reports
-- Mobile faculty portal
+- Mobile faculty portal via the native Android app and the iPhone PWA
 - Audit logs
 
 ## Out of Scope for MVP

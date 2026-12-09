@@ -221,6 +221,7 @@ test('the durable sender uses private payloads, checks receipts, retries and rem
     kind: 'announcement',
     title: 'Private employee name',
     body: 'Confidential reason',
+    link: '/leave?request=private-reference',
   });
   let clock = new Date(),
     calls = 0;
@@ -243,6 +244,7 @@ test('the durable sender uses private payloads, checks receipts, retries and rem
       ]);
       assert.equal(body[0].data.recipientId, a.user.id);
       assert.ok(!String(init?.body).includes('Confidential'));
+      assert.ok(!String(init?.body).includes('private-reference'));
       return Response.json({ data: [{ status: 'ok', id: 'ticket-for-test' }] });
     }
     return Response.json({

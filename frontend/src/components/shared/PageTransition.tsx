@@ -7,7 +7,7 @@ export function PageTransition({ children }: { children: ReactNode }) {
     <motion.div
       initial={reducedMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="flex flex-col gap-6"
+      className="flex min-w-0 max-w-full flex-col gap-6"
     >
       {children}
     </motion.div>

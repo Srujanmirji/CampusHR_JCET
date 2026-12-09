@@ -18,6 +18,7 @@ import {
   coverageUnavailable,
 } from '../../lib/substitution-api';
 import { theme } from '../../lib/theme';
+import { attendanceStatus } from '../attendance/AttendanceMonth';
 import { DataFreshness } from '../ui/DataFreshness';
 import { WebPageHeader } from '../shared/WebPageHeader';
 import { WebMetricCard } from '../shared/WebMetricCard';
@@ -265,7 +266,7 @@ export function HodHome() {
                 ? `${report.data.attendance.present} / ${report.data.attendance.totalToday}`
                 : '—'
             }
-            detail="Staff present · UTC day"
+            detail="Staff present today"
             icon="attendance"
             accentColor="#10B981"
             onPress={() => router.push('/(tabs)/attendance')}
@@ -319,7 +320,7 @@ export function HodHome() {
         {canApproveLeave && (
           <View style={styles.request}>
             <View style={styles.actionRow}>
-              <Text style={styles.body}>Leave approvals</Text>
+              <Text style={styles.body}>Leave, OOD & ODE approvals</Text>
               <Text style={styles.countBadge}>
                 {queue.isPending
                   ? 'Loading…'
@@ -341,7 +342,7 @@ export function HodHome() {
             )}
             <Button
               variant="secondary"
-              onPress={() => router.push('/(tabs)/approvals?category=LEAVE' as any)}
+              onPress={() => router.push('/(tabs)/approvals?category=LEAVE')}
             >
               Review Leave Queue
             </Button>
@@ -381,7 +382,7 @@ export function HodHome() {
                   return (
                     <Text key={corr.id} style={styles.detail}>
                       • {name} · {corr.date.slice(0, 10)} ·{' '}
-                      {corr.requestedStatus.replaceAll('_', ' ')} ({corr.status})
+                      {attendanceStatus[corr.requestedStatus].label} requested
                     </Text>
                   );
                 })}
@@ -390,7 +391,7 @@ export function HodHome() {
             <Button
               variant="secondary"
               onPress={() =>
-                router.push('/(tabs)/approvals?category=ATTENDANCE' as any)
+                router.push('/(tabs)/approvals?category=ATTENDANCE')
               }
             >
               Review Corrections
@@ -465,12 +466,11 @@ export function HodHome() {
                     ? `${task.assignedTo.firstName} ${task.assignedTo.lastName}`.trim()
                     : 'Faculty';
                   const submittedDate = task.submittedAt
-                    ? task.submittedAt.slice(0, 10)
-                    : task.dueDate.slice(0, 10);
+                    ? `submitted ${task.submittedAt.slice(0, 10)}`
+                    : `due ${task.dueDate.slice(0, 10)}`;
                   return (
                     <Text key={task.id} style={styles.detail}>
-                      • {task.title} · {assignee} · {submittedDate} (
-                      {task.status})
+                      • {task.title} · {assignee} · {submittedDate}
                     </Text>
                   );
                 })}
@@ -480,7 +480,7 @@ export function HodHome() {
               variant="secondary"
               onPress={() =>
                 router.push(
-                  '/work-assignments?view=assigned-by-me&status=SUBMITTED' as any,
+                  '/work-assignments?view=assigned-by-me&status=SUBMITTED',
                 )
               }
             >
@@ -537,12 +537,17 @@ export function HodHome() {
               <Text style={styles.heading}>{request.employee.name}</Text>
               <Text style={styles.detail}>
                 {request.leaveType.name} · {request.startDate} · {request.days}{' '}
-                days
+                {request.days === 1 ? 'day' : 'days'}
               </Text>
               <Text style={styles.body}>{request.reason}</Text>
               <Button
                 variant="accent"
-                onPress={() => router.push('/(tabs)/approvals')}
+                onPress={() =>
+                  router.push({
+                    pathname: '/leave/[id]',
+                    params: { id: request.id },
+                  })
+                }
               >
                 Review leave
               </Button>
@@ -550,32 +555,6 @@ export function HodHome() {
           ))}
         </View>
       )}
-
-      {/* Academic Continuity Breakdown */}
-      <View style={styles.card}>
-        <Text style={styles.heading}>Academic continuity</Text>
-        <Text style={styles.metric}>
-          {report.isSuccess && report.data.continuity.affectedClasses
-            ? `${report.data.continuity.coverageRate}%`
-            : '—'}
-        </Text>
-        <Text style={styles.detail}>
-          {report.isSuccess
-            ? `${report.data.continuity.classesCovered} of ${report.data.continuity.affectedClasses} affected classes covered · Report period`
-            : 'Department report unavailable.'}
-        </Text>
-        {report.isError && (
-          <Text style={styles.error}>{report.error.message}</Text>
-        )}
-        <View style={styles.cardFooter}>
-          <Button
-            variant="secondary"
-            onPress={() => router.push('/(tabs)/workload')}
-          >
-            View department workload
-          </Button>
-        </View>
-      </View>
 
       {workload.isError && (
         <Text style={styles.error}>{workload.error.message}</Text>

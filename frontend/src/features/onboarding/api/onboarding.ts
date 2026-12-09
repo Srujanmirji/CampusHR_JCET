@@ -110,19 +110,20 @@ export async function fetchCandidates(filters: {
 }): Promise<CandidateListResponse> {
   const params = new URLSearchParams();
   if (filters.status) params.set('status', filters.status);
-  if (filters.departmentId) params.set('departmentId', String(filters.departmentId));
+  if (filters.departmentId)
+    params.set('departmentId', String(filters.departmentId));
   if (filters.search) params.set('search', filters.search);
   if (filters.page) params.set('page', String(filters.page));
   if (filters.pageSize) params.set('pageSize', String(filters.pageSize));
 
   const queryStr = params.toString() ? `?${params.toString()}` : '';
-  return (await apiRequest(`/api/v1/onboarding${queryStr}`)) as CandidateListResponse;
+  return (await apiRequest(`/onboarding${queryStr}`)) as CandidateListResponse;
 }
 
 export async function getCandidate(id: string): Promise<{
   data: OnboardingCandidate & { letter: AppointmentLetterData };
 }> {
-  return (await apiRequest(`/api/v1/onboarding/${id}`)) as {
+  return (await apiRequest(`/onboarding/${id}`)) as {
     data: OnboardingCandidate & { letter: AppointmentLetterData };
   };
 }
@@ -143,7 +144,7 @@ export async function createCandidate(payload: {
   noticePeriodMonths?: number;
   notes?: string;
 }): Promise<{ data: OnboardingCandidate }> {
-  return (await apiRequest('/api/v1/onboarding', {
+  return (await apiRequest('/onboarding', {
     method: 'POST',
     body: payload,
   })) as { data: OnboardingCandidate };
@@ -169,7 +170,7 @@ export async function updateCandidate(
     notes?: string;
   }>,
 ): Promise<{ data: OnboardingCandidate }> {
-  return (await apiRequest(`/api/v1/onboarding/${id}`, {
+  return (await apiRequest(`/onboarding/${id}`, {
     method: 'PATCH',
     body: payload,
   })) as { data: OnboardingCandidate };
@@ -178,7 +179,7 @@ export async function updateCandidate(
 export async function issueAppointmentLetter(id: string): Promise<{
   data: OnboardingCandidate & { letter: AppointmentLetterData };
 }> {
-  return (await apiRequest(`/api/v1/onboarding/${id}/issue-letter`, {
+  return (await apiRequest(`/onboarding/${id}/issue-letter`, {
     method: 'POST',
   })) as {
     data: OnboardingCandidate & { letter: AppointmentLetterData };
@@ -189,7 +190,7 @@ export async function updateCandidateStatus(
   id: string,
   payload: { status: CandidateStatus; notes?: string },
 ): Promise<{ data: OnboardingCandidate }> {
-  return (await apiRequest(`/api/v1/onboarding/${id}/status`, {
+  return (await apiRequest(`/onboarding/${id}/status`, {
     method: 'POST',
     body: payload,
   })) as { data: OnboardingCandidate };
@@ -209,7 +210,7 @@ export async function completeOnboarding(
     generatedPassword?: string;
   };
 }> {
-  return (await apiRequest(`/api/v1/onboarding/${id}/complete`, {
+  return (await apiRequest(`/onboarding/${id}/complete`, {
     method: 'POST',
     body: payload,
   })) as {

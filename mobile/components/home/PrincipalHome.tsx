@@ -161,12 +161,12 @@ export function PrincipalHome() {
             value={leaveQueue.isSuccess ? `${pendingLeaves.length}` : '—'}
             detail={
               leaveQueue.isSuccess
-                ? `${pendingLeaves.length} awaiting Principal sign-off`
+                ? `${pendingLeaves.length} awaiting your sign-off`
                 : 'Leave queue unavailable'
             }
             icon="leave"
             accentColor="#F59E0B"
-            onPress={() => router.push('/(tabs)/approvals' as any)}
+            onPress={() => router.push('/(tabs)/approvals')}
           />
           <WebMetricCard
             label="On-Duty Sanctions"
@@ -178,7 +178,7 @@ export function PrincipalHome() {
             }
             icon="workload"
             accentColor="#0071E3"
-            onPress={() => router.push('/on-duty' as any)}
+            onPress={() => router.push('/on-duty')}
           />
         </View>
 
@@ -270,7 +270,7 @@ export function PrincipalHome() {
             </Text>
             <Button
               variant="accent"
-              onPress={() => router.push('/(tabs)/approvals' as any)}
+              onPress={() => router.push('/(tabs)/approvals')}
             >
               Review leave
             </Button>
@@ -293,7 +293,7 @@ export function PrincipalHome() {
             </Text>
             <Button
               variant="secondary"
-              onPress={() => router.push('/on-duty' as any)}
+              onPress={() => router.push('/on-duty')}
             >
               Sanction On-Duty
             </Button>
@@ -310,7 +310,7 @@ export function PrincipalHome() {
           />
           <Button
             variant="secondary"
-            onPress={() => router.push('/(tabs)/approvals' as any)}
+            onPress={() => router.push('/(tabs)/approvals')}
           >
             Open Approvals Queue
           </Button>
@@ -367,7 +367,7 @@ export function PrincipalHome() {
           </View>
           <Button
             variant="outline"
-            onPress={() => router.push('/notifications' as any)}
+            onPress={() => router.push('/notifications')}
           >
             Inbox
           </Button>
@@ -375,19 +375,19 @@ export function PrincipalHome() {
         <View style={styles.quickActions}>
           <Button
             variant="outline"
-            onPress={() => router.push('/work-assignments' as any)}
+            onPress={() => router.push('/work-assignments')}
           >
             Work Delegation
           </Button>
           <Button
             variant="outline"
-            onPress={() => router.push('/circulars' as any)}
+            onPress={() => router.push('/circulars')}
           >
             Circulars
           </Button>
           <Button
             variant="outline"
-            onPress={() => router.push('/calendar' as any)}
+            onPress={() => router.push('/calendar')}
           >
             Academic Calendar
           </Button>

@@ -67,6 +67,7 @@ try {
   // View opens the request's details drawer on the leave page
   await page
     .locator('.leave-card')
+    .getByRole('row', { name: /Asha Patil.*Casual Leave/ })
     .getByRole('link', { name: 'View Prof. Asha Patil’s leave request' })
     .click();
   const drawer = page.getByRole('dialog', { name: 'Leave request details' });
@@ -109,18 +110,17 @@ try {
   const firstClass = page.locator('.affected-class-card').nth(0);
   const secondClass = page.locator('.affected-class-card').nth(1);
   await firstClass.getByText('Best Match').first().waitFor();
-  await secondClass.getByText('Workload Limit Reached').first().waitFor();
+  await secondClass.getByText('At capacity', { exact: true }).waitFor();
 
-  // The visible 35/25/15/15/10 rubric
+  // The recommendation explains the factors in the current candidate card.
   for (const label of [
-    'Subject match',
-    'Availability',
-    'Department',
-    'Workload headroom',
-    'Experience',
+    'Period availability',
+    'Subject experience',
+    'Department match',
+    'Hours that week with this class',
   ]) {
     assert.ok(
-      await firstClass.getByText(label, { exact: true }).first().isVisible(),
+      await firstClass.getByText(label).first().isVisible(),
       `${label} must be part of the breakdown`,
     );
   }
@@ -128,7 +128,10 @@ try {
   // Disabled for Dr. Rahul Deshpande (over his weekly maximum)
   assert.ok(
     await secondClass
-      .getByRole('button', { name: 'Assign Dr. Rahul Deshpande', exact: true })
+      .getByRole('button', {
+        name: 'Cannot Assign Dr. Rahul Deshpande',
+        exact: true,
+      })
       .isDisabled(),
     'Dr. Rahul Deshpande assign button must be disabled due to workload',
   );
@@ -139,7 +142,10 @@ try {
 
   // 7. Assign substitute for class 1
   await firstClass
-    .getByRole('button', { name: 'Assign Prof. Priya Kulkarni', exact: true })
+    .getByRole('button', {
+      name: 'Assign Faculty · Assign Prof. Priya Kulkarni',
+      exact: true,
+    })
     .click();
   await page
     .getByRole('button', { name: 'Confirm Assignment', exact: true })
@@ -164,7 +170,10 @@ try {
 
   // 8. Assign substitute for class 2
   await secondClass
-    .getByRole('button', { name: 'Assign Prof. Priya Kulkarni', exact: true })
+    .getByRole('button', {
+      name: 'Assign Faculty · Assign Prof. Priya Kulkarni',
+      exact: true,
+    })
     .click();
   await page
     .getByRole('button', { name: 'Confirm Assignment', exact: true })

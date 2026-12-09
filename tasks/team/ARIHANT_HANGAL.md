@@ -61,10 +61,4 @@ API owner: Zeeshan (Attendance).
 
 ## Done means
 
-`npm run typecheck` and `lint` pass for `mobile/`; `npx expo export` builds iOS
-and Android bundles; tested on a simulator or phone; tasks ticked in
-`MOBILE_TASKS.md`; reviewed by Pranav.
-
-## iOS delivery
-
-Follow [IOS_TASKS.md](../IOS_TASKS.md): IOS-005–008 (timetable/attendance/leave/substitution), then joint device and accessibility QA (IOS-013). Start after the native session contract/client (IOS-002–003), using [the iOS guide](../../mobile/ios-docs/README.md).
+Android export, mobile typecheck and lint pass. Verify timetable, attendance, leave and substitution on a physical Android device. Record the results in [MB-010](../MOBILE_TASKS.md#mb-010-android-release) and request review from Pranav.

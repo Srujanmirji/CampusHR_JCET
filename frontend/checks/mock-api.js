@@ -614,7 +614,7 @@ export async function mockAuthApi(page, webOrigin) {
     user,
   });
   const visible = () =>
-    state.user?.employeeId
+    state.user?.employeeId && !state.user.permissions.includes('employee.read.all')
       ? employees.filter((employee) => employee.id === state.user.employeeId)
       : employees;
 
@@ -679,7 +679,11 @@ export async function mockAuthApi(page, webOrigin) {
       return json(route, 200, { data: { employeeCode: 'JCET-CSE-022' } });
     }
     if (path === 'employees') {
-      const data = visible();
+      const search = new URL(request.url()).searchParams.get('search')?.toLowerCase();
+      const data = visible().filter((employee) =>
+        !search || [employee.firstName, employee.lastName, employee.employeeCode, employee.email]
+          .some((field) => field.toLowerCase().includes(search)),
+      );
       const teaching = data.filter(
         (employee) => employee.designation.category === 'TEACHING',
       ).length;
@@ -693,6 +697,10 @@ export async function mockAuthApi(page, webOrigin) {
           nonTeaching: data.length - teaching,
         },
       });
+    }
+    if (path.startsWith('employees/')) {
+      const employee = visible().find((item) => path === `employees/${item.id}`);
+      if (employee) return json(route, 200, { data: employee });
     }
     if (path === 'departments') return json(route, 200, { data: departments });
     if (path === 'timetable/periods') {

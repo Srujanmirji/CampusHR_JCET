@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import jwt from 'jsonwebtoken';
-import { startTestApp } from './helpers.js';
+import { io } from 'socket.io-client';
+import { password, startTestApp } from './helpers.js';
 
 describe('logins (PostgreSQL)', () => {
   let t: Awaited<ReturnType<typeof startTestApp>>;
@@ -191,6 +192,109 @@ describe('logins (PostgreSQL)', () => {
       (await t.request('PATCH', `/users/${raviLogin}`, hr.token, {})).status,
       400,
     );
+  });
+
+  test('administrative password replacement ends existing bearer authorization', async () => {
+    const person = await t.person({
+      key: 'usrekey',
+      role: 'Faculty',
+      code: 'US-CSE-033',
+      department: 'CSE',
+    });
+    const login = await t.request(
+      'GET',
+      `/users/employee/${person.id}`,
+      hr.token,
+    );
+    const changed = await t.request(
+      'PATCH',
+      `/users/${login.data.id}`,
+      hr.token,
+      {
+        password: 'ReplacementPassword2026!',
+      },
+    );
+    assert.equal(changed.status, 200);
+    assert.equal(
+      (await t.request('GET', '/auth/me', person.token)).status,
+      401,
+    );
+    assert.equal(
+      (await signIn('US-CSE-033', 'ReplacementPassword2026!')).status,
+      200,
+    );
+  });
+
+  test('self password change preserves the current refresh and ends other access', async () => {
+    const person = await t.person({
+      key: 'usselfkey',
+      role: 'Faculty',
+      code: 'US-CSE-034',
+      department: 'CSE',
+    });
+    const signIn = await fetch(t.base + '/auth/native/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'US-CSE-034', password }),
+    });
+    assert.equal(signIn.status, 200);
+    const current = (await signIn.json()) as {
+      accessToken: string;
+      refreshToken: string;
+    };
+    const socket = io(new URL(t.base).origin, {
+      path: '/api/v1/socket.io',
+      auth: { token: person.token },
+      reconnection: false,
+      timeout: 3000,
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        socket.once('connect', resolve);
+        socket.once('connect_error', reject);
+      });
+      const disconnected = new Promise<string>((resolve, reject) => {
+        const timeout = setTimeout(
+          () => reject(new Error('Expected the previous socket to disconnect.')),
+          3000,
+        );
+        socket.once('disconnect', (reason) => {
+          clearTimeout(timeout);
+          resolve(reason);
+        });
+      });
+      // The test checks the response before awaiting the event.
+      void disconnected.catch(() => undefined);
+      const changed = await t.request(
+        'POST',
+        '/auth/native/password',
+        current.accessToken,
+        {
+          currentPassword: password,
+          newPassword: 'NewSelfPassword2026!',
+          refreshToken: current.refreshToken,
+        },
+      );
+      assert.equal(changed.status, 204);
+      assert.equal(
+        (await t.request('GET', '/auth/me', person.token)).status,
+        401,
+      );
+      assert.equal(await disconnected, 'io server disconnect');
+      const fresh = await fetch(t.base + '/auth/native/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: current.refreshToken }),
+      });
+      assert.equal(fresh.status, 200);
+      const { accessToken } = (await fresh.json()) as { accessToken: string };
+      assert.equal(
+        (await t.request('GET', '/auth/me', accessToken)).status,
+        200,
+      );
+    } finally {
+      socket.close();
+    }
   });
 
   test('a signed token for an unknown subject is 401, not a server error', async () => {

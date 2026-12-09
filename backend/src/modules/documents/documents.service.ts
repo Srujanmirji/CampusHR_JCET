@@ -45,7 +45,11 @@ export interface DocumentsService {
     input: ReviewDocumentInput,
   ): Promise<DocumentWithRelations>;
 
-  deleteDocument(access: Access, id: string): Promise<{ success: boolean }>;
+  deleteDocument(
+    access: Access,
+    id: string,
+    uploadDir: string,
+  ): Promise<{ success: boolean }>;
 
   getPendingCount(access: Access): Promise<{ count: number }>;
   triggerExpiryReminders(access: Access): Promise<ExpiryCheckResult>;
@@ -260,7 +264,7 @@ export function createDocumentsService(
       return updated;
     },
 
-    async deleteDocument(access, id) {
+    async deleteDocument(access, id, uploadDir) {
       const doc = await repo.findById(id);
       if (!doc) {
         throw new HttpError(404, 'NOT_FOUND', 'Document not found.');
@@ -286,19 +290,37 @@ export function createDocumentsService(
         );
       }
 
-      await repo.delete(id);
-
-      // Clean up physical file if exists
-      try {
-        const uploadDir = path.resolve(process.cwd(), 'uploads', 'documents');
-        const filename = path.basename(doc.fileUrl);
-        const filePath = path.join(uploadDir, filename);
-        if (fs.existsSync(filePath)) {
-          fs.unlinkSync(filePath);
-        }
-      } catch {
-        // ignore file delete error
+      const filename = path.basename(doc.fileUrl);
+      if (
+        !filename ||
+        filename === '.' ||
+        filename === '..' ||
+        doc.fileUrl !== `/uploads/documents/${filename}`
+      ) {
+        throw new HttpError(
+          503,
+          'DOCUMENT_STORAGE_UNAVAILABLE',
+          'Document storage is unavailable. Please contact HR.',
+        );
       }
+      // Keep the metadata as the retry handle until storage confirms removal.
+      try {
+        await fs.promises.unlink(path.join(uploadDir, filename));
+      } catch (error) {
+        const directory = await fs.promises.stat(uploadDir).catch(() => null);
+        if (
+          (error as NodeJS.ErrnoException).code !== 'ENOENT' ||
+          !directory?.isDirectory()
+        ) {
+          throw new HttpError(
+            503,
+            'DOCUMENT_STORAGE_UNAVAILABLE',
+            'Could not remove the document file. Please try again.',
+          );
+        }
+      }
+
+      await repo.delete(id);
 
       return { success: true };
     },

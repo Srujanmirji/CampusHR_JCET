@@ -34,9 +34,10 @@
 
 ## Phase 5 — Mobile
 
-- [x] Faculty mobile app
-- [ ] iOS delivery and acceptance — [IOS-001–014](IOS_TASKS.md)
-- [ ] Push notifications
+- [x] Android faculty app implementation
+- [ ] [Android device QA and release](MOBILE_TASKS.md#mb-010-android-release)
+- [ ] [Android remote push acceptance](MOBILE_TASKS.md#mb-007-notifications)
+- [ ] [iPhone PWA implementation and acceptance](FRONTEND_TASKS.md#fe-016-iphone-pwa)
 
 ## Phase 6 — Advanced
 

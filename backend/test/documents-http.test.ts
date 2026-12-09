@@ -38,6 +38,14 @@ test('HTTP documents enforce ownership, private content and upload cleanup', asy
       records.push(row);
       return row;
     },
+    async updateStatus() {
+      throw new Error('Unexpected review in document fixture');
+    },
+    async delete(id) {
+      const index = records.findIndex((row) => row.id === id);
+      assert.notEqual(index, -1);
+      return records.splice(index, 1)[0]!;
+    },
     async findById(id) {
       return records.find((row) => row.id === id) ?? null;
     },
@@ -50,7 +58,12 @@ test('HTTP documents enforce ownership, private content and upload cleanup', asy
     },
   } satisfies Pick<
     DocumentsRepository,
-    'create' | 'findById' | 'findMany' | 'countPending'
+    | 'create'
+    | 'findById'
+    | 'findMany'
+    | 'countPending'
+    | 'delete'
+    | 'updateStatus'
   >;
   const passwordHash = await bcrypt.hash('document-test-only', 4);
   const users = [employeeId, otherId].map((id, i) => ({
@@ -77,11 +90,7 @@ test('HTTP documents enforce ownership, private content and upload cleanup', asy
   const app = express();
   app.use(
     '/api/v1/documents',
-    createDocumentsRouter(
-      auth,
-      createDocumentsService(repo as DocumentsRepository),
-      directory,
-    ),
+    createDocumentsRouter(auth, createDocumentsService(repo), directory),
   );
   app.use(
     createApp(env, { prisma: unusedPrisma, authRepository: memory.repo }),
@@ -177,6 +186,31 @@ test('HTTP documents enforce ownership, private content and upload cleanup', asy
     );
     fs.unlinkSync(link);
     records[0].fileUrl = actualLocator;
+    const removable = await upload('%PDF-1.4\n%%EOF');
+    assert.equal(removable.status, 201);
+    const row = records.at(-1)!;
+    const stored = path.join(directory, path.basename(row.fileUrl));
+    const remove = () =>
+      fetch(`${base}/api/v1/documents/${row.id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${tokens[0].accessToken}` },
+      });
+    fs.renameSync(directory, directory + '.detached');
+    try {
+      assert.equal((await remove()).status, 503);
+      assert.equal(await repo.findById(row.id), row);
+    } finally {
+      fs.renameSync(directory + '.detached', directory);
+    }
+    fs.renameSync(stored, stored + '.fixture');
+    fs.mkdirSync(stored);
+    assert.equal((await remove()).status, 503);
+    assert.equal(await repo.findById(row.id), row);
+    fs.rmdirSync(stored);
+    fs.renameSync(stored + '.fixture', stored);
+    assert.equal((await remove()).status, 200);
+    assert.equal(fs.existsSync(stored), false);
+    assert.equal(await repo.findById(row.id), null);
     const originalCreate = repo.create;
     repo.create = async (input) => {
       await originalCreate(input);

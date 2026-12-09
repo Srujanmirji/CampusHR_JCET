@@ -14,6 +14,8 @@ export interface AuthUser {
   /** Linked employee record and its department; null for system accounts. */
   employeeId: string | null;
   departmentId: number | null;
+  /** Employee display name; absent for system accounts. */
+  name?: string;
 }
 
 export interface AuthSession {
@@ -76,7 +78,9 @@ const userSelect = {
       permissions: { select: { permission: { select: { key: true } } } },
     },
   },
-  employee: { select: { id: true, departmentId: true } },
+  employee: {
+    select: { id: true, departmentId: true, firstName: true, lastName: true },
+  },
 } as const;
 
 type SelectedUser = {
@@ -85,7 +89,12 @@ type SelectedUser = {
   status: AuthUser['status'];
   authVersion: number;
   role: { name: string; permissions: { permission: { key: string } }[] };
-  employee: { id: string; departmentId: number } | null;
+  employee: {
+    id: string;
+    departmentId: number;
+    firstName: string;
+    lastName: string;
+  } | null;
 };
 const toAuthUser = <T extends SelectedUser>({
   role,
@@ -97,6 +106,9 @@ const toAuthUser = <T extends SelectedUser>({
   permissions: role.permissions.map(({ permission }) => permission.key),
   employeeId: employee?.id ?? null,
   departmentId: employee?.departmentId ?? null,
+  ...(employee && {
+    name: `${employee.firstName} ${employee.lastName}`.trim(),
+  }),
 });
 
 export function createPrismaAuthRepository(
@@ -207,6 +219,7 @@ export function createPrismaAuthRepository(
         const changed = await tx.user.updateMany({
           where: {
             id: userId,
+            status: 'ACTIVE',
             ...(expected
               ? {
                   passwordHash: expected.passwordHash,
@@ -214,7 +227,7 @@ export function createPrismaAuthRepository(
                 }
               : {}),
           },
-          data: { passwordHash },
+          data: { passwordHash, authVersion: { increment: 1 } },
         });
         if (!changed.count)
           throw new HttpError(

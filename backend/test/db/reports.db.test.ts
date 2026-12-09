@@ -24,6 +24,7 @@ test('reports use recorded values, period spans and uncovered dated classes with
     const empty = await repo.getExecutiveSummary(dept.id);
     assert.equal(empty.headcount.total, 0);
     assert.equal(empty.attendance.todayRate, 0);
+    assert.deepEqual(empty.attendance.departmentAverages, []);
     assert.equal(empty.leave.monthlyLeaveDays, 0);
     assert.equal(empty.continuity.affectedClasses, 0);
     assert.equal(empty.continuity.classesCovered, 0);
@@ -163,6 +164,22 @@ test('reports use recorded values, period spans and uncovered dated classes with
     assert.equal(live.attendance.present, 0);
     assert.equal(live.attendance.absent, 0);
     assert.equal(live.workload.normalLoadPercentage, 0);
+    await p.employee.create({
+      data: {
+        employeeCode: 'RPT-002',
+        firstName: 'Unrecorded',
+        lastName: 'Teacher',
+        email: 'report-unrecorded@jcet.test',
+        departmentId: dept.id,
+        designationId: designation.id,
+        employmentType: 'PERMANENT',
+        joiningDate: new Date('2020-01-01Z'),
+      },
+    });
+    const report = await repo.getAttendanceReport({ departmentId: dept.id });
+    assert.equal(report.summary.totalEmployees, 2);
+    assert.equal(report.summary.averageRate, 50);
+    assert.equal(report.records[1]!.totalRecorded, 0);
   } finally {
     await p.substitution.deleteMany({
       where: { timetableEntry: { departmentId: dept.id } },

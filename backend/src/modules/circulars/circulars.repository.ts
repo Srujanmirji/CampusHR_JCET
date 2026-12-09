@@ -2,6 +2,7 @@ import type {
   CircularAudience,
   CircularCategory,
   CircularPriority,
+  Prisma,
   PrismaClient,
 } from '../../generated/prisma/client.js';
 
@@ -194,7 +195,7 @@ export function createCircularRepository(prisma: PrismaClient): CircularReposito
       const pageSize = filters.pageSize ?? 20;
       const skip = (page - 1) * pageSize;
 
-      const where: any = { isPublished: true };
+      const where: Prisma.CircularWhereInput = { isPublished: true };
 
       if (filters.category) where.category = filters.category;
       if (filters.priority) where.priority = filters.priority;
@@ -209,7 +210,7 @@ export function createCircularRepository(prisma: PrismaClient): CircularReposito
 
       // Audience scoping: if not admin, only show matching audience
       if (filters.userScope && !filters.userScope.isAdmin) {
-        const audienceConditions: any[] = [{ targetAudience: 'ALL' }];
+        const audienceConditions: Prisma.CircularWhereInput[] = [{ targetAudience: 'ALL' }];
 
         if (filters.userScope.isTeaching) {
           audienceConditions.push({ targetAudience: 'TEACHING_ONLY' });
@@ -325,7 +326,7 @@ export function createCircularRepository(prisma: PrismaClient): CircularReposito
     },
 
     async countEligibleAudience(targetAudience, targetDepartmentId) {
-      const where: any = { status: 'ACTIVE' };
+      const where: Prisma.UserWhereInput = { status: 'ACTIVE' };
       if (targetAudience === 'TEACHING_ONLY') {
         where.employee = { designation: { category: 'TEACHING' } };
       } else if (targetAudience === 'NON_TEACHING_ONLY') {

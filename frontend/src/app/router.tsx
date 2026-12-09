@@ -1,6 +1,5 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import LoginPage from '@/features/auth/pages/LoginPage';
-import AppShell from '@/layouts/AppShell';
 import NotFoundPage from '@/pages/NotFoundPage';
 
 // Each workspace page is a separate chunk, loaded on first visit.
@@ -16,7 +15,7 @@ export const router = createBrowserRouter([
     Component: LoginPage,
   },
   {
-    Component: AppShell,
+    lazy: page(() => import('@/layouts/AppShell')),
     children: [
       {
         path: '/dashboard',

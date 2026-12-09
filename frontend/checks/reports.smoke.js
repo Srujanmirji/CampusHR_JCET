@@ -136,11 +136,11 @@ try {
         .waitFor();
       assert.equal(
         await page.locator('.metric-value').nth(0).textContent(),
-        '0%',
+        '—',
       );
       assert.equal(
         await page.locator('.metric-value').nth(1).textContent(),
-        '0%',
+        '—',
       );
       assert.equal(
         await page.getByText('6 / 6 NBA & AICTE', { exact: true }).count(),
@@ -148,7 +148,12 @@ try {
       );
       const beforeRefresh = summaries;
       await page.getByRole('button', { name: 'Refresh dashboard' }).click();
-      await page.locator('.metrics-grid').waitFor();
+      await page.getByRole('button', { name: 'Refresh dashboard' }).waitFor();
+      await page.waitForFunction(
+        () =>
+          !document.querySelector('button[aria-label="Refresh dashboard"]')
+            ?.disabled,
+      );
       assert.ok(
         summaries > beforeRefresh,
         'Refresh dashboard must refetch live summaries',
@@ -173,7 +178,11 @@ try {
         fullPage: true,
       });
     }
-    const metric = page.locator('.metric-card').first();
+    const metric = page
+      .getByRole('link', {
+        name: /attendance today|department staff present|today.s attendance/i,
+      })
+      .first();
     await metric.focus();
     await page.keyboard.press('Enter');
     await page.waitForURL('**/attendance');

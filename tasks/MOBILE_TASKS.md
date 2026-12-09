@@ -1,6 +1,6 @@
 # Mobile Tasks
 
-Shared Android/iOS implementation checklist. Existing checkmarks do not imply native-device acceptance. Follow the [iOS delivery backlog](IOS_TASKS.md) for platform verification and release gates.
+This checklist tracks the native Android app. iPhone delivery is tracked under [FE-016](FRONTEND_TASKS.md#fe-016-iphone-pwa).
 
 ## MB-001 Setup
 
@@ -53,7 +53,7 @@ IOS-007 connects validated own/year-scoped records and HOD recommendations to th
 ## MB-007 Notifications
 
 - [x] Remote push implementation: private session-owned registration, durable sender/receipts, permission UI and safe taps (IOS-010)
-- [ ] Remote push acceptance on an approved signed iPhone build; actual APNs delivery remains unverified (IOS-010/012)
+- [ ] Verify Android remote push on a physical device with the staging API and Firebase credentials. Cover foreground, background, cold start, notification taps, logout and account switching.
 - [x] In-app: paged own inbox, shared unread count, confirmed read/read-all, authenticated live refresh and safe links (IOS-009)
 
 See [notification verification](../mobile/ios-docs/NOTIFICATIONS.md).
@@ -61,7 +61,7 @@ See [notification verification](../mobile/ios-docs/NOTIFICATIONS.md).
 ## MB-008 Profile
 
 - [x] Own employee record and allowed phone edit; session-aware password change (IOS-011)
-- [x] Own documents, native selection/transport, review status and protected preview (IOS-011); native iOS PDF/picker acceptance remains IOS-012/013
+- [x] Own documents, native selection/transport, review status and protected preview (IOS-011); verify the picker and PDF preview on Android in MB-010
 
 See [Profile evidence and limits](../mobile/ios-docs/PROFILE_AND_DOCUMENTS.md).
 
@@ -70,7 +70,7 @@ See [Profile evidence and limits](../mobile/ios-docs/PROFILE_AND_DOCUMENTS.md).
 - [x] Replace the local assignment demonstration with server-backed coverage (IOS-008)
 - [x] Read own dated duties from the server (Home and Timetable; IOS-005)
 - [x] HOD candidate selection, assignment and undo through the API
-- [x] Verify cross-account updates and conflict/unknown-outcome handling (IOS-008); physical cross-device testing remains IOS-013
+- [x] Verify cross-account updates and conflict/unknown-outcome handling (IOS-008); verify the HOD and recipient flows on Android in MB-010
 
 See [substitution integration](../mobile/ios-docs/SUBSTITUTION.md) for verification and remaining limits.
 
@@ -114,3 +114,9 @@ See [substitution integration](../mobile/ios-docs/SUBSTITUTION.md) for verificat
 - [x] Verify Railway staging HTTPS connectivity (`https://campushr-jcet-staging.up.railway.app/api/v1/health` HTTP 200, `/ready` HTTP 200, `/auth/me` HTTP 401, `POST /auth/login` HTTP 400) and release-mode demo fallback guard
 - [x] Build installable Android APK via EAS (`a68f84df-9a1b-4bb6-a431-36cec8a75c54`, `version` `0.1.0`, `versionCode` `7`, `staging-apk`)
 - [ ] Physical Android device verification (launcher icon, splash screen, login/logout, role dashboards, workflows, deep links, documents, push notifications)
+
+## MB-015 Android release
+
+- [ ] Build the staging APK from the release candidate and install it on a physical Android device.
+- [ ] Verify sign-in, account switching, timetable, attendance, leave, notifications, and document upload and preview with the applicable roles.
+- [ ] Verify TalkBack, large text and primary touch targets. Record device, Android version, build and API versions, and any release-blocking defects.

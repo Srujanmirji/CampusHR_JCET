@@ -6,11 +6,11 @@ Two teams share one API and one database:
   (`zeeshanmadras`): the web app and the API every module needs, including
   the endpoints the mobile app calls.
 - **Mobile team** — Pranav Angadi (`pranavangadi`) and Arihant Hangal: the
-  faculty and staff mobile app (`mobile/`).
+  native Android app for faculty and staff (`mobile/`).
 
 Each person owns whole modules, so two people rarely edit the same files.
 Task IDs refer to `BACKEND_TASKS.md`, `FRONTEND_TASKS.md` and
-`MOBILE_TASKS.md`. iOS delivery is tracked in [`IOS_TASKS.md`](IOS_TASKS.md), with setup and acceptance guidance in the [iOS documentation](../mobile/ios-docs/README.md).
+`MOBILE_TASKS.md`. The website team tracks iPhone PWA delivery in [FE-016](FRONTEND_TASKS.md#fe-016-iphone-pwa).
 
 Already done: sign-in (email or employee ID), role permissions, employees,
 departments, the web app shell and design system, and the mobile app

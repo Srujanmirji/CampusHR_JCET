@@ -289,153 +289,165 @@ export function createLeavePolicyService(
         throw invalid('effectiveTo date cannot be earlier than effectiveFrom date');
       }
 
-      // Check duplicate or overlapping effective date range in same scope
-      const policies = await policyRepo.findPolicies({
-        code: input.code,
-        policyYear: input.policyYear,
-        employeeCategory: input.employeeCategory,
-      });
-      const sameScope = policies.filter(
-        (p) =>
-          (p.departmentId ?? null) === (input.departmentId ?? null) &&
-          (p.policyGroupId ?? null) === (input.policyGroupId ?? null),
-      );
-      const overlapping = sameScope.find(
-        (p) => p.active && rangesOverlap(newFrom, newTo, p.effectiveFrom, p.effectiveTo),
-      );
-      if (overlapping) {
-        throw new HttpError(
-          409,
-          'DUPLICATE_POLICY',
-          `Policy for code ${input.code} already exists or has overlapping effective dates for year ${input.policyYear}, category ${input.employeeCategory}${input.policyGroupId ? ` and group ${input.policyGroupId}` : ''}`,
-        );
-      }
-
-      const maxVersion = sameScope.reduce((max, p) => Math.max(max, p.version ?? 1), 0);
-      const nextVersion = maxVersion + 1;
-
-      return policyRepo.createPolicy({
-        code: input.code,
-        name: input.name,
-        description: input.description ?? null,
-        policyYear: input.policyYear,
-        employeeCategory: input.employeeCategory,
-        appliesToAllCategories: input.appliesToAllCategories ?? false,
-        employmentType: input.employmentType ?? null,
-        departmentId: input.departmentId ?? null,
-        policyGroupId: input.policyGroupId ?? null,
-        approvalStatus: input.approvalStatus ?? 'AWAITING_APPROVAL',
-        leaveTypeId: input.leaveTypeId ?? null,
-        annualEntitlement: input.annualEntitlement ?? null,
-        entitlementUnit: input.entitlementUnit ?? 'DAYS',
-        carryForwardAllowed: input.carryForwardAllowed ?? false,
-        carryForwardLimit: input.carryForwardLimit ?? null,
-        carryForwardExpiryMonths: input.carryForwardExpiryMonths ?? null,
-        lapseAtYearEnd: input.lapseAtYearEnd ?? true,
-        halfDayAllowed: input.halfDayAllowed ?? false,
-        minimumNoticeDays: input.minimumNoticeDays ?? 0,
-        maximumConsecutiveDays: input.maximumConsecutiveDays ?? null,
-        minimumServiceDays: input.minimumServiceDays ?? null,
-        attachmentRequired: input.attachmentRequired ?? false,
-        attachmentRequiredAfterDays: input.attachmentRequiredAfterDays ?? null,
-        reasonRequired: input.reasonRequired ?? true,
-        attendanceStatus: input.attendanceStatus ?? 'ON_LEAVE',
-        affectsTimetable: input.affectsTimetable ?? true,
-        requiresAcademicCoverage: input.requiresAcademicCoverage ?? true,
-        requiresOperationalCoverage: input.requiresOperationalCoverage ?? false,
-        reservePendingBalance: input.reservePendingBalance ?? true,
-        approvalPolicyKey: input.approvalPolicyKey ?? 'STANDARD',
-        calendarPolicyKey: input.calendarPolicyKey ?? 'INSTITUTION_CALENDAR',
-        version: nextVersion,
-        active: input.active ?? true,
-        effectiveFrom: newFrom,
-        effectiveTo: newTo,
-      });
-    },
-
-    async updatePolicy(access: Access, id: string, input: UpdateLeavePolicyInput) {
-      assertManage(access);
-      const existing = await policyRepo.findPolicyById(id);
-      if (!existing) throw notFound('Leave policy not found');
-
-      const nextFrom = input.effectiveFrom
-        ? new Date(`${input.effectiveFrom}T00:00:00Z`)
-        : existing.effectiveFrom;
-      const nextTo =
-        input.effectiveTo !== undefined
-          ? input.effectiveTo
-            ? new Date(`${input.effectiveTo}T00:00:00Z`)
-            : null
-          : existing.effectiveTo;
-
-      if (nextTo && nextTo < nextFrom) {
-        throw invalid('effectiveTo date cannot be earlier than effectiveFrom date');
-      }
-
-      const nextGroupId =
-        input.policyGroupId !== undefined ? input.policyGroupId : existing.policyGroupId;
-      const nextActive = input.active !== undefined ? input.active : existing.active;
-
-      if (nextActive) {
-        const siblings = await policyRepo.findPolicies({
-          code: existing.code,
-          policyYear: existing.policyYear,
-          employeeCategory: existing.employeeCategory,
+      return policyRepo.writePolicy(async (transaction) => {
+        // Check duplicate or overlapping effective date range in same scope
+        const policies = await transaction.findPolicies({
+          code: input.code,
+          policyYear: input.policyYear,
+          employeeCategory: input.employeeCategory,
         });
-        const overlapping = siblings.find(
+        const sameScope = policies.filter(
           (p) =>
-            p.id !== id &&
-            p.active &&
-            (p.departmentId ?? null) === (existing.departmentId ?? null) &&
-            (p.policyGroupId ?? null) === (nextGroupId ?? null) &&
-            rangesOverlap(nextFrom, nextTo, p.effectiveFrom, p.effectiveTo),
+            (p.departmentId ?? null) === (input.departmentId ?? null) &&
+            (p.policyGroupId ?? null) === (input.policyGroupId ?? null),
+        );
+        const overlapping = sameScope.find(
+          (p) => p.active && rangesOverlap(newFrom, newTo, p.effectiveFrom, p.effectiveTo),
         );
         if (overlapping) {
           throw new HttpError(
             409,
             'DUPLICATE_POLICY',
-            `Updated effective dates overlap with another active policy version for ${existing.code} in ${existing.policyYear}`,
+            `Policy for code ${input.code} already exists or has overlapping effective dates for year ${input.policyYear}, category ${input.employeeCategory}${input.policyGroupId ? ` and group ${input.policyGroupId}` : ''}`,
           );
         }
-      }
 
-      const updateData: Parameters<typeof policyRepo.updatePolicy>[1] = {
-        version: (existing.version ?? 1) + 1,
-      };
-      if (input.name !== undefined) updateData.name = input.name;
-      if (input.description !== undefined) updateData.description = input.description;
-      if (input.policyGroupId !== undefined) updateData.policyGroupId = input.policyGroupId;
-      if (input.approvalStatus !== undefined) updateData.approvalStatus = input.approvalStatus;
-      if (input.annualEntitlement !== undefined) updateData.annualEntitlement = input.annualEntitlement;
-      if (input.carryForwardAllowed !== undefined) updateData.carryForwardAllowed = input.carryForwardAllowed;
-      if (input.carryForwardLimit !== undefined) updateData.carryForwardLimit = input.carryForwardLimit;
-      if (input.carryForwardExpiryMonths !== undefined) updateData.carryForwardExpiryMonths = input.carryForwardExpiryMonths;
-      if (input.lapseAtYearEnd !== undefined) updateData.lapseAtYearEnd = input.lapseAtYearEnd;
-      if (input.halfDayAllowed !== undefined) updateData.halfDayAllowed = input.halfDayAllowed;
-      if (input.minimumNoticeDays !== undefined) updateData.minimumNoticeDays = input.minimumNoticeDays;
-      if (input.maximumConsecutiveDays !== undefined) updateData.maximumConsecutiveDays = input.maximumConsecutiveDays;
-      if (input.minimumServiceDays !== undefined) updateData.minimumServiceDays = input.minimumServiceDays;
-      if (input.attachmentRequired !== undefined) updateData.attachmentRequired = input.attachmentRequired;
-      if (input.attachmentRequiredAfterDays !== undefined) updateData.attachmentRequiredAfterDays = input.attachmentRequiredAfterDays;
-      if (input.reasonRequired !== undefined) updateData.reasonRequired = input.reasonRequired;
-      if (input.attendanceStatus !== undefined) updateData.attendanceStatus = input.attendanceStatus;
-      if (input.affectsTimetable !== undefined) updateData.affectsTimetable = input.affectsTimetable;
-      if (input.requiresAcademicCoverage !== undefined) updateData.requiresAcademicCoverage = input.requiresAcademicCoverage;
-      if (input.requiresOperationalCoverage !== undefined) updateData.requiresOperationalCoverage = input.requiresOperationalCoverage;
-      if (input.reservePendingBalance !== undefined) updateData.reservePendingBalance = input.reservePendingBalance;
-      if (input.approvalPolicyKey !== undefined) updateData.approvalPolicyKey = input.approvalPolicyKey;
-      if (input.active !== undefined) updateData.active = input.active;
-      if (input.effectiveFrom) updateData.effectiveFrom = nextFrom;
-      if (input.effectiveTo !== undefined) updateData.effectiveTo = nextTo;
+        const maxVersion = sameScope.reduce((max, p) => Math.max(max, p.version ?? 1), 0);
+        const nextVersion = maxVersion + 1;
 
-      return policyRepo.updatePolicy(id, updateData);
+        return transaction.createPolicy({
+          code: input.code,
+          name: input.name,
+          description: input.description ?? null,
+          policyYear: input.policyYear,
+          employeeCategory: input.employeeCategory,
+          appliesToAllCategories: input.appliesToAllCategories ?? false,
+          employmentType: input.employmentType ?? null,
+          departmentId: input.departmentId ?? null,
+          policyGroupId: input.policyGroupId ?? null,
+          approvalStatus: input.approvalStatus ?? 'AWAITING_APPROVAL',
+          leaveTypeId: input.leaveTypeId ?? null,
+          annualEntitlement: input.annualEntitlement ?? null,
+          entitlementUnit: input.entitlementUnit ?? 'DAYS',
+          carryForwardAllowed: input.carryForwardAllowed ?? false,
+          carryForwardLimit: input.carryForwardLimit ?? null,
+          carryForwardExpiryMonths: input.carryForwardExpiryMonths ?? null,
+          lapseAtYearEnd: input.lapseAtYearEnd ?? true,
+          halfDayAllowed: input.halfDayAllowed ?? false,
+          minimumNoticeDays: input.minimumNoticeDays ?? 0,
+          maximumConsecutiveDays: input.maximumConsecutiveDays ?? null,
+          minimumServiceDays: input.minimumServiceDays ?? null,
+          attachmentRequired: input.attachmentRequired ?? false,
+          attachmentRequiredAfterDays: input.attachmentRequiredAfterDays ?? null,
+          reasonRequired: input.reasonRequired ?? true,
+          attendanceStatus: input.attendanceStatus ?? 'ON_LEAVE',
+          affectsTimetable: input.affectsTimetable ?? true,
+          requiresAcademicCoverage: input.requiresAcademicCoverage ?? true,
+          requiresOperationalCoverage: input.requiresOperationalCoverage ?? false,
+          reservePendingBalance: input.reservePendingBalance ?? true,
+          approvalPolicyKey: input.approvalPolicyKey ?? 'STANDARD',
+          calendarPolicyKey: input.calendarPolicyKey ?? 'INSTITUTION_CALENDAR',
+          version: nextVersion,
+          active: input.active ?? true,
+          effectiveFrom: newFrom,
+          effectiveTo: newTo,
+        });
+      });
+    },
+
+    async updatePolicy(access: Access, id: string, input: UpdateLeavePolicyInput) {
+      assertManage(access);
+      return policyRepo.writePolicy(async (transaction) => {
+        const existing = await transaction.findPolicyById(id);
+        if (!existing) throw notFound('Leave policy not found');
+
+        const nextFrom = input.effectiveFrom
+          ? new Date(`${input.effectiveFrom}T00:00:00Z`)
+          : existing.effectiveFrom;
+        const nextTo =
+          input.effectiveTo !== undefined
+            ? input.effectiveTo
+              ? new Date(`${input.effectiveTo}T00:00:00Z`)
+              : null
+            : existing.effectiveTo;
+
+        if (nextTo && nextTo < nextFrom) {
+          throw invalid('effectiveTo date cannot be earlier than effectiveFrom date');
+        }
+
+        const nextGroupId =
+          input.policyGroupId !== undefined ? input.policyGroupId : existing.policyGroupId;
+        const nextActive = input.active !== undefined ? input.active : existing.active;
+
+        const siblings = await transaction.findPolicies({
+          code: existing.code,
+          policyYear: existing.policyYear,
+          employeeCategory: existing.employeeCategory,
+        });
+        const sameScope = siblings.filter(
+          (p) =>
+            (p.departmentId ?? null) === (existing.departmentId ?? null) &&
+            (p.policyGroupId ?? null) === (nextGroupId ?? null),
+        );
+        if (nextActive) {
+          const overlapping = sameScope.find(
+            (p) =>
+              p.id !== id &&
+              p.active &&
+              rangesOverlap(nextFrom, nextTo, p.effectiveFrom, p.effectiveTo),
+          );
+          if (overlapping) {
+            throw new HttpError(
+              409,
+              'DUPLICATE_POLICY',
+              `Updated effective dates overlap with another active policy version for ${existing.code} in ${existing.policyYear}`,
+            );
+          }
+        }
+
+        const updateData: Parameters<typeof transaction.updatePolicy>[1] = {
+          version: sameScope.reduce(
+            (max, policy) => Math.max(max, policy.version ?? 1),
+            existing.version ?? 1,
+          ) + 1,
+        };
+        if (input.name !== undefined) updateData.name = input.name;
+        if (input.description !== undefined) updateData.description = input.description;
+        if (input.policyGroupId !== undefined) updateData.policyGroupId = input.policyGroupId;
+        if (input.approvalStatus !== undefined) updateData.approvalStatus = input.approvalStatus;
+        if (input.annualEntitlement !== undefined) updateData.annualEntitlement = input.annualEntitlement;
+        if (input.carryForwardAllowed !== undefined) updateData.carryForwardAllowed = input.carryForwardAllowed;
+        if (input.carryForwardLimit !== undefined) updateData.carryForwardLimit = input.carryForwardLimit;
+        if (input.carryForwardExpiryMonths !== undefined) updateData.carryForwardExpiryMonths = input.carryForwardExpiryMonths;
+        if (input.lapseAtYearEnd !== undefined) updateData.lapseAtYearEnd = input.lapseAtYearEnd;
+        if (input.halfDayAllowed !== undefined) updateData.halfDayAllowed = input.halfDayAllowed;
+        if (input.minimumNoticeDays !== undefined) updateData.minimumNoticeDays = input.minimumNoticeDays;
+        if (input.maximumConsecutiveDays !== undefined) updateData.maximumConsecutiveDays = input.maximumConsecutiveDays;
+        if (input.minimumServiceDays !== undefined) updateData.minimumServiceDays = input.minimumServiceDays;
+        if (input.attachmentRequired !== undefined) updateData.attachmentRequired = input.attachmentRequired;
+        if (input.attachmentRequiredAfterDays !== undefined) updateData.attachmentRequiredAfterDays = input.attachmentRequiredAfterDays;
+        if (input.reasonRequired !== undefined) updateData.reasonRequired = input.reasonRequired;
+        if (input.attendanceStatus !== undefined) updateData.attendanceStatus = input.attendanceStatus;
+        if (input.affectsTimetable !== undefined) updateData.affectsTimetable = input.affectsTimetable;
+        if (input.requiresAcademicCoverage !== undefined) updateData.requiresAcademicCoverage = input.requiresAcademicCoverage;
+        if (input.requiresOperationalCoverage !== undefined) updateData.requiresOperationalCoverage = input.requiresOperationalCoverage;
+        if (input.reservePendingBalance !== undefined) updateData.reservePendingBalance = input.reservePendingBalance;
+        if (input.approvalPolicyKey !== undefined) updateData.approvalPolicyKey = input.approvalPolicyKey;
+        if (input.active !== undefined) updateData.active = input.active;
+        if (input.effectiveFrom) updateData.effectiveFrom = nextFrom;
+        if (input.effectiveTo !== undefined) updateData.effectiveTo = nextTo;
+
+        return transaction.updatePolicy(id, updateData);
+      });
     },
 
     async deletePolicy(access: Access, id: string) {
       assertManage(access);
-      const existing = await policyRepo.findPolicyById(id);
-      if (!existing) throw notFound('Leave policy not found');
-      return policyRepo.deletePolicy(id);
+      return policyRepo.writePolicy(async (transaction) => {
+        const existing = await transaction.findPolicyById(id);
+        if (!existing) throw notFound('Leave policy not found');
+        return transaction.deletePolicy(id);
+      });
     },
 
     async getEmployee(employeeId: string) {
