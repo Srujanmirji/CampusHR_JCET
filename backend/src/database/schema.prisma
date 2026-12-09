@@ -45,37 +45,37 @@ enum UserStatus {
 }
 
 model User {
-  id                    String           @id @default(uuid()) @db.Uuid
+  id                       String                   @id @default(uuid()) @db.Uuid
   // Stored lowercase; lookups lowercase their input.
-  email                 String           @unique
-  passwordHash          String           @map("password_hash")
-  authVersion           Int              @default(0) @map("auth_version")
-  roleId                Int              @map("role_id")
-  role                  Role             @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  email                    String                   @unique
+  passwordHash             String                   @map("password_hash")
+  authVersion              Int                      @default(0) @map("auth_version")
+  roleId                   Int                      @map("role_id")
+  role                     Role                     @relation(fields: [roleId], references: [id], onDelete: Restrict)
   // Staff accounts link to their employee record; the Super Admin system
   // account has none.
-  employeeId            String?          @unique @map("employee_id") @db.Uuid
-  employee              Employee?        @relation(fields: [employeeId], references: [id], onDelete: SetNull)
-  status                UserStatus       @default(ACTIVE)
-  lastLoginAt           DateTime?        @map("last_login_at")
-  leaveDecisions        LeaveDecision[]
-  substitutionsAssigned Substitution[]
-  notifications         Notification[]
-  attendanceReviewed    AttendanceCorrection[] @relation("AttendanceReviewed")
-  documentsReviewed     Document[]             @relation("DocumentReviewed")
-  circularsAuthored     Circular[]             @relation("CircularAuthor")
-  circularReceipts      CircularReadReceipt[]
-  workAssignedBy        WorkAssignment[]       @relation("WorkAssignedBy")
-  issuedAppointmentLetters OnboardingCandidate[] @relation("AppointmentLetterIssuer")
-  onDutyHodReviews      OnDutyRequest[]        @relation("OnDutyHodReview")
-  onDutyFinalApprovals  OnDutyRequest[]        @relation("OnDutyFinalApproval")
-  calendarDaysCreated   CalendarDay[]          @relation("CalendarDayCreatedBy")
-  balanceAdjustmentsMade LeaveBalanceAdjustment[] @relation("BalanceAdjuster")
-  createdAt             DateTime         @default(now()) @map("created_at")
-  updatedAt             DateTime         @updatedAt @map("updated_at")
-  passwordResets        PasswordResetChallenge[]
-  sessions              RefreshSession[]
-  pushDevices           PushDevice[]
+  employeeId               String?                  @unique @map("employee_id") @db.Uuid
+  employee                 Employee?                @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  status                   UserStatus               @default(ACTIVE)
+  lastLoginAt              DateTime?                @map("last_login_at")
+  leaveDecisions           LeaveDecision[]
+  substitutionsAssigned    Substitution[]
+  notifications            Notification[]
+  attendanceReviewed       AttendanceCorrection[]   @relation("AttendanceReviewed")
+  documentsReviewed        Document[]               @relation("DocumentReviewed")
+  circularsAuthored        Circular[]               @relation("CircularAuthor")
+  circularReceipts         CircularReadReceipt[]
+  workAssignedBy           WorkAssignment[]         @relation("WorkAssignedBy")
+  issuedAppointmentLetters OnboardingCandidate[]    @relation("AppointmentLetterIssuer")
+  onDutyHodReviews         OnDutyRequest[]          @relation("OnDutyHodReview")
+  onDutyFinalApprovals     OnDutyRequest[]          @relation("OnDutyFinalApproval")
+  calendarDaysCreated      CalendarDay[]            @relation("CalendarDayCreatedBy")
+  balanceAdjustmentsMade   LeaveBalanceAdjustment[] @relation("BalanceAdjuster")
+  createdAt                DateTime                 @default(now()) @map("created_at")
+  updatedAt                DateTime                 @updatedAt @map("updated_at")
+  passwordResets           PasswordResetChallenge[]
+  sessions                 RefreshSession[]
+  pushDevices              PushDevice[]
 
   @@map("users")
 }
@@ -127,76 +127,78 @@ enum EmployeeStatus {
 }
 
 model Department {
-  id            Int              @id @default(autoincrement())
+  id                   Int                   @id @default(autoincrement())
   // Short code used in employee IDs, e.g. CSE in JCET-CSE-021.
-  code          String           @unique
-  name          String           @unique
-  hodEmployeeId String?          @unique @map("hod_employee_id") @db.Uuid
-  hod           Employee?        @relation("DepartmentHod", fields: [hodEmployeeId], references: [id], onDelete: SetNull)
-  employees     Employee[]       @relation("DepartmentEmployees")
-  subjects      Subject[]
-  timetable     TimetableEntry[]
-  leaveRequests LeaveRequest[]
-  circulars     Circular[]       @relation("DepartmentCirculars")
+  code                 String                @unique
+  name                 String                @unique
+  hodEmployeeId        String?               @unique @map("hod_employee_id") @db.Uuid
+  hod                  Employee?             @relation("DepartmentHod", fields: [hodEmployeeId], references: [id], onDelete: SetNull)
+  employees            Employee[]            @relation("DepartmentEmployees")
+  subjects             Subject[]
+  timetable            TimetableEntry[]
+  leaveRequests        LeaveRequest[]
+  circulars            Circular[]            @relation("DepartmentCirculars")
   onboardingCandidates OnboardingCandidate[]
-  calendarDays  CalendarDay[]    @relation("DepartmentCalendarDays")
-  leavePolicies LeavePolicy[]    @relation("DepartmentLeavePolicies")
-  createdAt     DateTime         @default(now()) @map("created_at")
-  updatedAt     DateTime         @updatedAt @map("updated_at")
+  calendarDays         CalendarDay[]         @relation("DepartmentCalendarDays")
+  leavePolicies        LeavePolicy[]         @relation("DepartmentLeavePolicies")
+  createdAt            DateTime              @default(now()) @map("created_at")
+  updatedAt            DateTime              @updatedAt @map("updated_at")
 
   @@map("departments")
 }
 
 model Designation {
-  id        Int                @id @default(autoincrement())
-  name      String             @unique
+  id                   Int                   @id @default(autoincrement())
+  name                 String                @unique
   // Lower is more senior.
-  level     Int
-  category  StaffCategory
-  employees Employee[]
-  workload  WorkloadThreshold?
+  level                Int
+  category             StaffCategory
+  employees            Employee[]
+  workload             WorkloadThreshold?
   onboardingCandidates OnboardingCandidate[]
 
   @@map("designations")
 }
 
 model Employee {
-  id              String           @id @default(uuid()) @db.Uuid
+  id                    String                   @id @default(uuid()) @db.Uuid
   // College employee ID, stored uppercase, e.g. JCET-CSE-021.
-  employeeCode    String           @unique @map("employee_code")
-  firstName       String           @map("first_name")
-  lastName        String           @map("last_name")
+  employeeCode          String                   @unique @map("employee_code")
+  firstName             String                   @map("first_name")
+  lastName              String                   @map("last_name")
   // Stored lowercase.
-  email           String           @unique
-  phone           String?
-  departmentId    Int              @map("department_id")
-  department      Department       @relation("DepartmentEmployees", fields: [departmentId], references: [id], onDelete: Restrict)
-  designationId   Int              @map("designation_id")
-  designation     Designation      @relation(fields: [designationId], references: [id], onDelete: Restrict)
-  employmentType  EmploymentType   @map("employment_type")
-  joiningDate     DateTime         @map("joining_date") @db.Date
-  status          EmployeeStatus   @default(ACTIVE)
-  qualification   String?
-  specialization  String?
-  experienceYears Int?             @map("experience_years")
-  createdAt       DateTime         @default(now()) @map("created_at")
-  updatedAt       DateTime         @updatedAt @map("updated_at")
-  user            User?
-  headOf          Department?      @relation("DepartmentHod")
-  timetable       TimetableEntry[]
+  email                 String                   @unique
+  phone                 String?
+  departmentId          Int                      @map("department_id")
+  department            Department               @relation("DepartmentEmployees", fields: [departmentId], references: [id], onDelete: Restrict)
+  designationId         Int                      @map("designation_id")
+  designation           Designation              @relation(fields: [designationId], references: [id], onDelete: Restrict)
+  employmentType        EmploymentType           @map("employment_type")
+  joiningDate           DateTime                 @map("joining_date") @db.Date
+  status                EmployeeStatus           @default(ACTIVE)
+  qualification         String?
+  specialization        String?
+  experienceYears       Int?                     @map("experience_years")
+  createdAt             DateTime                 @default(now()) @map("created_at")
+  updatedAt             DateTime                 @updatedAt @map("updated_at")
+  user                  User?
+  headOf                Department?              @relation("DepartmentHod")
+  timetable             TimetableEntry[]
   leaveRequests         LeaveRequest[]
   substitutions         Substitution[]
   attendance            Attendance[]
   attendanceCorrections AttendanceCorrection[]
   documents             Document[]
-  examDuties            ExamDuty[]             @relation("ExamDutyFaculty")
-  examDutySwapTarget    ExamDuty[]             @relation("ExamDutySwapTarget")
-  workAssignedTo        WorkAssignment[]       @relation("WorkAssignedTo")
-  onboardingRecord      OnboardingCandidate?   @relation("OnboardedCandidate")
+  examDuties            ExamDuty[]               @relation("ExamDutyFaculty")
+  examDutySwapTarget    ExamDuty[]               @relation("ExamDutySwapTarget")
+  workAssignedTo        WorkAssignment[]         @relation("WorkAssignedTo")
+  onboardingRecord      OnboardingCandidate?     @relation("OnboardedCandidate")
   onDutyRequests        OnDutyRequest[]
   balanceAdjustments    LeaveBalanceAdjustment[] @relation("EmployeeBalanceAdjustments")
-  policyGroupId         String?                @map("policy_group_id") @db.Uuid
-  policyGroup           EmployeePolicyGroup?   @relation("EmployeeToPolicyGroup", fields: [policyGroupId], references: [id], onDelete: SetNull)
+  qualifications        EmployeeQualification[]
+  publications          Publication[]
+  policyGroupId         String?                  @map("policy_group_id") @db.Uuid
+  policyGroup           EmployeePolicyGroup?     @relation("EmployeeToPolicyGroup", fields: [policyGroupId], references: [id], onDelete: SetNull)
 
   @@index([departmentId])
   @@index([status])
@@ -273,8 +275,8 @@ model Subject {
 }
 
 model Room {
-  id      Int              @id @default(autoincrement())
-  name    String           @unique
+  id         Int              @id @default(autoincrement())
+  name       String           @unique
   kind       RoomKind
   entries    TimetableEntry[]
   examDuties ExamDuty[]
@@ -332,22 +334,22 @@ model WorkloadThreshold {
 // Day counts are multiples of 0.5, which a float holds exactly.
 
 model LeaveType {
-  id              Int            @id @default(autoincrement())
+  id              Int                      @id @default(autoincrement())
   // Short code, stored uppercase, e.g. CL.
-  code            String         @unique
-  name            String         @unique
+  code            String                   @unique
+  name            String                   @unique
   // Days per calendar year; null means no limit (e.g. loss of pay).
-  yearlyQuota     Float?         @map("yearly_quota")
-  allowHalfDay    Boolean        @default(false) @map("allow_half_day")
+  yearlyQuota     Float?                   @map("yearly_quota")
+  allowHalfDay    Boolean                  @default(false) @map("allow_half_day")
   // Most unused days that move into the next year; 0 means none.
-  carryForwardMax Float          @default(0) @map("carry_forward_max")
+  carryForwardMax Float                    @default(0) @map("carry_forward_max")
   // Retired types stay for history but take no new requests.
-  active          Boolean        @default(true)
+  active          Boolean                  @default(true)
   requests        LeaveRequest[]
-  policies        LeavePolicy[]  @relation("LeaveTypePolicies")
+  policies        LeavePolicy[]            @relation("LeaveTypePolicies")
   adjustments     LeaveBalanceAdjustment[] @relation("LeaveTypeAdjustments")
-  createdAt       DateTime       @default(now()) @map("created_at")
-  updatedAt       DateTime       @updatedAt @map("updated_at")
+  createdAt       DateTime                 @default(now()) @map("created_at")
+  updatedAt       DateTime                 @updatedAt @map("updated_at")
 
   @@map("leave_types")
 }
@@ -369,45 +371,45 @@ enum HalfDaySession {
 }
 
 model LeaveRequest {
-  id            String          @id @default(uuid()) @db.Uuid
-  employeeId    String          @map("employee_id") @db.Uuid
-  employee      Employee        @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  id                      String          @id @default(uuid()) @db.Uuid
+  employeeId              String          @map("employee_id") @db.Uuid
+  employee                Employee        @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   // The applicant's department when they applied; scopes HOD access.
-  departmentId  Int             @map("department_id")
-  department    Department      @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  leaveTypeId   Int             @map("leave_type_id")
-  leaveType     LeaveType       @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
-  startDate     DateTime        @map("start_date") @db.Date
-  endDate       DateTime        @map("end_date") @db.Date
+  departmentId            Int             @map("department_id")
+  department              Department      @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  leaveTypeId             Int             @map("leave_type_id")
+  leaveType               LeaveType       @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  startDate               DateTime        @map("start_date") @db.Date
+  endDate                 DateTime        @map("end_date") @db.Date
   // Set for a half-day request (one date only).
-  halfDay       HalfDaySession? @map("half_day")
+  halfDay                 HalfDaySession? @map("half_day")
   // Working days taken (Sundays excluded).
-  days          Float
-  reason        String
-  status        LeaveStatus     @default(PENDING)
+  days                    Float
+  reason                  String
+  status                  LeaveStatus     @default(PENDING)
   // Approver roles in order, fixed when the request is made.
-  approverRoles String[]        @map("approver_roles")
+  approverRoles           String[]        @map("approver_roles")
   // Role that acts next; null once the request is decided or cancelled.
-  pendingRole   String?         @map("pending_role")
-  policyId      String?         @map("policy_id") @db.Uuid
-  policy        LeavePolicy?    @relation(fields: [policyId], references: [id], onDelete: SetNull)
-  policyVersion Int?            @map("policy_version")
-  policySnapshot Json?          @map("policy_snapshot")
-  dutyType      String?         @map("duty_type")
-  organisation  String?
-  location      String?
-  referenceNumber String?       @map("reference_number")
-  attachmentName String?        @map("attachment_name")
-  attachmentUrl String?         @map("attachment_url")
-  restrictedHolidayId String?   @map("restricted_holiday_id")
-  vacationPeriodId String?      @map("vacation_period_id")
-  coverageRequired Boolean      @default(false) @map("coverage_required")
-  operationalCoverageRole String? @map("operational_coverage_role")
-  operationalCoverageNote String? @map("operational_coverage_note")
-  decisions     LeaveDecision[]
-  substitutions Substitution[]
-  createdAt     DateTime        @default(now()) @map("created_at")
-  updatedAt     DateTime        @updatedAt @map("updated_at")
+  pendingRole             String?         @map("pending_role")
+  policyId                String?         @map("policy_id") @db.Uuid
+  policy                  LeavePolicy?    @relation(fields: [policyId], references: [id], onDelete: SetNull)
+  policyVersion           Int?            @map("policy_version")
+  policySnapshot          Json?           @map("policy_snapshot")
+  dutyType                String?         @map("duty_type")
+  organisation            String?
+  location                String?
+  referenceNumber         String?         @map("reference_number")
+  attachmentName          String?         @map("attachment_name")
+  attachmentUrl           String?         @map("attachment_url")
+  restrictedHolidayId     String?         @map("restricted_holiday_id")
+  vacationPeriodId        String?         @map("vacation_period_id")
+  coverageRequired        Boolean         @default(false) @map("coverage_required")
+  operationalCoverageRole String?         @map("operational_coverage_role")
+  operationalCoverageNote String?         @map("operational_coverage_note")
+  decisions               LeaveDecision[]
+  substitutions           Substitution[]
+  createdAt               DateTime        @default(now()) @map("created_at")
+  updatedAt               DateTime        @updatedAt @map("updated_at")
 
   @@index([employeeId, startDate])
   @@index([status, pendingRole, departmentId])
@@ -470,17 +472,17 @@ model Substitution {
 // In-app notifications (features/NOTIFICATIONS.md), one row per recipient.
 model Notification {
   pushDeliveries PushDelivery[]
-  id        String    @id @default(uuid()) @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             String         @id @default(uuid()) @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   // What happened, e.g. leave.submitted; lets clients pick an icon.
-  kind      String
-  title     String
-  body      String
+  kind           String
+  title          String
+  body           String
   // In-app path to open, e.g. /leave?request=…
-  link      String?
-  readAt    DateTime? @map("read_at")
-  createdAt DateTime  @default(now()) @map("created_at")
+  link           String?
+  readAt         DateTime?      @map("read_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
 
   @@index([userId, createdAt])
   @@index([userId, readAt])
@@ -620,34 +622,33 @@ model Document {
   @@map("documents")
 }
 
-
-
-
 model PushDevice {
-  id        String @id @default(uuid()) @db.Uuid
-  token     String @unique @db.VarChar(256)
-  userId    String @map("user_id") @db.Uuid
-  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sessionId String @unique @map("session_id") @db.Uuid
-  session   RefreshSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  platform  String @db.VarChar(7)
-  projectId String @map("project_id") @db.Uuid
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id         String         @id @default(uuid()) @db.Uuid
+  token      String         @unique @db.VarChar(256)
+  userId     String         @map("user_id") @db.Uuid
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId  String         @unique @map("session_id") @db.Uuid
+  session    RefreshSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  platform   String         @db.VarChar(7)
+  projectId  String         @map("project_id") @db.Uuid
+  updatedAt  DateTime       @updatedAt @map("updated_at")
   deliveries PushDelivery[]
+
   @@index([userId])
   @@map("push_devices")
 }
 
 model PushDelivery {
-  id             String @id @default(uuid()) @db.Uuid
-  notificationId String @map("notification_id") @db.Uuid
+  id             String       @id @default(uuid()) @db.Uuid
+  notificationId String       @map("notification_id") @db.Uuid
   notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
-  deviceId       String @map("device_id") @db.Uuid
-  device         PushDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  attempts       Int @default(0)
-  nextAttemptAt  DateTime @default(now()) @map("next_attempt_at")
-  ticketId       String? @map("ticket_id")
-  createdAt      DateTime @default(now()) @map("created_at")
+  deviceId       String       @map("device_id") @db.Uuid
+  device         PushDevice   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  attempts       Int          @default(0)
+  nextAttemptAt  DateTime     @default(now()) @map("next_attempt_at")
+  ticketId       String?      @map("ticket_id")
+  createdAt      DateTime     @default(now()) @map("created_at")
+
   @@unique([notificationId, deviceId])
   @@index([nextAttemptAt])
   @@map("push_deliveries")
@@ -677,10 +678,10 @@ model PasswordResetChallenge {
 }
 
 model PasswordResetThrottle {
-  key          String   @id
-  startedAt    DateTime @map("started_at")
-  lastAttempt  DateTime @map("last_attempt")
-  count        Int      @default(0)
+  key         String   @id
+  startedAt   DateTime @map("started_at")
+  lastAttempt DateTime @map("last_attempt")
+  count       Int      @default(0)
 
   @@map("password_reset_throttles")
 }
@@ -873,27 +874,27 @@ enum WorkCategory {
 }
 
 model WorkAssignment {
-  id                      String        @id @default(uuid()) @db.Uuid
+  id                      String       @id @default(uuid()) @db.Uuid
   title                   String
-  description             String        @db.Text
-  category                WorkCategory  @default(ADMINISTRATIVE)
-  priority                WorkPriority  @default(NORMAL)
-  status                  WorkStatus    @default(ASSIGNED)
-  assignedById            String        @map("assigned_by_id") @db.Uuid
-  assignedBy              User          @relation("WorkAssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
-  assignedToId            String        @map("assigned_to_id") @db.Uuid
-  assignedTo              Employee      @relation("WorkAssignedTo", fields: [assignedToId], references: [id], onDelete: Restrict)
-  dueDate                 DateTime      @map("due_date")
-  attachmentUrl           String?       @map("attachment_url")
-  attachmentName          String?       @map("attachment_name")
-  submissionNotes         String?       @map("submission_notes") @db.Text
-  submissionAttachmentUrl String?       @map("submission_attachment_url")
-  submittedAt             DateTime?     @map("submitted_at")
-  reviewedAt              DateTime?     @map("reviewed_at")
-  reviewFeedback          String?       @map("review_feedback")
-  completedAt             DateTime?     @map("completed_at")
-  createdAt               DateTime      @default(now()) @map("created_at")
-  updatedAt               DateTime      @updatedAt @map("updated_at")
+  description             String       @db.Text
+  category                WorkCategory @default(ADMINISTRATIVE)
+  priority                WorkPriority @default(NORMAL)
+  status                  WorkStatus   @default(ASSIGNED)
+  assignedById            String       @map("assigned_by_id") @db.Uuid
+  assignedBy              User         @relation("WorkAssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+  assignedToId            String       @map("assigned_to_id") @db.Uuid
+  assignedTo              Employee     @relation("WorkAssignedTo", fields: [assignedToId], references: [id], onDelete: Restrict)
+  dueDate                 DateTime     @map("due_date")
+  attachmentUrl           String?      @map("attachment_url")
+  attachmentName          String?      @map("attachment_name")
+  submissionNotes         String?      @map("submission_notes") @db.Text
+  submissionAttachmentUrl String?      @map("submission_attachment_url")
+  submittedAt             DateTime?    @map("submitted_at")
+  reviewedAt              DateTime?    @map("reviewed_at")
+  reviewFeedback          String?      @map("review_feedback")
+  completedAt             DateTime?    @map("completed_at")
+  createdAt               DateTime     @default(now()) @map("created_at")
+  updatedAt               DateTime     @updatedAt @map("updated_at")
 
   @@index([assignedToId])
   @@index([assignedById])
@@ -937,25 +938,25 @@ model OnboardingCandidate {
   expectedJoiningDate DateTime        @map("expected_joining_date") @db.Date
   status              CandidateStatus @default(OFFER_PENDING)
 
-  probationMonths     Int             @default(12) @map("probation_months")
-  noticePeriodMonths  Int             @default(3) @map("notice_period_months")
+  probationMonths    Int @default(12) @map("probation_months")
+  noticePeriodMonths Int @default(3) @map("notice_period_months")
 
   // Documents checklist (JSON object)
-  documentsChecklist  Json?           @map("documents_checklist")
+  documentsChecklist Json? @map("documents_checklist")
 
   // When onboarded: links to created Employee
-  employeeId          String?         @unique @map("employee_id") @db.Uuid
-  employee            Employee?       @relation("OnboardedCandidate", fields: [employeeId], references: [id], onDelete: SetNull)
+  employeeId String?   @unique @map("employee_id") @db.Uuid
+  employee   Employee? @relation("OnboardedCandidate", fields: [employeeId], references: [id], onDelete: SetNull)
 
   // Appointment letter generation metadata
-  issuedById          String?         @map("issued_by_id") @db.Uuid
-  issuedBy            User?           @relation("AppointmentLetterIssuer", fields: [issuedById], references: [id], onDelete: SetNull)
-  issuedAt            DateTime?       @map("issued_at")
-  joinedAt            DateTime?       @map("joined_at")
-  notes               String?         @db.Text
+  issuedById String?   @map("issued_by_id") @db.Uuid
+  issuedBy   User?     @relation("AppointmentLetterIssuer", fields: [issuedById], references: [id], onDelete: SetNull)
+  issuedAt   DateTime? @map("issued_at")
+  joinedAt   DateTime? @map("joined_at")
+  notes      String?   @db.Text
 
-  createdAt           DateTime        @default(now()) @map("created_at")
-  updatedAt           DateTime        @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([departmentId])
   @@index([designationId])
@@ -1007,19 +1008,19 @@ model OnDutyRequest {
   attendanceCertificateUrl String?        @map("attendance_certificate_url")
 
   // HOD review / recommendation
-  hodReviewedById          String?        @map("hod_reviewed_by_id") @db.Uuid
-  hodReviewedBy            User?          @relation("OnDutyHodReview", fields: [hodReviewedById], references: [id], onDelete: SetNull)
-  hodReviewedAt            DateTime?      @map("hod_reviewed_at")
-  hodNote                  String?        @map("hod_note")
+  hodReviewedById String?   @map("hod_reviewed_by_id") @db.Uuid
+  hodReviewedBy   User?     @relation("OnDutyHodReview", fields: [hodReviewedById], references: [id], onDelete: SetNull)
+  hodReviewedAt   DateTime? @map("hod_reviewed_at")
+  hodNote         String?   @map("hod_note")
 
   // Principal / Executive final approval
-  finalApprovedById        String?        @map("final_approved_by_id") @db.Uuid
-  finalApprovedBy          User?          @relation("OnDutyFinalApproval", fields: [finalApprovedById], references: [id], onDelete: SetNull)
-  finalApprovedAt          DateTime?      @map("final_approved_at")
-  finalNote                String?        @map("final_note")
+  finalApprovedById String?   @map("final_approved_by_id") @db.Uuid
+  finalApprovedBy   User?     @relation("OnDutyFinalApproval", fields: [finalApprovedById], references: [id], onDelete: SetNull)
+  finalApprovedAt   DateTime? @map("final_approved_at")
+  finalNote         String?   @map("final_note")
 
-  createdAt                DateTime       @default(now()) @map("created_at")
-  updatedAt                DateTime       @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([employeeId, startDate])
   @@index([status])
@@ -1069,22 +1070,22 @@ model AcademicYear {
 }
 
 model Semester {
-  id                String          @id @default(uuid()) @db.Uuid
-  academicYearId    String          @map("academic_year_id") @db.Uuid
-  academicYear      AcademicYear    @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  id                String        @id @default(uuid()) @db.Uuid
+  academicYearId    String        @map("academic_year_id") @db.Uuid
+  academicYear      AcademicYear  @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
   name              String
-  type              SemesterType    @default(ODD)
-  startDate         DateTime        @map("start_date") @db.Date
-  endDate           DateTime        @map("end_date") @db.Date
-  teachingStartDate DateTime?       @map("teaching_start_date") @db.Date
-  teachingEndDate   DateTime?       @map("teaching_end_date") @db.Date
-  examStartDate     DateTime?       @map("exam_start_date") @db.Date
-  examEndDate       DateTime?       @map("exam_end_date") @db.Date
-  isCurrent         Boolean         @default(false) @map("is_current")
-  status            String          @default("ACTIVE")
+  type              SemesterType  @default(ODD)
+  startDate         DateTime      @map("start_date") @db.Date
+  endDate           DateTime      @map("end_date") @db.Date
+  teachingStartDate DateTime?     @map("teaching_start_date") @db.Date
+  teachingEndDate   DateTime?     @map("teaching_end_date") @db.Date
+  examStartDate     DateTime?     @map("exam_start_date") @db.Date
+  examEndDate       DateTime?     @map("exam_end_date") @db.Date
+  isCurrent         Boolean       @default(false) @map("is_current")
+  status            String        @default("ACTIVE")
   calendarDays      CalendarDay[]
-  createdAt         DateTime        @default(now()) @map("created_at")
-  updatedAt         DateTime        @updatedAt @map("updated_at")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
 
   @@index([academicYearId])
   @@index([isCurrent])
@@ -1162,49 +1163,49 @@ enum LeaveAdjustmentType {
 }
 
 model LeavePolicy {
-  id                          String                  @id @default(uuid()) @db.Uuid
-  code                        String                  // CL, EL, SPL_ML, OOD, ODE, RH, VL
+  id                          String                   @id @default(uuid()) @db.Uuid
+  code                        String // CL, EL, SPL_ML, OOD, ODE, RH, VL
   name                        String
-  description                 String?                 @db.Text
-  policyYear                  String                  @map("policy_year") // e.g. "2026", "2026-27"
-  employeeCategory            StaffCategory           @map("employee_category") // TEACHING | NON_TEACHING
-  appliesToAllCategories      Boolean                 @default(false) @map("applies_to_all_categories")
-  employmentType              EmploymentType?         @map("employment_type") // null = ALL
-  departmentId                Int?                    @map("department_id")
-  department                  Department?             @relation("DepartmentLeavePolicies", fields: [departmentId], references: [id], onDelete: SetNull)
-  leaveTypeId                 Int?                    @map("leave_type_id")
-  leaveType                   LeaveType?              @relation("LeaveTypePolicies", fields: [leaveTypeId], references: [id], onDelete: SetNull)
-  annualEntitlement           Float?                  @map("annual_entitlement") // null = "As per policy" / unfixed
-  entitlementUnit             String                  @default("DAYS") @map("entitlement_unit")
-  carryForwardAllowed         Boolean                 @default(false) @map("carry_forward_allowed")
-  carryForwardLimit           Float?                  @map("carry_forward_limit")
-  carryForwardExpiryMonths    Int?                    @map("carry_forward_expiry_months")
-  lapseAtYearEnd              Boolean                 @default(true) @map("lapse_at_year_end")
-  halfDayAllowed              Boolean                 @default(false) @map("half_day_allowed")
-  minimumNoticeDays           Int                     @default(0) @map("minimum_notice_days")
-  maximumConsecutiveDays      Int?                    @map("maximum_consecutive_days")
-  minimumServiceDays          Int?                    @map("minimum_service_days")
-  attachmentRequired          Boolean                 @default(false) @map("attachment_required")
-  attachmentRequiredAfterDays Float?                  @map("attachment_required_after_days")
-  reasonRequired              Boolean                 @default(true) @map("reason_required")
-  attendanceStatus            String                  @default("ON_LEAVE") @map("attendance_status")
-  affectsTimetable            Boolean                 @default(true) @map("affects_timetable")
-  requiresAcademicCoverage    Boolean                 @default(true) @map("requires_academic_coverage")
-  requiresOperationalCoverage Boolean                 @default(false) @map("requires_operational_coverage")
-  reservePendingBalance       Boolean                 @default(true) @map("reserve_pending_balance")
-  approvalPolicyKey           String?                 @default("STANDARD") @map("approval_policy_key")
-  approvalStatus              String                  @default("AWAITING_APPROVAL") @map("approval_status") // DRAFT, AWAITING_APPROVAL, APPROVED
-  policyGroupId               String?                 @map("policy_group_id") @db.Uuid
-  policyGroup                 EmployeePolicyGroup?    @relation("PolicyGroupLeavePolicies", fields: [policyGroupId], references: [id], onDelete: SetNull)
-  calendarPolicyKey           String?                 @default("INSTITUTION_CALENDAR") @map("calendar_policy_key")
-  version                     Int                     @default(1)
-  active                      Boolean                 @default(true)
-  effectiveFrom               DateTime                @map("effective_from") @db.Date
-  effectiveTo                 DateTime?               @map("effective_to") @db.Date
+  description                 String?                  @db.Text
+  policyYear                  String                   @map("policy_year") // e.g. "2026", "2026-27"
+  employeeCategory            StaffCategory            @map("employee_category") // TEACHING | NON_TEACHING
+  appliesToAllCategories      Boolean                  @default(false) @map("applies_to_all_categories")
+  employmentType              EmploymentType?          @map("employment_type") // null = ALL
+  departmentId                Int?                     @map("department_id")
+  department                  Department?              @relation("DepartmentLeavePolicies", fields: [departmentId], references: [id], onDelete: SetNull)
+  leaveTypeId                 Int?                     @map("leave_type_id")
+  leaveType                   LeaveType?               @relation("LeaveTypePolicies", fields: [leaveTypeId], references: [id], onDelete: SetNull)
+  annualEntitlement           Float?                   @map("annual_entitlement") // null = "As per policy" / unfixed
+  entitlementUnit             String                   @default("DAYS") @map("entitlement_unit")
+  carryForwardAllowed         Boolean                  @default(false) @map("carry_forward_allowed")
+  carryForwardLimit           Float?                   @map("carry_forward_limit")
+  carryForwardExpiryMonths    Int?                     @map("carry_forward_expiry_months")
+  lapseAtYearEnd              Boolean                  @default(true) @map("lapse_at_year_end")
+  halfDayAllowed              Boolean                  @default(false) @map("half_day_allowed")
+  minimumNoticeDays           Int                      @default(0) @map("minimum_notice_days")
+  maximumConsecutiveDays      Int?                     @map("maximum_consecutive_days")
+  minimumServiceDays          Int?                     @map("minimum_service_days")
+  attachmentRequired          Boolean                  @default(false) @map("attachment_required")
+  attachmentRequiredAfterDays Float?                   @map("attachment_required_after_days")
+  reasonRequired              Boolean                  @default(true) @map("reason_required")
+  attendanceStatus            String                   @default("ON_LEAVE") @map("attendance_status")
+  affectsTimetable            Boolean                  @default(true) @map("affects_timetable")
+  requiresAcademicCoverage    Boolean                  @default(true) @map("requires_academic_coverage")
+  requiresOperationalCoverage Boolean                  @default(false) @map("requires_operational_coverage")
+  reservePendingBalance       Boolean                  @default(true) @map("reserve_pending_balance")
+  approvalPolicyKey           String?                  @default("STANDARD") @map("approval_policy_key")
+  approvalStatus              String                   @default("AWAITING_APPROVAL") @map("approval_status") // DRAFT, AWAITING_APPROVAL, APPROVED
+  policyGroupId               String?                  @map("policy_group_id") @db.Uuid
+  policyGroup                 EmployeePolicyGroup?     @relation("PolicyGroupLeavePolicies", fields: [policyGroupId], references: [id], onDelete: SetNull)
+  calendarPolicyKey           String?                  @default("INSTITUTION_CALENDAR") @map("calendar_policy_key")
+  version                     Int                      @default(1)
+  active                      Boolean                  @default(true)
+  effectiveFrom               DateTime                 @map("effective_from") @db.Date
+  effectiveTo                 DateTime?                @map("effective_to") @db.Date
   requests                    LeaveRequest[]
   adjustments                 LeaveBalanceAdjustment[]
-  createdAt                   DateTime                @default(now()) @map("created_at")
-  updatedAt                   DateTime                @updatedAt @map("updated_at")
+  createdAt                   DateTime                 @default(now()) @map("created_at")
+  updatedAt                   DateTime                 @updatedAt @map("updated_at")
 
   // Name pinned to the index created by migration 20261105113000 (PostgreSQL
   // truncates identifiers to 63 bytes), so the schema and database do not drift.
@@ -1250,8 +1251,8 @@ model EmployeePolicyGroup {
   createdAt        DateTime      @default(now()) @map("created_at")
   updatedAt        DateTime      @updatedAt @map("updated_at")
 
-  employees        Employee[]    @relation("EmployeeToPolicyGroup")
-  leavePolicies    LeavePolicy[] @relation("PolicyGroupLeavePolicies")
+  employees     Employee[]    @relation("EmployeeToPolicyGroup")
+  leavePolicies LeavePolicy[] @relation("PolicyGroupLeavePolicies")
 
   @@map("employee_policy_groups")
 }
@@ -1268,7 +1269,42 @@ model OnDutyDutyMapping {
   @@map("on_duty_duty_mappings")
 }
 
+enum PublicationType {
+  JOURNAL
+  CONFERENCE
+  BOOK_CHAPTER
+  PATENT
+}
 
+/// One degree or certification held by a staff member.
+model EmployeeQualification {
+  id             String   @id @default(uuid()) @db.Uuid
+  employeeId     String   @map("employee_id") @db.Uuid
+  employee       Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  degree         String
+  specialization String?
+  institution    String
+  year           Int
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
 
+  @@index([employeeId])
+  @@map("employee_qualifications")
+}
 
+/// A journal paper, conference paper, book chapter or patent.
+model Publication {
+  id         String          @id @default(uuid()) @db.Uuid
+  employeeId String          @map("employee_id") @db.Uuid
+  employee   Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  title      String
+  type       PublicationType
+  venue      String
+  year       Int
+  url        String?
+  createdAt  DateTime        @default(now()) @map("created_at")
+  updatedAt  DateTime        @updatedAt @map("updated_at")
 
+  @@index([employeeId])
+  @@map("employee_publications")
+}

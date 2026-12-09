@@ -21,6 +21,7 @@ export const MATRIX: Record<string, [Cell, Cell, Cell, Cell, Cell, Cell]> = {
   'employee.update': ['A', 'A', '-', '-', 'O', 'O'],
   'employee.archive': ['A', 'A', '-', '-', '-', '-'],
   'employee.read_sensitive': ['A', 'A', '-', '-', 'O', 'O'],
+  'academic_record.manage': ['A', 'A', 'O', 'O', 'O', 'O'],
   'department.read': ['A', 'A', 'A', 'A', 'A', 'A'],
   'department.manage': ['A', 'A', '-', '-', '-', '-'],
   'attendance.read': ['A', 'A', 'A', 'D', 'O', 'O'],

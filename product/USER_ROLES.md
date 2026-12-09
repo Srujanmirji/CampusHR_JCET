@@ -57,6 +57,7 @@ The key is `resource.action.<scope>`, e.g. `leave.approve.department`.
 | `employee.update` ¹                             |      A      |    A     |     —     |  —  |    O    |         O          |
 | `employee.archive`                              |      A      |    A     |     —     |  —  |    —    |         —          |
 | `employee.read_sensitive` (Aadhaar, PAN)        |      A      |    A     |     —     |  —  |    O    |         O          |
+| `academic_record.manage` (qualifications, publications) |      A      |    A     |     O     |  O  |    O    |         O          |
 | **Departments**                                 |             |          |           |     |         |                    |
 | `department.read`                               |      A      |    A     |     A     |  A  |    A    |         A          |
 | `department.manage` (create, edit, assign HOD)  |      A      |    A     |     —     |  —  |    —    |         —          |
