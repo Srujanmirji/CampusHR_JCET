@@ -14,6 +14,7 @@ import {
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
+import { AcademicRecords } from './AcademicRecords';
 import { theme } from '../../lib/theme';
 
 export function ProfileDetails({
@@ -116,6 +117,7 @@ export function ProfileDetails({
           <RecordField label="Subjects handled" value={subjectsText} last />
         )}
       </View>
+      <AcademicRecords />
     </View>
   );
 

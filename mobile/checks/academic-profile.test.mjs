@@ -21,6 +21,9 @@ mock.module('expo-secure-store', {
 });
 
 const { subjectsHandled } = await import('../lib/timetable-api.ts');
+const { qualificationForm, publicationForm } = await import(
+  '../lib/academic-records-api.ts'
+);
 
 const entry = (code, name, kind, semester, section) => ({
   subject: { id: 1, code, name, kind },
@@ -41,4 +44,15 @@ test('subjectsHandled groups timetable slots into one row per subject', () => {
     { code: 'CS501', name: 'Machine Learning', kind: 'THEORY', classes: 'Sem 3 · A; Sem 5 · A, B' },
   ]);
   assert.deepEqual(subjectsHandled([]), []);
+});
+
+test('academic record forms turn text into what the API accepts', () => {
+  const degree = { degree: 'M.Tech', specialization: '', institution: 'VTU', year: '2018' };
+  assert.equal(qualificationForm.parse(degree).year, 2018);
+  assert.equal(qualificationForm.safeParse({ ...degree, year: '18' }).success, false);
+  assert.equal(qualificationForm.safeParse({ ...degree, institution: ' ' }).success, false);
+  const paper = { title: 'A study', type: 'JOURNAL', venue: 'IJERT', year: '2024', url: '' };
+  assert.equal(publicationForm.safeParse(paper).success, true);
+  assert.equal(publicationForm.safeParse({ ...paper, url: 'javascript:alert(1)' }).success, false);
+  assert.equal(publicationForm.safeParse({ ...paper, year: '3024' }).success, false);
 });
