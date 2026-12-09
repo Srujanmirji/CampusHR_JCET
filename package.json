@@ -42,5 +42,11 @@
     "railway": "3.16.0",
     "typescript-eslint": "^8.57.0"
   },
-  "type": "module"
+  "type": "module",
+  "overrides": {
+    "engine.io-client": {
+      "ws": "^8.23.1"
+    },
+    "effect": "^3.22.6"
+  }
 }
