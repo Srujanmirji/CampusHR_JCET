@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getSession } from '../../lib/session';
 import { useAuth } from '../../lib/auth-context';
 import { homeUnavailable } from '../../lib/home-api';
+import { canSeeTimetableTab } from '../../lib/roles';
+import { getTimetableEntries, subjectsHandled } from '../../lib/timetable-api';
 import {
   getOwnProfile,
   saveOwnPhone,
@@ -28,6 +30,28 @@ export function ProfileDetails({
     enabled: !unavailable,
     retry: false,
   });
+  // Teaching staff: subjects come straight from the published timetable.
+  const teaches = Boolean(user?.employeeId && canSeeTimetableTab(user));
+  const timetable = useQuery({
+    queryKey: ['timetable', user?.employeeId, 'entries'],
+    queryFn: () =>
+      getTimetableEntries(accessToken, { facultyId: user!.employeeId! }),
+    enabled: teaches && !unavailable,
+    retry: false,
+  });
+  const subjects = timetable.data ? subjectsHandled(timetable.data) : [];
+  const subjectsText = timetable.isPending
+    ? 'Loading from the timetable…'
+    : timetable.isError
+      ? 'Could not load from the timetable'
+      : subjects.length === 0
+        ? 'No classes in the timetable'
+        : subjects
+            .map(
+              (subject) =>
+                `${subject.name} (${subject.code}, ${subject.kind === 'LAB' ? 'lab' : 'theory'}) — ${subject.classes}`,
+            )
+            .join('\n');
   const [phone, setPhone] = useState<string | null>(null),
     [notice, setNotice] = useState(''),
     [busy, setBusy] = useState(false);
@@ -86,8 +110,11 @@ export function ProfileDetails({
               ? `${row.experienceYears} years`
               : 'Not recorded'
           }
-          last
+          last={!teaches}
         />
+        {teaches && (
+          <RecordField label="Subjects handled" value={subjectsText} last />
+        )}
       </View>
     </View>
   );

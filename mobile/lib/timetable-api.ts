@@ -110,6 +110,44 @@ export function formatHours(minutes: number): string {
   return rest ? `${hours}h ${rest}m` : `${hours}h`;
 }
 
+export interface SubjectHandled {
+  code: string;
+  name: string;
+  kind: 'THEORY' | 'LAB';
+  /** e.g. "Sem 3 · A; Sem 5 · A, B" */
+  classes: string;
+}
+
+/** One row per subject a faculty member teaches, with the classes they take it for. */
+export function subjectsHandled(
+  entries: readonly TimetableEntryDto[],
+): SubjectHandled[] {
+  const bySubject = new Map<
+    string,
+    { subject: TimetableEntryDto['subject']; sections: Map<number, Set<string>> }
+  >();
+  for (const entry of entries) {
+    const row = bySubject.get(entry.subject.code) ?? {
+      subject: entry.subject,
+      sections: new Map<number, Set<string>>(),
+    };
+    const sections = row.sections.get(entry.semester) ?? new Set<string>();
+    row.sections.set(entry.semester, sections.add(entry.section));
+    bySubject.set(entry.subject.code, row);
+  }
+  return [...bySubject.values()]
+    .map(({ subject, sections }) => ({
+      code: subject.code,
+      name: subject.name,
+      kind: subject.kind,
+      classes: [...sections.entries()]
+        .sort(([a], [b]) => a - b)
+        .map(([semester, set]) => `Sem ${semester} · ${[...set].sort().join(', ')}`)
+        .join('; '),
+    }))
+    .sort((a, b) => a.code.localeCompare(b.code));
+}
+
 export function formatPeriodTime(startStr?: string, endStr?: string): string {
   if (!startStr) return '';
   const format12 = (t: string) => {
