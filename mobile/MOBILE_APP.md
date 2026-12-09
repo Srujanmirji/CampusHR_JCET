@@ -88,7 +88,7 @@ The protected notification inbox now provides own pagination, confirmed read/rea
   - Preserved source logo at `mobile/assets/campushr-icon.png` and existing `jcet-campus.png` / `jcet-logo.png`.
   - Generated `1024x1024` `mobile/assets/icon.png`, safe-zone `1024x1024` `mobile/assets/adaptive-icon.png` (`backgroundColor: "#0B0456"`), and separate `mobile/assets/splash-icon.png` configured via the `expo-splash-screen` plugin (`resizeMode: "contain"`, `backgroundColor: "#0B0456"`).
 - **APK Build & Railway Verification (`mobile/eas.json`, `.easignore`):**
-  - Android package: `in.jcet.campushr`; EAS profile: `staging-apk` (`buildType: "apk"`, `APP_VARIANT=staging`, `EXPO_PUBLIC_API_URL=https://campushr-jcet-staging.up.railway.app/api/v1`).
+  - Android package: `in.jcet.campushr`; EAS profile: `staging-apk` (`buildType: "apk"`, `APP_VARIANT=staging`, `EXPO_PUBLIC_API_URL=https://campushrjcet-production.up.railway.app/api/v1`).
   - Railway staging verified live (`/api/v1/health` HTTP 200, `/api/v1/ready` HTTP 200, `/api/v1/auth/me` HTTP 401, `POST /api/v1/auth/login` HTTP 400); `signInDemo` throws in release builds.
   - `.easignore` excludes heavy design mockups, `.git/`, `docs/`, and `node_modules/` while keeping `design/mobile-v2/tokens.json` required by `mobile/lib/theme.ts`.
   - Latest EAS `staging-apk` build: `a68f84df-9a1b-4bb6-a431-36cec8a75c54` (`FINISHED`, `0.1.0`, `versionCode` `7`, `https://expo.dev/artifacts/eas/vDOM2tFRxBD7z7kzMJk34lifjBxiBcMwuuOig_j7yzM.apk`).

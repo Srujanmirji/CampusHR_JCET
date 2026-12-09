@@ -11,8 +11,8 @@
       "autoIncrement": true,
       "env": {
         "APP_VARIANT": "staging",
-        "EXPO_PUBLIC_API_URL": "https://campushr-jcet-staging.up.railway.app/api/v1",
-        "EXPO_PUBLIC_SOCKET_URL": "https://campushr-jcet-staging.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://campushrjcet-production.up.railway.app/api/v1",
+        "EXPO_PUBLIC_SOCKET_URL": "https://campushrjcet-production.up.railway.app"
       },
       "android": {
         "buildType": "apk"
