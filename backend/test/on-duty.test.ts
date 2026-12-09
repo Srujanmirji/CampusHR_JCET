@@ -241,6 +241,8 @@ test('faculty can apply for On-Duty and HOD can recommend it', async () => {
   // Notification dispatched to HOD
   assert.equal(notifications.length, 1);
   assert.equal(notifications[0]!.target, 'role:HOD');
+  // The link opens this exact request, not just the On-Duty list.
+  assert.equal(notifications[0]!.note.link, `/on-duty?request=${created.id}`);
 
   // HOD reviews and recommends
   const hodAccess: Access = {
