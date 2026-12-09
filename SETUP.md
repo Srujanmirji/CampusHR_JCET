@@ -42,8 +42,13 @@ SEED_ADMIN_EMAIL=you@jcethbl.edu.in SEED_ADMIN_PASSWORD='12+ characters' \
 
 The seed is safe to rerun: it adds missing roles, permissions and default
 grants (`product/USER_ROLES.md`) and never changes an existing user's password.
-Add `SEED_DEMO_PASSWORD='12+ characters'` to also create one demo login per
-role (listed in `backend/src/database/seed.ts`); remove them before go-live.
+To create the demo logins listed in `backend/src/database/seed.ts`, point
+`DATABASE_URL` at a disposable local PostgreSQL database and set
+`NODE_ENV=development` (or `test`), `SEED_ALLOW_DEMO=true`, and
+`SEED_DEMO_PASSWORD` to a password that meets the new-password rules. The guard
+accepts only loopback destinations and the `schema` and `sslmode` query keys.
+For institutional administration, seed individually owned accounts with
+`SEED_DEMO_PASSWORD` unset.
 Rerun it after pulling changes to the permission matrix.
 
 ## Run
@@ -57,11 +62,11 @@ npm run dev:mobile   # Expo Go or a simulator/emulator
 ```
 
 - **Web:** sign in with the account created by `npm run db:seed` (the API must be
-  running). Module screens still use the sample data in
-  `frontend/src/data/mock/`.
+  running). Workspace routes fetch data from the configured API. Mock scenarios
+  in the browser checks use separate synthetic data.
 - **API:** sign-in endpoints are under `/api/v1/auth` (see
   `backend/API_ENDPOINTS.md`). The health endpoint reports process liveness,
-  not database readiness.
+  and `/api/v1/ready` checks PostgreSQL connectivity.
 - **Mobile on a physical phone:** replace `localhost` in `mobile/.env` with your
   computer's LAN IP.
 
@@ -72,7 +77,8 @@ Local notifications work in Expo Go. Remote push (sent from the API) needs:
 1. An EAS project ID: run `npx eas init` in `mobile/`.
 2. Android: a development build (`npx eas build --profile development --platform android`)
    and a Firebase project. Expo Go no longer supports remote push on Android.
-3. iOS: an Apple Developer account for push credentials.
+
+For iPhone installation and browser testing, follow the [PWA checklist](tasks/FRONTEND_TASKS.md#fe-016-iphone-pwa).
 
 ## Checks
 
@@ -114,7 +120,7 @@ Mobile bundles:
 ```sh
 cd mobile
 npx expo install --check
-npx expo export --platform ios --platform android
+npx expo export --platform android
 ```
 
 ## Known issues
@@ -124,7 +130,7 @@ npx expo export --platform ios --platform android
   downgrades. Recheck before deployment.
 - The web app's main bundle is 689 KB (201 KB gzipped); pages load as separate
   chunks.
-- Native runtime testing has been done on the iOS simulator only.
+- Physical Android acceptance is tracked in [MB-010](tasks/MOBILE_TASKS.md#mb-010-android-release).
 - Auth follow-up: expired `refresh_sessions` rows need a periodic purge job.
 
 ## Deployment (Railway)
@@ -153,22 +159,17 @@ After the first deploy, create the Super Admin once from your machine, with
 `SEED_ADMIN_EMAIL=… SEED_ADMIN_PASSWORD=… npm run db:seed --workspace @campushr/api`.
 The private `${{Postgres.DATABASE_URL}}` only resolves inside Railway.
 
-## Decisions still required before connecting real data
+## Launch acceptance
 
-- **Database:** the schema spec lists fields but not types, constraints or deletion
-  policies. Timetable references subjects and rooms without defining those tables.
-  Academic profiles, recruitment, helpdesk and attachment records also need
-  models.
-- **Routes:** Documents and Helpdesk are in the web sidebar spec but have no
-  pages or routes yet.
-- **Policies:** leave policies and approval chains, attendance policy and workload
-  thresholds must be finalized before their services are built.
-- **Storage:** choose Supabase Storage or Cloudinary before document uploads.
-- **Auth:** the refresh cookie is `SameSite=Strict`. The Railway deployment
-  serves web and API from one address; a split deployment needs both on one
-  site (e.g. `app.` and `api.jcethbl.edu.in`). Choose an SMTP provider for
-  password reset by email. The login rate limit is
-  in memory, so it needs Redis if the API runs as several instances.
-
-Sign-in is built. Next: connect the web and mobile apps to it, add permission
-checks (RBAC), then employees and departments, as specified in `tasks/DELIVERY_PLAN.md` and `tasks/MASTER_TASKS.md`.
+- **Storage:** Document upload and preview use a private directory. Set
+  `DOCUMENTS_DIR` to an absolute path on a persistent private volume when
+  hosting it. Back up and restore volume contents with matching database
+  metadata. See [staging storage and verification](deploy/staging/README.md).
+- **Workflow policy:** Review leave, attendance and workload settings with HR
+  before onboarding. Confirm the approved channel for leave evidence and staff
+  support.
+- **Auth:** The production refresh cookie is `SameSite=Strict`. Railway serves
+  the web app and API from one origin. Review cookie, CORS and realtime settings
+  before splitting hosts. Auth rate limits currently use process-local state.
+- **Recovery:** If enabling self-service reset, configure and verify a supported
+  email provider. Otherwise provide the approved staffed fallback.

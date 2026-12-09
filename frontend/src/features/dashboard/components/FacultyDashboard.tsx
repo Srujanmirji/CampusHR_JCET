@@ -1,13 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  CalendarCheck2,
-  CalendarDays,
-  CalendarRange,
-  ChartNoAxesCombined,
-  Clock,
-  Check,
-} from 'lucide-react';
+import { Clock, Check } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Card, CardHeader, CardContent } from '@/components/ui/card';
@@ -26,11 +19,17 @@ import { listBalances, type Balance } from '@/features/leave/api/leave';
 import { facultyWorkloadQuery } from '@/features/workload/api/workload';
 
 import { RecentLeaveRequests } from './RecentLeaveRequests';
+import { TodayAtJcet } from './TodayAtJcet';
+import { queueDetail } from './queueDetail';
+import { useAssignedWorkSummary } from './useAssignedWorkSummary';
+import { useCan } from '@/features/auth/hooks/useCan';
 import { QuickActions } from './QuickActions';
 import { NotificationsPreview } from './NotificationsPreview';
 
 export function FacultyDashboard() {
   const session = useSession();
+  const can = useCan();
+  const work = useAssignedWorkSummary();
   const queryClient = useQueryClient();
   const [correctionOpen, setCorrectionOpen] = useState(false);
 
@@ -45,6 +44,7 @@ export function FacultyDashboard() {
   } = useQuery({
     queryKey: ['attendance', 'today'],
     queryFn: getTodayAttendance,
+    enabled: can('attendance.read'),
   });
 
   // 2. Punch Mutation
@@ -67,28 +67,32 @@ export function FacultyDashboard() {
   const { data: periods, isError: periodsError } = useQuery({
     queryKey: ['timetable', 'periods'],
     queryFn: listPeriods,
+    enabled: can('timetable.read'),
   });
 
   const { data: timetableEntries, isError: timetableError } = useQuery({
     queryKey: ['timetable', 'entries', { facultyId: employeeId }],
-    queryFn: () => listEntries(employeeId ? { facultyId: employeeId } : {}),
+    queryFn: () => listEntries({ facultyId: employeeId! }),
+    enabled: Boolean(employeeId) && can('timetable.read'),
   });
 
   // 4. Leave Balances Query
   const { data: leaveBalances, isError: leaveError } = useQuery<Balance[]>({
     queryKey: ['leave', 'balances'],
     queryFn: listBalances,
+    enabled: can('leave.read'),
   });
 
   // 5. Workload Query
   const { data: workloadData, isError: workloadError } = useQuery({
     ...facultyWorkloadQuery(employeeId ?? ''),
-    enabled: Boolean(employeeId),
+    enabled: Boolean(employeeId) && can('workload.read'),
   });
 
   const formatTime = (iso?: string | null) => {
     if (!iso) return '—';
     return new Date(iso).toLocaleTimeString([], {
+      timeZone: 'Asia/Kolkata',
       hour: '2-digit',
       minute: '2-digit',
     });
@@ -97,18 +101,7 @@ export function FacultyDashboard() {
   const isCheckedIn = Boolean(todayAttendance?.checkIn);
   const isCheckedOut = Boolean(todayAttendance?.checkOut);
 
-  // Faculty details
-  const facultyName =
-    workloadData?.faculty?.name ??
-    user?.email?.split('@')[0]?.replace('.', ' ') ??
-    'Faculty Member';
-  const departmentName =
-    workloadData?.faculty?.department?.name ??
-    'Department of Computer Science & Engineering';
-  const designationName =
-    workloadData?.faculty?.designation?.name ?? 'Designation unavailable';
-  const employeeCode = workloadData?.faculty?.employeeCode ?? 'Unavailable';
-
+  const departmentName = workloadData?.faculty?.department?.name;
   // Day mapping
   const todayDayKey = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Kolkata',
@@ -143,7 +136,7 @@ export function FacultyDashboard() {
               : 'Free Period / Course Prep',
             semester: match?.semester ?? null,
             section: match?.section ?? null,
-            room: match?.room.name ?? 'Staff Room',
+            room: match?.room.name ?? '—',
             kind: match ? match.subject.kind : 'FREE',
             isCurrent:
               campusTime >= period.startTime && campusTime < period.endTime,
@@ -153,6 +146,13 @@ export function FacultyDashboard() {
     }
     return [];
   }, [timetableEntries, todayDayKey, campusTime, periods]);
+
+  const classCount = timetableEntries?.filter(
+    (entry) => entry.day === todayDayKey,
+  ).length;
+  const nextClass = scheduleSlots.find(
+    (slot) => slot.kind !== 'FREE' && slot.time.split(' – ')[1]! > campusTime,
+  );
 
   // Leave balances
   const clBalance = leaveBalances?.find((b) => b.leaveType.code === 'CL');
@@ -174,23 +174,64 @@ export function FacultyDashboard() {
           values are not estimated.
         </p>
       )}
-      {/* 1. Established JCET Welcome Banner */}
-      <section className="welcome-banner" aria-labelledby="welcome-title">
-        <div>
-          <h2 id="welcome-title" className="capitalize">
-            Welcome, Prof. {facultyName}
-          </h2>
-          <p>
-            {departmentName} · Jain College of Engineering and Technology,
-            Hubballi
-          </p>
-          <span>
-            {designationName} <b>•</b> AY 2025–26 (Even Sem) <b>•</b> Employee
-            Code: {employeeCode}
-          </span>
-        </div>
-        <img src="/assets/jcet-campus.png" alt="" width="656" height="305" />
-      </section>
+      <TodayAtJcet
+        context={
+          departmentName
+            ? `${departmentName} · JCET Hubballi`
+            : 'Faculty · JCET Hubballi'
+        }
+        items={[
+          {
+            label: nextClass?.isCurrent
+              ? 'Class in progress'
+              : 'Upcoming classes',
+            detail: nextClass
+              ? `${nextClass.subjectName} · ${nextClass.time} · ${nextClass.room}`
+              : timetableError || periodsError
+                ? 'Timetable could not load'
+                : timetableEntries && periods
+                  ? 'No more classes in today’s timetable'
+                  : 'Loading timetable…',
+            href: '/timetable',
+            permission: 'timetable.read',
+            primary: true,
+          },
+          {
+            label: 'Your attendance',
+            detail: attendanceError
+              ? 'Attendance could not load'
+              : loadingAttendance
+                ? 'Loading attendance…'
+                : isCheckedOut
+                  ? `Checked out at ${formatTime(todayAttendance?.checkOut)}`
+                  : isCheckedIn
+                    ? `Checked in at ${formatTime(todayAttendance?.checkIn)}`
+                    : 'No check-in recorded',
+            href: '/attendance',
+            permission: 'attendance.read',
+          },
+          {
+            label: 'Assigned work',
+            detail: queueDetail(
+              work.count,
+              work.isPending,
+              work.isError,
+              'to complete',
+            ),
+            href: '/work-assignments',
+            permission: 'work_assignment.read',
+          },
+          {
+            label: 'Leave and balances',
+            detail:
+              totalLeaveRemaining === null
+                ? 'Open your leave records'
+                : `${totalLeaveRemaining} days remaining across balances`,
+            href: '/leave?tab=mine',
+            permission: 'leave.read',
+          },
+        ]}
+      />
 
       {/* 2. 4-Card Faculty Metrics Grid */}
       <section aria-label="Faculty key indicators" className="metrics-grid">
@@ -206,35 +247,34 @@ export function FacultyDashboard() {
                 ? `In at ${formatTime(todayAttendance?.checkIn)}`
                 : 'Self-punch before 09:00 AM'
           }
-          icon={CalendarCheck2}
-          index={0}
           href="/attendance"
         />
 
         <MetricCard
           label="Today's lectures"
-          value={`${timetableEntries?.filter((entry) => entry.day === todayDayKey).length ?? 0} classes`}
+          value={
+            classCount !== undefined
+              ? `${classCount} ${classCount === 1 ? 'class' : 'classes'}`
+              : '—'
+          }
           detail="Classes in your timetable today"
-          icon={CalendarRange}
-          index={1}
+
           href="/timetable"
         />
 
         <MetricCard
           label="Weekly workload"
-          value={`${workloadData?.totalHours ?? '—'} hrs`}
+          value={workloadData ? `${workloadData.totalHours} hrs` : '—'}
           detail={workloadData?.status ?? 'Workload band not available'}
-          icon={ChartNoAxesCombined}
-          index={2}
           href="/workload"
         />
 
         <MetricCard
           label="Leaves"
-          value={`${totalLeaveRemaining ?? '—'} days`}
+          value={
+            totalLeaveRemaining === null ? '—' : `${totalLeaveRemaining} days`
+          }
           detail={`CL: ${clBalance?.remaining ?? '—'} · ML: ${mlBalance?.remaining ?? '—'} remaining`}
-          icon={CalendarDays}
-          index={3}
           href="/leave"
         />
       </section>
@@ -246,7 +286,11 @@ export function FacultyDashboard() {
           <CardHeader>
             <SectionHeader
               title="Today's lecture schedule"
-              description={`${periods?.length ?? 5} academic periods · ${todayDayKey}`}
+              description={
+                periods
+                  ? `${periods.length} configured periods · ${todayDayKey}`
+                  : todayDayKey
+              }
               action={
                 <span className="chart-period">
                   {
@@ -371,41 +415,6 @@ export function FacultyDashboard() {
                         : 'Not Checked In'}
                   </p>
                 </div>
-                <div className="text-right">
-                  <span className="text-xs font-medium text-muted-foreground block">
-                    Shift Goal
-                  </span>
-                  <span className="font-mono text-sm font-bold text-primary">
-                    {isCheckedOut
-                      ? '8h 00m / 8h'
-                      : isCheckedIn
-                        ? '6h 15m / 8h'
-                        : '0h 00m / 8h'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Apple Health-style Progress Bar */}
-              <div className="space-y-1.5">
-                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#0071e3] to-[#34c759] transition-all"
-                    style={{
-                      width: isCheckedOut ? '100%' : isCheckedIn ? '78%' : '6%',
-                    }}
-                  />
-                </div>
-                <div className="flex justify-between text-[11px] text-muted-foreground">
-                  <span>09:00 AM Start</span>
-                  <span>
-                    {isCheckedOut
-                      ? '100% Complete'
-                      : isCheckedIn
-                        ? '78% of 8h goal'
-                        : 'Awaiting check-in'}
-                  </span>
-                  <span>05:00 PM End</span>
-                </div>
               </div>
 
               <div className="grid grid-cols-3 gap-2.5 pt-2 border-t border-border/60 text-xs">
@@ -430,7 +439,7 @@ export function FacultyDashboard() {
                     Source
                   </span>
                   <span className="font-semibold text-foreground mt-0.5 block">
-                    {todayAttendance?.source ?? 'Biometric'}
+                    {todayAttendance?.source ?? '—'}
                   </span>
                 </div>
               </div>

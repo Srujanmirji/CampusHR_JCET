@@ -1,4 +1,12 @@
-import { useEffect, useState } from 'react';
+import { usePendingAction } from '@/lib/usePendingAction';
+import { WorkflowDialog } from '@/components/shared/WorkflowDialog';
+import { DialogTitle } from '@/components/ui/dialog';
+import { useState } from 'react';
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   ClipboardCheck,
   Plus,
@@ -21,7 +29,6 @@ import {
   reviewWorkAssignment,
   updateWorkStatus,
   type WorkAssignment,
-  type WorkMetrics,
 } from '../api/workAssignments';
 
 const CATEGORIES = [
@@ -33,37 +40,48 @@ const CATEGORIES = [
   { key: 'ADMINISTRATIVE', label: 'Administrative' },
   { key: 'OTHER', label: 'General / Other' },
 ];
+const FACULTY_PAGE_SIZE = 100;
 
 export default function WorkAssignmentsPage() {
+  const { pending: actionPending, run: runAction } = usePendingAction();
   const can = useCan();
   const canAssign = can('work_assignment.assign');
 
-  const [activeView, setActiveView] = useState<'assigned-to-me' | 'assigned-by-me'>(
-    canAssign ? 'assigned-by-me' : 'assigned-to-me',
-  );
+  const [activeView, setActiveView] = useState<
+    'assigned-to-me' | 'assigned-by-me'
+  >(canAssign ? 'assigned-by-me' : 'assigned-to-me');
 
-  const [assignments, setAssignments] = useState<WorkAssignment[]>([]);
-  const [metrics, setMetrics] = useState<WorkMetrics>({
-    assigned: 0,
-    inProgress: 0,
-    submitted: 0,
-    completed: 0,
+  const queryClient = useQueryClient();
+  const work = useQuery({
+    queryKey: ['work-assignments', activeView],
+    queryFn: () => fetchWorkAssignments({ view: activeView, pageSize: 50 }),
   });
-  const [loading, setLoading] = useState(true);
-
-  // Available employees for assigner dropdown
-  const [employees, setEmployees] = useState<
-    Array<{ id: string; employeeCode: string; firstName: string; lastName: string; department?: { code: string } }>
-  >([]);
-
+  const assignments = work.data?.data ?? [];
+  const metrics = work.data?.metrics;
   // Modals state
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [selectedTask, setSelectedTask] = useState<WorkAssignment | null>(null);
 
+  const staff = useInfiniteQuery({
+    queryKey: ['employees', 'work-assignees'],
+    queryFn: ({ pageParam }) =>
+      listEmployees({
+        status: 'ACTIVE',
+        page: pageParam,
+        pageSize: FACULTY_PAGE_SIZE,
+      }),
+    initialPageParam: 1,
+    getNextPageParam: ({ meta }) =>
+      meta.page * meta.pageSize < meta.total ? meta.page + 1 : undefined,
+    enabled: canAssign && showAssignModal,
+    retry: false,
+  });
+  const employees = staff.data?.pages.flatMap(({ data }) => data) ?? [];
+
   // Form states
-  const [assignForm, setAssignForm] = useState({
+  const [assignForm, setAssignForm] = useState(() => ({
     title: '',
     description: '',
     category: 'ADMINISTRATIVE',
@@ -72,7 +90,7 @@ export default function WorkAssignmentsPage() {
     dueDate: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 16),
     attachmentUrl: '',
     attachmentName: '',
-  });
+  }));
 
   const [submitForm, setSubmitForm] = useState({
     submissionNotes: '',
@@ -86,32 +104,8 @@ export default function WorkAssignmentsPage() {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const res = await fetchWorkAssignments({ view: activeView, pageSize: 50 });
-      setAssignments(res.data);
-      setMetrics(res.metrics);
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to load assignments.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, [activeView]);
-
-  useEffect(() => {
-    if (canAssign) {
-      listEmployees({ status: 'ACTIVE', page: 1, pageSize: 200 })
-        .then((res) => {
-          setEmployees(res.data);
-        })
-        .catch(() => {});
-    }
-  }, [canAssign]);
+  const loadData = () =>
+    queryClient.invalidateQueries({ queryKey: ['work-assignments'] });
 
   const handleCreateAssignment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -136,10 +130,12 @@ export default function WorkAssignmentsPage() {
         attachmentUrl: '',
         attachmentName: '',
       });
-      setActionSuccess('Work assigned successfully. Real-time notification dispatched.');
+      setActionSuccess('Work assigned successfully.');
       await loadData();
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to assign work.');
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof Error ? err.message : 'Failed to assign work.',
+      );
     }
   };
 
@@ -148,8 +144,10 @@ export default function WorkAssignmentsPage() {
       await updateWorkStatus(id, { status: 'IN_PROGRESS' });
       setActionSuccess('Task marked as In Progress.');
       await loadData();
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to update task.');
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof Error ? err.message : 'Failed to update task.',
+      );
     }
   };
 
@@ -161,19 +159,24 @@ export default function WorkAssignmentsPage() {
       await updateWorkStatus(selectedTask.id, {
         status: 'SUBMITTED',
         submissionNotes: submitForm.submissionNotes,
-        submissionAttachmentUrl: submitForm.submissionAttachmentUrl || undefined,
+        submissionAttachmentUrl:
+          submitForm.submissionAttachmentUrl || undefined,
       });
       setShowSubmitModal(false);
       setSelectedTask(null);
       setSubmitForm({ submissionNotes: '', submissionAttachmentUrl: '' });
       setActionSuccess('Work submitted for review. Assigner notified.');
       await loadData();
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to submit work.');
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof Error ? err.message : 'Failed to submit work.',
+      );
     }
   };
 
-  const handleReviewDecision = async (decision: 'APPROVE' | 'REQUEST_REVISION') => {
+  const handleReviewDecision = async (
+    decision: 'APPROVE' | 'REQUEST_REVISION',
+  ) => {
     if (!selectedTask) return;
     setActionError(null);
     try {
@@ -190,8 +193,10 @@ export default function WorkAssignmentsPage() {
           : 'Revision requested. Faculty notified.',
       );
       await loadData();
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to submit review.');
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof Error ? err.message : 'Failed to submit review.',
+      );
     }
   };
 
@@ -220,8 +225,9 @@ export default function WorkAssignmentsPage() {
               <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                 Official Work & Task Delegation
               </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                Institutional task assignments, real-time alerts, proof submissions & HOD/Principal review
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground">
+                Institutional task assignments, real-time alerts, proof
+                submissions & HOD/Principal review
               </p>
             </div>
           </div>
@@ -257,27 +263,51 @@ export default function WorkAssignmentsPage() {
       {/* Metrics Row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-slate-800 border rounded-xl p-4 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Assigned / New</div>
-          <div className="text-2xl font-bold text-blue-600 mt-1">{metrics.assigned}</div>
-          <div className="text-xs text-slate-400 mt-0.5">Awaiting start</div>
+          <div className="text-xs font-semibold text-muted-foreground uppercase">
+            Assigned / New
+          </div>
+          <div className="text-2xl font-bold text-blue-600 mt-1">
+            {metrics?.assigned ?? '—'}
+          </div>
+          <div className="text-xs text-muted-foreground mt-0.5">
+            Awaiting start
+          </div>
         </div>
 
         <div className="bg-white dark:bg-slate-800 border rounded-xl p-4 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500 uppercase">In Progress</div>
-          <div className="text-2xl font-bold text-amber-600 mt-1">{metrics.inProgress}</div>
-          <div className="text-xs text-slate-400 mt-0.5">Currently being worked on</div>
+          <div className="text-xs font-semibold text-muted-foreground uppercase">
+            In Progress
+          </div>
+          <div className="text-2xl font-bold text-amber-600 mt-1">
+            {metrics?.inProgress ?? '—'}
+          </div>
+          <div className="text-xs text-muted-foreground mt-0.5">
+            Currently being worked on
+          </div>
         </div>
 
         <div className="bg-white dark:bg-slate-800 border rounded-xl p-4 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Submitted for Review</div>
-          <div className="text-2xl font-bold text-purple-600 mt-1">{metrics.submitted}</div>
-          <div className="text-xs text-slate-400 mt-0.5">Ready for sign-off</div>
+          <div className="text-xs font-semibold text-muted-foreground uppercase">
+            Submitted for Review
+          </div>
+          <div className="text-2xl font-bold text-purple-600 mt-1">
+            {metrics?.submitted ?? '—'}
+          </div>
+          <div className="text-xs text-muted-foreground mt-0.5">
+            Ready for sign-off
+          </div>
         </div>
 
         <div className="bg-white dark:bg-slate-800 border rounded-xl p-4 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Completed</div>
-          <div className="text-2xl font-bold text-emerald-600 mt-1">{metrics.completed}</div>
-          <div className="text-xs text-slate-400 mt-0.5">Approved & archived</div>
+          <div className="text-xs font-semibold text-muted-foreground uppercase">
+            Completed
+          </div>
+          <div className="text-2xl font-bold text-emerald-600 mt-1">
+            {metrics?.completed ?? '—'}
+          </div>
+          <div className="text-xs text-muted-foreground mt-0.5">
+            Approved & archived
+          </div>
         </div>
       </div>
 
@@ -288,7 +318,7 @@ export default function WorkAssignmentsPage() {
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
             activeView === 'assigned-to-me'
               ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-              : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+              : 'border-transparent text-muted-foreground hover:text-slate-700 dark:hover:text-slate-300'
           }`}
         >
           My Assigned Work
@@ -300,7 +330,7 @@ export default function WorkAssignmentsPage() {
             className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
               activeView === 'assigned-by-me'
                 ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-                : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                : 'border-transparent text-muted-foreground hover:text-slate-700 dark:hover:text-slate-300'
             }`}
           >
             Work Delegated by Me
@@ -308,18 +338,37 @@ export default function WorkAssignmentsPage() {
         )}
       </div>
 
+      {work.isError && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+          <p>
+            {work.data
+              ? 'Showing previously loaded assignments. Refresh failed.'
+              : 'Assignments could not be loaded.'}
+          </p>
+          <button
+            type="button"
+            className="min-h-11 underline"
+            onClick={() => void work.refetch()}
+          >
+            Retry assignments
+          </button>
+        </div>
+      )}
       {/* Task Cards List */}
-      {loading ? (
-        <div className="p-12 text-center text-slate-400 text-sm">
+      {work.isPending ? (
+        <div
+          role="status"
+          className="p-12 text-center text-muted-foreground text-sm"
+        >
           Loading assigned tasks...
         </div>
-      ) : assignments.length === 0 ? (
-        <div className="p-12 text-center border rounded-xl bg-white dark:bg-slate-800 text-slate-400">
+      ) : !work.data ? null : assignments.length === 0 ? (
+        <div className="p-12 text-center border rounded-xl bg-white dark:bg-slate-800 text-muted-foreground">
           <ClipboardCheck className="w-10 h-10 mx-auto text-slate-300 mb-2" />
           <p className="text-base font-semibold text-slate-700 dark:text-slate-200">
             No work assignments found
           </p>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             {activeView === 'assigned-to-me'
               ? 'You have no pending tasks assigned at this moment.'
               : 'You have not delegated any tasks yet. Click "Assign Work" above.'}
@@ -379,19 +428,22 @@ export default function WorkAssignmentsPage() {
                   {task.description}
                 </p>
 
-                <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400 pt-1">
+                <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground pt-1">
                   <div className="flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Due: {new Date(task.dueDate).toLocaleString('en-IN')}</span>
+                    <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+                    <span>
+                      Due: {new Date(task.dueDate).toLocaleString('en-IN')}
+                    </span>
                   </div>
 
                   <div className="flex items-center gap-1">
-                    <User className="w-3.5 h-3.5 text-slate-400" />
+                    <User className="w-3.5 h-3.5 text-muted-foreground" />
                     {activeView === 'assigned-by-me' ? (
                       <span>
                         Assigned to:{' '}
                         <strong>
-                          {task.assignedTo?.firstName} {task.assignedTo?.lastName} (
+                          {task.assignedTo?.firstName}{' '}
+                          {task.assignedTo?.lastName} (
                           {task.assignedTo?.employeeCode})
                         </strong>
                       </span>
@@ -474,18 +526,19 @@ export default function WorkAssignmentsPage() {
                 )}
 
                 {/* Assigner Actions */}
-                {activeView === 'assigned-by-me' && task.status === 'SUBMITTED' && (
-                  <button
-                    onClick={() => {
-                      setSelectedTask(task);
-                      setShowReviewModal(true);
-                    }}
-                    className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-purple-600 hover:bg-purple-700 text-white inline-flex items-center gap-1"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    Review Submission
-                  </button>
-                )}
+                {activeView === 'assigned-by-me' &&
+                  task.status === 'SUBMITTED' && (
+                    <button
+                      onClick={() => {
+                        setSelectedTask(task);
+                        setShowReviewModal(true);
+                      }}
+                      className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-purple-600 hover:bg-purple-700 text-white inline-flex items-center gap-1"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      Review Submission
+                    </button>
+                  )}
               </div>
             </div>
           ))}
@@ -494,309 +547,437 @@ export default function WorkAssignmentsPage() {
 
       {/* Assign Work Modal */}
       {showAssignModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-xl max-w-xl w-full p-6 shadow-xl border max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <ClipboardCheck className="w-5 h-5 text-indigo-600" />
-              Delegate Work to Faculty
-            </h3>
+        <WorkflowDialog
+          error={actionError}
+          busy={actionPending}
+          onDismiss={() => setShowAssignModal(false)}
+          className="p-6 sm:max-w-xl"
+        >
+          <DialogTitle className="text-lg font-bold flex items-center gap-2">
+            <ClipboardCheck className="w-5 h-5 text-indigo-600" />
+            Delegate Work to Faculty
+          </DialogTitle>
+          {staff.isError && (
+            <div role="alert" className="text-sm">
+              Employee list could not be loaded.{' '}
+              <button
+                type="button"
+                className="min-h-11 underline"
+                onClick={() => void staff.refetch()}
+              >
+                Retry employee list
+              </button>
+            </div>
+          )}
 
-            <form onSubmit={handleCreateAssignment} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Task Title
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Prepare NBA Criterion 3 Documentation"
-                  value={assignForm.title}
-                  onChange={(e) =>
-                    setAssignForm({ ...assignForm, title: e.target.value })
-                  }
-                  required
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Category
-                  </label>
-                  <select
-                    value={assignForm.category}
-                    onChange={(e) =>
-                      setAssignForm({ ...assignForm, category: e.target.value })
-                    }
-                    className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
-                  >
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat.key} value={cat.key}>
-                        {cat.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Priority
-                  </label>
-                  <select
-                    value={assignForm.priority}
-                    onChange={(e) =>
-                      setAssignForm({ ...assignForm, priority: e.target.value })
-                    }
-                    className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
-                  >
-                    <option value="NORMAL">Normal</option>
-                    <option value="HIGH">High Priority</option>
-                    <option value="URGENT">Urgent</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Detailed Instructions / Work Brief
-                </label>
-                <textarea
-                  placeholder="Describe the requirements, expected deliverables, and guidelines..."
-                  rows={4}
-                  value={assignForm.description}
-                  onChange={(e) =>
-                    setAssignForm({
-                      ...assignForm,
-                      description: e.target.value,
-                    })
-                  }
-                  required
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Select Faculty Member(s)
-                </label>
-                <div className="max-h-40 overflow-y-auto border rounded-lg p-2 space-y-1 bg-slate-50 dark:bg-slate-900">
-                  {employees.map((emp) => (
-                    <label
-                      key={emp.id}
-                      className="flex items-center gap-2 p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-xs cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={assignForm.assignedToIds.includes(emp.id)}
-                        onChange={() => toggleAssignee(emp.id)}
-                        className="rounded text-indigo-600"
-                      />
-                      <span className="font-medium text-slate-800 dark:text-slate-200">
-                        {emp.firstName} {emp.lastName}
-                      </span>
-                      <span className="text-slate-400">
-                        ({emp.employeeCode} · {emp.department?.code ?? '—'})
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Submission Deadline
-                </label>
-                <input
-                  type="datetime-local"
-                  value={assignForm.dueDate}
-                  onChange={(e) =>
-                    setAssignForm({ ...assignForm, dueDate: e.target.value })
-                  }
-                  required
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Reference Document URL (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="https://drive.google.com/... or guideline PDF link"
-                  value={assignForm.attachmentUrl}
-                  onChange={(e) =>
-                    setAssignForm({
-                      ...assignForm,
-                      attachmentUrl: e.target.value,
-                    })
-                  }
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button
-                  type="button"
-                  onClick={() => setShowAssignModal(false)}
-                  className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
-                >
-                  Dispatch Work Assignment
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Submit Work Modal */}
-      {showSubmitModal && selectedTask && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-xl max-w-md w-full p-6 shadow-xl border">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Send className="w-5 h-5 text-indigo-600" />
-              Submit Completed Work
-            </h3>
-            <p className="text-xs text-slate-500 mt-1">
-              Task: <strong>{selectedTask.title}</strong>
-            </p>
-
-            <form onSubmit={handleSubmitWork} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Completion Summary / Notes
-                </label>
-                <textarea
-                  placeholder="Summarize what was completed..."
-                  rows={4}
-                  value={submitForm.submissionNotes}
-                  onChange={(e) =>
-                    setSubmitForm({
-                      ...submitForm,
-                      submissionNotes: e.target.value,
-                    })
-                  }
-                  required
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Proof / File URL (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="https://drive.google.com/... or uploaded document link"
-                  value={submitForm.submissionAttachmentUrl}
-                  onChange={(e) =>
-                    setSubmitForm({
-                      ...submitForm,
-                      submissionAttachmentUrl: e.target.value,
-                    })
-                  }
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button
-                  type="button"
-                  onClick={() => setShowSubmitModal(false)}
-                  className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
-                >
-                  Submit for Approval
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Review Submission Modal */}
-      {showReviewModal && selectedTask && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-xl max-w-md w-full p-6 shadow-xl border">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Eye className="w-5 h-5 text-purple-600" />
-              Review Work Submission
-            </h3>
-            <p className="text-xs text-slate-500 mt-1">
-              Task: <strong>{selectedTask.title}</strong> by {selectedTask.assignedTo?.firstName}{' '}
-              {selectedTask.assignedTo?.lastName}
-            </p>
-
-            <div className="mt-3 p-3 bg-slate-50 dark:bg-slate-900 rounded border text-xs text-slate-700 dark:text-slate-300">
-              <strong>Submission Notes:</strong>
-              <p className="mt-1">{selectedTask.submissionNotes || 'No notes provided.'}</p>
-              {selectedTask.submissionAttachmentUrl && (
-                <div className="mt-2">
-                  <a
-                    href={selectedTask.submissionAttachmentUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-indigo-600 hover:underline font-semibold"
-                  >
-                    View Submitted Document / Link ↗
-                  </a>
-                </div>
-              )}
+          <form
+            aria-busy={actionPending}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runAction(() => handleCreateAssignment(event));
+            }}
+            className="mt-4 space-y-4"
+          >
+            <div>
+              <label
+                htmlFor="work-assignments-field-1"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Task Title
+              </label>
+              <input
+                id="work-assignments-field-1"
+                type="text"
+                placeholder="e.g. Prepare NBA Criterion 3 Documentation"
+                value={assignForm.title}
+                onChange={(e) =>
+                  setAssignForm({ ...assignForm, title: e.target.value })
+                }
+                required
+                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+              />
             </div>
 
-            <div className="mt-4">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Reviewer Feedback / Comments
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="work-assignments-field-2"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Category
+                </label>
+                <select
+                  id="work-assignments-field-2"
+                  value={assignForm.category}
+                  onChange={(e) =>
+                    setAssignForm({ ...assignForm, category: e.target.value })
+                  }
+                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                >
+                  {CATEGORIES.map((cat) => (
+                    <option key={cat.key} value={cat.key}>
+                      {cat.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="work-assignments-field-3"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Priority
+                </label>
+                <select
+                  id="work-assignments-field-3"
+                  value={assignForm.priority}
+                  onChange={(e) =>
+                    setAssignForm({ ...assignForm, priority: e.target.value })
+                  }
+                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                >
+                  <option value="NORMAL">Normal</option>
+                  <option value="HIGH">High Priority</option>
+                  <option value="URGENT">Urgent</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="work-assignments-field-4"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Detailed Instructions / Work Brief
               </label>
               <textarea
-                placeholder="Optional feedback for the faculty member..."
-                rows={3}
-                value={reviewForm.feedback}
+                id="work-assignments-field-4"
+                placeholder="Describe the requirements, expected deliverables, and guidelines..."
+                rows={4}
+                value={assignForm.description}
                 onChange={(e) =>
-                  setReviewForm({ ...reviewForm, feedback: e.target.value })
+                  setAssignForm({
+                    ...assignForm,
+                    description: e.target.value,
+                  })
+                }
+                required
+                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <fieldset className="min-w-0">
+              <legend className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Select Faculty Member(s)
+              </legend>
+              <div
+                className="max-h-40 overflow-y-auto border rounded-lg p-2 space-y-1 bg-slate-50 dark:bg-slate-900"
+                aria-busy={staff.isFetching}
+              >
+                {staff.isPending && (
+                  <p role="status" className="text-xs text-muted-foreground">
+                    Loading faculty…
+                  </p>
+                )}
+                {staff.isSuccess && employees.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    No active staff are available to assign.
+                  </p>
+                )}
+                {employees.map((emp) => (
+                  <label
+                    key={emp.id}
+                    className="flex items-center gap-2 p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-xs cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={assignForm.assignedToIds.includes(emp.id)}
+                      onChange={() => toggleAssignee(emp.id)}
+                      className="rounded text-indigo-600"
+                    />
+                    <span className="font-medium text-slate-800 dark:text-slate-200">
+                      {emp.firstName} {emp.lastName}
+                    </span>
+                    <span className="text-muted-foreground">
+                      ({emp.employeeCode} · {emp.department?.code ?? '—'})
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {staff.isError ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <p role="alert" className="text-xs text-destructive">
+                    Could not load{' '}
+                    {staff.isFetchNextPageError ? 'more faculty' : 'faculty'}.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={staff.isFetching}
+                    className="min-h-11 text-xs font-semibold underline"
+                    onClick={() => {
+                      if (staff.isFetchNextPageError)
+                        void staff.fetchNextPage();
+                      else void staff.refetch();
+                    }}
+                  >
+                    Retry faculty lookup
+                  </button>
+                </div>
+              ) : (
+                staff.hasNextPage && (
+                  <button
+                    type="button"
+                    disabled={staff.isFetching}
+                    className="min-h-11 text-xs font-semibold underline"
+                    onClick={() => void staff.fetchNextPage()}
+                  >
+                    {staff.isFetchingNextPage
+                      ? 'Loading more faculty…'
+                      : 'Load more faculty'}
+                  </button>
+                )
+              )}
+            </fieldset>
+
+            <div>
+              <label
+                htmlFor="work-assignments-field-6"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Submission Deadline
+              </label>
+              <input
+                id="work-assignments-field-6"
+                type="datetime-local"
+                value={assignForm.dueDate}
+                onChange={(e) =>
+                  setAssignForm({ ...assignForm, dueDate: e.target.value })
+                }
+                required
+                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="work-assignments-field-7"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Reference Document URL (Optional)
+              </label>
+              <input
+                id="work-assignments-field-7"
+                type="text"
+                placeholder="https://drive.google.com/... or guideline PDF link"
+                value={assignForm.attachmentUrl}
+                onChange={(e) =>
+                  setAssignForm({
+                    ...assignForm,
+                    attachmentUrl: e.target.value,
+                  })
                 }
                 className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-4 border-t mt-4">
+            <div className="flex justify-end gap-2 pt-3 border-t">
               <button
                 type="button"
-                onClick={() => setShowReviewModal(false)}
+                onClick={() => setShowAssignModal(false)}
                 className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
               >
-                Close
+                Cancel
               </button>
               <button
-                type="button"
-                onClick={() => handleReviewDecision('REQUEST_REVISION')}
-                className="px-3.5 py-2 text-sm font-medium rounded-lg border border-amber-300 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/40 inline-flex items-center gap-1"
+                type="submit"
+                disabled={actionPending}
+                className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Request Revision
-              </button>
-              <button
-                type="button"
-                onClick={() => handleReviewDecision('APPROVE')}
-                className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center gap-1"
-              >
-                <Check className="w-3.5 h-3.5" />
-                Approve & Complete
+                Dispatch Work Assignment
               </button>
             </div>
+          </form>
+        </WorkflowDialog>
+      )}
+
+      {/* Submit Work Modal */}
+      {showSubmitModal && selectedTask && (
+        <WorkflowDialog
+          error={actionError}
+          busy={actionPending}
+          onDismiss={() => setShowSubmitModal(false)}
+          className="p-6 sm:max-w-md"
+        >
+          <DialogTitle className="text-lg font-bold flex items-center gap-2">
+            <Send className="w-5 h-5 text-indigo-600" />
+            Submit Completed Work
+          </DialogTitle>
+          <p className="text-xs text-muted-foreground mt-1">
+            Task: <strong>{selectedTask.title}</strong>
+          </p>
+
+          <form
+            aria-busy={actionPending}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runAction(() => handleSubmitWork(event));
+            }}
+            className="mt-4 space-y-4"
+          >
+            <div>
+              <label
+                htmlFor="work-assignments-field-8"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Completion Summary / Notes
+              </label>
+              <textarea
+                id="work-assignments-field-8"
+                placeholder="Summarize what was completed..."
+                rows={4}
+                value={submitForm.submissionNotes}
+                onChange={(e) =>
+                  setSubmitForm({
+                    ...submitForm,
+                    submissionNotes: e.target.value,
+                  })
+                }
+                required
+                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="work-assignments-field-9"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Proof / File URL (Optional)
+              </label>
+              <input
+                id="work-assignments-field-9"
+                type="text"
+                placeholder="https://drive.google.com/... or uploaded document link"
+                value={submitForm.submissionAttachmentUrl}
+                onChange={(e) =>
+                  setSubmitForm({
+                    ...submitForm,
+                    submissionAttachmentUrl: e.target.value,
+                  })
+                }
+                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t">
+              <button
+                type="button"
+                onClick={() => setShowSubmitModal(false)}
+                className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={actionPending}
+                className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
+              >
+                Submit for Approval
+              </button>
+            </div>
+          </form>
+        </WorkflowDialog>
+      )}
+
+      {/* Review Submission Modal */}
+      {showReviewModal && selectedTask && (
+        <WorkflowDialog
+          error={actionError}
+          busy={actionPending}
+          onDismiss={() => setShowReviewModal(false)}
+          className="p-6 sm:max-w-md"
+        >
+          <DialogTitle className="text-lg font-bold flex items-center gap-2">
+            <Eye className="w-5 h-5 text-purple-600" />
+            Review Work Submission
+          </DialogTitle>
+          <p className="text-xs text-muted-foreground mt-1">
+            Task: <strong>{selectedTask.title}</strong> by{' '}
+            {selectedTask.assignedTo?.firstName}{' '}
+            {selectedTask.assignedTo?.lastName}
+          </p>
+
+          <div className="mt-3 p-3 bg-slate-50 dark:bg-slate-900 rounded border text-xs text-slate-700 dark:text-slate-300">
+            <strong>Submission Notes:</strong>
+            <p className="mt-1">
+              {selectedTask.submissionNotes || 'No notes provided.'}
+            </p>
+            {selectedTask.submissionAttachmentUrl && (
+              <div className="mt-2">
+                <a
+                  href={selectedTask.submissionAttachmentUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-indigo-600 hover:underline font-semibold"
+                >
+                  View Submitted Document / Link ↗
+                </a>
+              </div>
+            )}
           </div>
-        </div>
+
+          <div className="mt-4">
+            <label
+              htmlFor="work-assignments-field-10"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+            >
+              Reviewer Feedback / Comments
+            </label>
+            <textarea
+              id="work-assignments-field-10"
+              placeholder="Optional feedback for the faculty member..."
+              rows={3}
+              value={reviewForm.feedback}
+              onChange={(e) =>
+                setReviewForm({ ...reviewForm, feedback: e.target.value })
+              }
+              className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-4 border-t mt-4">
+            <button
+              type="button"
+              onClick={() => setShowReviewModal(false)}
+              className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void runAction(() => handleReviewDecision('REQUEST_REVISION'))
+              }
+              disabled={actionPending}
+              className="px-3.5 py-2 text-sm font-medium rounded-lg border border-amber-300 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/40 inline-flex items-center gap-1"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Request Revision
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void runAction(() => handleReviewDecision('APPROVE'))
+              }
+              disabled={actionPending}
+              className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center gap-1"
+            >
+              <Check className="w-3.5 h-3.5" />
+              Approve & Complete
+            </button>
+          </div>
+        </WorkflowDialog>
       )}
     </div>
   );

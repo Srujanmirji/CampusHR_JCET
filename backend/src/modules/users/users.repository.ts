@@ -78,7 +78,7 @@ export function createUserRepository(prisma: PrismaClient) {
       return prisma.$transaction(async (tx) => {
         const updated = await tx.user.update({
           where: { id: before.id },
-          data,
+          data: endSessions ? { ...data, authVersion: { increment: 1 } } : data,
           select: loginSelect,
         });
         if (endSessions) {
@@ -87,6 +87,7 @@ export function createUserRepository(prisma: PrismaClient) {
             where: { userId: before.id, expiresAt: { gt: at } },
             data: { revokedAt: at, expiresAt: at },
           });
+          await tx.pushDevice.deleteMany({ where: { userId: before.id } });
         }
         await writeAudit(tx, {
           ...audit,

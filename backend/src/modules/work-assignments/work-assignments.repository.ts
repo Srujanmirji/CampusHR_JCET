@@ -1,4 +1,5 @@
 import type {
+  Prisma,
   PrismaClient,
   WorkCategory,
   WorkPriority,
@@ -96,6 +97,7 @@ export interface WorkAssignmentRepository {
   countMetrics(options?: {
     assignedToId?: string;
     assignedById?: string;
+    departmentId?: number;
   }): Promise<{
     assigned: number;
     inProgress: number;
@@ -170,7 +172,7 @@ export function createWorkAssignmentRepository(
       const pageSize = filters.pageSize ?? 20;
       const skip = (page - 1) * pageSize;
 
-      const where: any = {};
+      const where: Prisma.WorkAssignmentWhereInput = {};
       if (filters.assignedToId) where.assignedToId = filters.assignedToId;
       if (filters.assignedById) where.assignedById = filters.assignedById;
       if (filters.status) where.status = filters.status;
@@ -241,12 +243,16 @@ export function createWorkAssignmentRepository(
     },
 
     async countMetrics(options) {
-      const where: any = {};
+      const where: Prisma.WorkAssignmentWhereInput = {};
       if (options?.assignedToId) where.assignedToId = options.assignedToId;
       if (options?.assignedById) where.assignedById = options.assignedById;
+      if (options?.departmentId)
+        where.assignedTo = { departmentId: options.departmentId };
 
       const [assigned, inProgress, submitted, completed] = await Promise.all([
-        prisma.workAssignment.count({ where: { ...where, status: 'ASSIGNED' } }),
+        prisma.workAssignment.count({
+          where: { ...where, status: 'ASSIGNED' },
+        }),
         prisma.workAssignment.count({
           where: { ...where, status: 'IN_PROGRESS' },
         }),

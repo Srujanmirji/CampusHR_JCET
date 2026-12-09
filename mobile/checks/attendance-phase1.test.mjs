@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
+import process from 'node:process';
 
 process.env.EXPO_OS = 'ios';
 globalThis.__DEV__ = true;
 globalThis.expo = { EventEmitter: class {} };
 const platform = { OS: 'ios' };
 mock.module('react-native', {
-  defaultExport: { Platform: platform },
-  namedExports: { Platform: platform },
   exports: { Platform: platform, default: { Platform: platform } },
 });
 mock.module('expo-constants', { exports: { default: {} } });
@@ -33,21 +32,6 @@ const {
 } = await import('../lib/attendance-api.ts');
 const { ApiError } = await import('../lib/session.ts');
 
-const baseUser = {
-  id: 'a0000000-0000-4000-8000-000000000001',
-  email: 'hod.cse@jcethbl.edu.in',
-  role: 'HOD',
-  permissions: [
-    'attendance.read',
-    'attendance.read.department',
-    'attendance_correction.request',
-    'attendance_correction.approve',
-    'attendance_correction.approve.department',
-  ],
-  employeeId: 'b0000000-0000-4000-8000-000000000001',
-  departmentId: 1,
-  name: 'Dr. Ramesh K',
-};
 
 const facultyUser = {
   id: 'a0000000-0000-4000-8000-000000000002',

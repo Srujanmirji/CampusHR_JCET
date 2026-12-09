@@ -14,9 +14,7 @@ import {
 } from '@/components/ui/select';
 import {
   Files,
-  FileCheck2,
   Clock,
-  AlertTriangle,
   Upload,
   Search,
   Eye,
@@ -189,29 +187,21 @@ export default function DocumentsPage() {
           <MetricCard
             label="Total Documents"
             value={metrics.total}
-            icon={Files}
-            index={0}
             detail="Stored institutional files"
           />
           <MetricCard
             label="Verified Credentials"
             value={metrics.verified}
-            icon={FileCheck2}
-            index={1}
             detail="Approved by HR Administration"
           />
           <MetricCard
             label="Pending Review"
             value={metrics.pending}
-            icon={Clock}
-            index={2}
             detail="Awaiting HR verification"
           />
           <MetricCard
             label="Expiring Soon"
             value={metrics.expiring}
-            icon={AlertTriangle}
-            index={3}
             detail="Action required within 60 days"
           />
         </div>
@@ -267,6 +257,7 @@ export default function DocumentsPage() {
             <div className="sm:col-span-5 relative">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
+                aria-label="Search documents"
                 placeholder="Search title, document type, employee..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -277,7 +268,7 @@ export default function DocumentsPage() {
             {/* Category Filter */}
             <div className="sm:col-span-3">
               <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Document category">
                   <SelectValue placeholder="All Categories" />
                 </SelectTrigger>
                 <SelectContent>
@@ -295,7 +286,7 @@ export default function DocumentsPage() {
             {activeTab === 'all' && (
               <div className="sm:col-span-3">
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label="Document status">
                     <SelectValue placeholder="All Statuses" />
                   </SelectTrigger>
                   <SelectContent>
@@ -359,12 +350,12 @@ export default function DocumentsPage() {
                   <div className="space-y-2">
                     {/* Category & Status Row */}
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-blue-600 uppercase tracking-wider">
+                      <span className="text-xs font-semibold text-interactive uppercase tracking-wider">
                         {DOCUMENT_CATEGORY_MAP[doc.category]}
                       </span>
 
                       {doc.status === 'VERIFIED' && (
-                        <Badge className="bg-emerald-600 text-white text-[11px] gap-1">
+                        <Badge className="bg-positive-surface text-positive-ink text-[11px] gap-1">
                           <CheckCircle2 className="h-3 w-3" />
                           Verified
                         </Badge>
@@ -403,8 +394,8 @@ export default function DocumentsPage() {
                     </div>
 
                     {/* Employee Info */}
-                    <div className="bg-slate-50 border rounded-lg p-2 text-xs flex items-center justify-between">
-                      <span className="font-medium text-slate-800">
+                    <div className="bg-muted border rounded-lg p-2 text-xs flex items-center justify-between">
+                      <span className="font-medium text-foreground">
                         {doc.employee.firstName} {doc.employee.lastName}
                       </span>
                       <span className="text-muted-foreground font-mono">

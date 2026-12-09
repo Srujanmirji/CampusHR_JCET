@@ -130,6 +130,7 @@ export interface EmployeeWithCategoryRecord {
 export interface LeavePolicyRepository {
   findPolicies(where: Prisma.LeavePolicyWhereInput): Promise<LeavePolicyRecord[]>;
   findPolicyById(id: string): Promise<LeavePolicyRecord | null>;
+  writePolicy<T>(write: (repository: LeavePolicyWrites) => Promise<T>): Promise<T>;
   findPolicyByCodeAndContext(
     code: string,
     policyYear: string,
@@ -168,13 +169,18 @@ export interface LeavePolicyRepository {
   }): Promise<OnDutyDutyMappingRecord>;
 }
 
+type LeavePolicyWrites = Pick<
+  LeavePolicyRepository,
+  'findPolicies' | 'findPolicyById' | 'createPolicy' | 'updatePolicy' | 'deletePolicy'
+>;
+
 const policyInclude = {
   department: { select: { id: true, code: true, name: true } },
   leaveType: { select: { id: true, code: true, name: true } },
   policyGroup: { select: { id: true, name: true } },
 } as const;
 
-export function createLeavePolicyRepository(prisma: PrismaClient): LeavePolicyRepository {
+function policyWrites(prisma: Pick<Prisma.TransactionClient, 'leavePolicy'>): LeavePolicyWrites {
   return {
     async findPolicies(where: Prisma.LeavePolicyWhereInput) {
       return (await prisma.leavePolicy.findMany({
@@ -189,6 +195,63 @@ export function createLeavePolicyRepository(prisma: PrismaClient): LeavePolicyRe
         where: { id },
         include: policyInclude,
       })) as unknown as LeavePolicyRecord | null;
+    },
+
+    async createPolicy(data: Prisma.LeavePolicyUncheckedCreateInput) {
+      return (await prisma.leavePolicy.create({
+        data,
+        include: policyInclude,
+      })) as unknown as LeavePolicyRecord;
+    },
+
+    async updatePolicy(id: string, data: Prisma.LeavePolicyUncheckedUpdateInput) {
+      return (await prisma.leavePolicy.update({
+        where: { id },
+        data,
+        include: policyInclude,
+      })) as unknown as LeavePolicyRecord;
+    },
+
+    async deletePolicy(id: string) {
+      return (await prisma.leavePolicy.delete({
+        where: { id },
+        include: policyInclude,
+      })) as unknown as LeavePolicyRecord;
+    },
+  };
+}
+
+export function createLeavePolicyRepository(prisma: PrismaClient): LeavePolicyRepository {
+  return {
+    ...policyWrites(prisma),
+    async writePolicy(write) {
+      try {
+        return await prisma.$transaction(
+          (tx) => write(policyWrites(tx)),
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        );
+      } catch (error) {
+        const prismaConflict =
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          (error.code === 'P2034' || error.code === 'P2002');
+        // The PostgreSQL adapter can expose a serialization failure directly
+        // when it occurs at commit, after the callback has returned.
+        const commitConflict =
+          error instanceof Error &&
+          error.name === 'DriverAdapterError' &&
+          typeof error.cause === 'object' &&
+          error.cause !== null &&
+          'kind' in error.cause &&
+          error.cause.kind === 'TransactionWriteConflict';
+        if (prismaConflict || commitConflict) {
+          throw new HttpError(
+            409,
+            'DUPLICATE_POLICY',
+            'Leave policies changed during this save. Refresh and try again.',
+          );
+        }
+        throw error;
+      }
     },
 
     async findPolicyByCodeAndContext(
@@ -290,28 +353,6 @@ export function createLeavePolicyRepository(prisma: PrismaClient): LeavePolicyRe
       });
 
       return genericPolicy as unknown as LeavePolicyRecord | null;
-    },
-
-    async createPolicy(data: Prisma.LeavePolicyUncheckedCreateInput) {
-      return (await prisma.leavePolicy.create({
-        data,
-        include: policyInclude,
-      })) as unknown as LeavePolicyRecord;
-    },
-
-    async updatePolicy(id: string, data: Prisma.LeavePolicyUncheckedUpdateInput) {
-      return (await prisma.leavePolicy.update({
-        where: { id },
-        data,
-        include: policyInclude,
-      })) as unknown as LeavePolicyRecord;
-    },
-
-    async deletePolicy(id: string) {
-      return (await prisma.leavePolicy.delete({
-        where: { id },
-        include: policyInclude,
-      })) as unknown as LeavePolicyRecord;
     },
 
     async findEmployee(id: string) {

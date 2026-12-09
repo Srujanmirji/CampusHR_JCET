@@ -62,6 +62,8 @@ export interface OnDutyMetrics {
   recommended: number;
   approved: number;
   rejected: number;
+  /** University valuation duties, in any status. */
+  valuation: number;
 }
 
 export interface OnDutyRepository {
@@ -73,14 +75,17 @@ export interface OnDutyRepository {
   getMetrics(where: Prisma.OnDutyRequestWhereInput): Promise<OnDutyMetrics>;
   create(data: Prisma.OnDutyRequestCreateInput): Promise<OnDutyRecord>;
   update(id: string, data: Prisma.OnDutyRequestUpdateInput): Promise<OnDutyRecord>;
+  transition(
+    id: string,
+    expectedStatus: OnDutyRecord['status'],
+    data: Prisma.OnDutyRequestUncheckedUpdateManyInput,
+    attendance?: { employeeId: string; dates: Date[]; dutyTitle: string },
+  ): Promise<OnDutyRecord | null>;
   findEmployee(
     id: string,
   ): Promise<{ id: string; employeeCode: string; departmentId: number; firstName: string; lastName: string } | null>;
-  creditAttendanceForDates(params: {
-    employeeId: string;
-    dates: Date[];
-    dutyTitle: string;
-  }): Promise<void>;
+  /** Whether an active HOD other than this employee can recommend their request. */
+  hasHodReviewer(departmentId: number, applicantEmployeeId: string): Promise<boolean>;
 }
 
 const defaultInclude = {
@@ -124,14 +129,17 @@ export function createOnDutyRepository(prisma: PrismaClient): OnDutyRepository {
     },
 
     async getMetrics(where) {
-      const [total, pending, recommended, approved, rejected] = await Promise.all([
+      const [total, pending, recommended, approved, rejected, valuation] = await Promise.all([
         prisma.onDutyRequest.count({ where }),
         prisma.onDutyRequest.count({ where: { ...where, status: 'PENDING' } }),
         prisma.onDutyRequest.count({ where: { ...where, status: 'RECOMMENDED' } }),
         prisma.onDutyRequest.count({ where: { ...where, status: 'APPROVED' } }),
         prisma.onDutyRequest.count({ where: { ...where, status: 'REJECTED' } }),
+        prisma.onDutyRequest.count({
+          where: { ...where, category: 'UNIVERSITY_VALUATION' },
+        }),
       ]);
-      return { total, pending, recommended, approved, rejected };
+      return { total, pending, recommended, approved, rejected, valuation };
     },
 
     async create(data) {
@@ -151,6 +159,48 @@ export function createOnDutyRepository(prisma: PrismaClient): OnDutyRepository {
       return row as unknown as OnDutyRecord;
     },
 
+    async transition(id, expectedStatus, data, attendance) {
+      return prisma.$transaction(async (tx) => {
+        const { count } = await tx.onDutyRequest.updateMany({
+          where: { id, status: expectedStatus },
+          data,
+        });
+        if (count === 0) return null;
+
+        if (attendance) {
+          const { employeeId, dates, dutyTitle } = attendance;
+          const credit = {
+            status: 'ON_DUTY',
+            source: 'MANUAL',
+            notes: `Official On-Duty: ${dutyTitle}`,
+          } as const;
+          for (const date of dates) {
+            await tx.attendance.upsert({
+              where: { employeeId_date: { employeeId, date } },
+              update: credit,
+              create: { employeeId, date, ...credit },
+            });
+          }
+        }
+
+        return tx.onDutyRequest.findUniqueOrThrow({
+          where: { id },
+          include: defaultInclude,
+        });
+      });
+    },
+
+    async hasHodReviewer(departmentId, applicantEmployeeId) {
+      const count = await prisma.user.count({
+        where: {
+          status: 'ACTIVE',
+          role: { name: 'HOD' },
+          employee: { departmentId, id: { not: applicantEmployeeId } },
+        },
+      });
+      return count > 0;
+    },
+
     async findEmployee(id) {
       return prisma.employee.findUnique({
         where: { id },
@@ -164,31 +214,5 @@ export function createOnDutyRepository(prisma: PrismaClient): OnDutyRepository {
       });
     },
 
-    async creditAttendanceForDates({ employeeId, dates, dutyTitle }) {
-      await prisma.$transaction(
-        dates.map((date) =>
-          prisma.attendance.upsert({
-            where: {
-              employeeId_date: {
-                employeeId,
-                date,
-              },
-            },
-            update: {
-              status: 'ON_DUTY',
-              source: 'MANUAL',
-              notes: `Official On-Duty: ${dutyTitle}`,
-            },
-            create: {
-              employeeId,
-              date,
-              status: 'ON_DUTY',
-              source: 'MANUAL',
-              notes: `Official On-Duty: ${dutyTitle}`,
-            },
-          }),
-        ),
-      );
-    },
   };
 }

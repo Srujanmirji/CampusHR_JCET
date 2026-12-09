@@ -112,6 +112,29 @@ export function ReportPreviewModal({
         ? workloadData?.records
         : continuityData?.records;
 
+  const measuredAttendance = attendanceData?.records.some(
+    (row) => row.totalRecorded > 0,
+  );
+  const configuredWorkload =
+    workloadData?.records.filter((row) => row.status !== 'UNCONFIGURED')
+      .length ?? 0;
+  const coverage = continuityData?.summary.totalImpacted
+    ? `${continuityData.summary.coverageRate}%`
+    : '—';
+  const previewMetric = isAttendance
+    ? measuredAttendance && attendanceData
+      ? `${attendanceData.summary.averageRate}%`
+      : '—'
+    : isLeave
+      ? leaveData
+        ? `${leaveData.summary.totalDays} days`
+        : '—'
+      : isWorkload
+        ? configuredWorkload && workloadData
+          ? `${Math.round((workloadData.summary.normal / configuredWorkload) * 1000) / 10}%`
+          : '—'
+        : coverage;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="report-print sm:max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -120,14 +143,6 @@ export function ReportPreviewModal({
             <div>
               <div className="flex items-center gap-2">
                 <Badge variant="outline">{report.category}</Badge>
-                {report.badge && (
-                  <Badge
-                    variant="secondary"
-                    className="font-semibold text-primary"
-                  >
-                    {report.badge}
-                  </Badge>
-                )}
               </div>
               <DialogTitle className="mt-1 text-xl font-bold">
                 {report.title}
@@ -165,13 +180,21 @@ export function ReportPreviewModal({
                 {report.metricLabel}
               </span>
               <div className="mt-1 text-2xl font-bold text-primary">
-                {report.metricValue}
+                {previewMetric}
               </div>
             </div>
             <div className="rounded-lg border bg-muted/20 p-3 text-center">
               <span className="text-muted-foreground">Data Status</span>
               <div className="mt-1 text-sm font-bold text-emerald-600">
-                {queryError ? 'Unavailable' : loading ? 'Loading' : 'Loaded'}
+                {queryError
+                  ? records
+                    ? 'Earlier results'
+                    : 'Unavailable'
+                  : loading
+                    ? 'Loading'
+                    : records?.length
+                      ? 'Loaded'
+                      : 'No records'}
               </div>
             </div>
             <div className="rounded-lg border bg-muted/20 p-3 text-center">
@@ -194,9 +217,7 @@ export function ReportPreviewModal({
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                   Smart Substitution & Syllabus Continuity
                 </h4>
-                <Badge variant="secondary">
-                  Coverage: {continuityData?.summary.coverageRate ?? '—'}%
-                </Badge>
+                <Badge variant="secondary">Coverage: {coverage}</Badge>
               </div>
 
               {loadingContinuity ? (
@@ -205,7 +226,7 @@ export function ReportPreviewModal({
                   Loading live records...
                 </div>
               ) : (
-                <div className="rounded-lg border overflow-hidden">
+                <div className="rounded-lg border overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-muted/40 font-semibold border-b">
                       <tr>
@@ -262,7 +283,7 @@ export function ReportPreviewModal({
                   Staff Attendance & Compliance Records
                 </h4>
                 <Badge variant="secondary">
-                  Avg Rate: {attendanceData?.summary.averageRate ?? 95}%
+                  Average recorded rate: {previewMetric}
                 </Badge>
               </div>
 
@@ -272,7 +293,7 @@ export function ReportPreviewModal({
                   Loading attendance...
                 </div>
               ) : (
-                <div className="rounded-lg border overflow-hidden">
+                <div className="rounded-lg border overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-muted/40 font-semibold border-b">
                       <tr>
@@ -306,7 +327,9 @@ export function ReportPreviewModal({
                               {row.absent}
                             </td>
                             <td className="p-2.5 text-right font-bold">
-                              {row.attendanceRate}%
+                              {row.totalRecorded
+                                ? `${row.attendanceRate}%`
+                                : '—'}
                             </td>
                           </tr>
                         ),
@@ -327,7 +350,7 @@ export function ReportPreviewModal({
                   Departmental Leave Quota Distribution
                 </h4>
                 <Badge variant="secondary">
-                  Total Leave Days: {leaveData?.summary.totalDays ?? 0}
+                  Total Leave Days: {leaveData?.summary.totalDays ?? '—'}
                 </Badge>
               </div>
 
@@ -337,7 +360,7 @@ export function ReportPreviewModal({
                   Loading leave records...
                 </div>
               ) : (
-                <div className="rounded-lg border overflow-hidden">
+                <div className="rounded-lg border overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-muted/40 font-semibold border-b">
                       <tr>
@@ -386,7 +409,9 @@ export function ReportPreviewModal({
                   VTU / AICTE Weekly Workload Compliance
                 </h4>
                 <Badge variant="secondary">
-                  Normal Load: {workloadData?.summary.normal ?? 0} Faculty
+                  Normal Load:{' '}
+                  {configuredWorkload ? workloadData?.summary.normal : '—'}{' '}
+                  Faculty
                 </Badge>
               </div>
 
@@ -396,7 +421,7 @@ export function ReportPreviewModal({
                   Loading workload data...
                 </div>
               ) : (
-                <div className="rounded-lg border overflow-hidden">
+                <div className="rounded-lg border overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-muted/40 font-semibold border-b">
                       <tr>

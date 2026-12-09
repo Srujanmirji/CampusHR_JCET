@@ -38,8 +38,7 @@ export function CandidateCard({
       'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300',
     'At capacity':
       'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300',
-    Unavailable:
-      'border-destructive/40 bg-destructive/10 text-destructive',
+    Unavailable: 'border-destructive/40 bg-destructive/10 text-destructive',
   }[status];
 
   return (
@@ -61,7 +60,10 @@ export function CandidateCard({
               {faculty.designation} · {faculty.department.code}
             </p>
           </div>
-          <Badge variant="outline" className={cn('font-semibold', statusBadgeClass)}>
+          <Badge
+            variant="outline"
+            className={cn('font-semibold', statusBadgeClass)}
+          >
             {status}
           </Badge>
         </div>
@@ -81,7 +83,9 @@ export function CandidateCard({
           </div>
           <div className="flex items-center justify-between">
             <span>Department match</span>
-            <span className="font-medium text-foreground">{faculty.department.code}</span>
+            <span className="font-medium text-foreground">
+              {faculty.department.code}
+            </span>
           </div>
         </div>
 
@@ -122,7 +126,11 @@ export function CandidateCard({
           variant={best ? 'accent' : 'outline'}
           className="mt-auto w-full"
           disabled={!eligible}
-          aria-label={`Assign ${faculty.name}`}
+          aria-label={
+            eligible
+              ? `Assign Faculty · Assign ${faculty.name}`
+              : `Cannot Assign ${faculty.name}`
+          }
           onClick={(event) => onAssign(event.currentTarget)}
         >
           {eligible ? 'Assign Faculty' : 'Cannot Assign'}

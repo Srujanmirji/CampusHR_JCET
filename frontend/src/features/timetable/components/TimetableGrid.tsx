@@ -124,7 +124,7 @@ export function TimetableGrid({
                                   {subs.map((sub) => (
                                     <span
                                       key={`${sub.date}-${sub.label}`}
-                                      className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-800"
+                                      className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-positive-ink"
                                     >
                                       <Repeat2 className="size-3 shrink-0" />
                                       <span className="truncate">
@@ -164,7 +164,7 @@ export function TimetableGrid({
                                   {subs.map((sub) => (
                                     <span
                                       key={`${sub.date}-${sub.label}`}
-                                      className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-800"
+                                      className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-positive-ink"
                                     >
                                       <Repeat2 className="size-3 shrink-0" />
                                       <span className="truncate">
@@ -192,12 +192,12 @@ export function TimetableGrid({
                                 className="flex min-h-11 flex-col gap-0.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2 text-left"
                               >
                                 <span className="flex items-center gap-1.5">
-                                  <span className="font-mono text-xs font-semibold text-emerald-900">
+                                  <span className="font-mono text-xs font-semibold text-positive-ink">
                                     {duty.entry.subject.code}
                                   </span>
                                   <Badge
                                     variant="outline"
-                                    className="h-5 border-emerald-600/30 bg-emerald-500/15 px-1.5 text-[10px] text-emerald-900"
+                                    className="h-5 border-emerald-600/30 bg-emerald-500/15 px-1.5 text-[10px] text-positive-ink"
                                   >
                                     Covering · {duty.date}
                                   </Badge>
@@ -215,7 +215,7 @@ export function TimetableGrid({
                             ) : (
                               <span
                                 key={duty.id}
-                                className="rounded-lg border border-dashed border-emerald-500/40 px-2 py-1 text-xs text-emerald-900"
+                                className="rounded-lg border border-dashed border-emerald-500/40 px-2 py-1 text-xs text-positive-ink"
                               >
                                 {duty.entry.subject.code} covering continues
                               </span>

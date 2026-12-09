@@ -575,7 +575,7 @@ export default function TimetableScreen() {
                 </View>
                 <Button
                   variant="outline"
-                  onPress={() => router.push('/calendar' as any)}
+                  onPress={() => router.push('/calendar')}
                 >
                   Full Calendar
                 </Button>

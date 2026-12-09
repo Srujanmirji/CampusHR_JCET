@@ -335,7 +335,7 @@ export function createAttendanceRepository(
         prisma.attendance.findMany({
           where,
           select: attendanceSelect,
-          orderBy: [{ date: 'desc' }, { checkIn: 'desc' }],
+          orderBy: [{ date: 'desc' }, { checkIn: 'desc' }, { id: 'asc' }],
           skip: params.skip,
           take: params.take,
         }),

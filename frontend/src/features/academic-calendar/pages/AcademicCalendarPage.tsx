@@ -1,14 +1,15 @@
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { usePendingAction } from '@/lib/usePendingAction';
+import { WorkflowDialog } from '@/components/shared/WorkflowDialog';
+import { DialogTitle } from '@/components/ui/dialog';
+import React, { useState, useMemo } from 'react';
 import {
   CalendarDays,
   Plus,
   ChevronLeft,
   ChevronRight,
   Filter,
-  Calendar as CalendarIcon,
-  Clock,
   Sparkles,
-  BookOpen,
   CheckCircle2,
   XCircle,
   Settings2,
@@ -23,11 +24,6 @@ import { useCan } from '@/features/auth/hooks/useCan';
 import {
   type CalendarDay,
   type CalendarDayType,
-  type AcademicYear,
-  type Semester,
-  type RestrictedHoliday,
-  type WeeklyWorkingPattern,
-  type CalendarOverview,
   fetchCalendarOverview,
   fetchAcademicYears,
   fetchSemesters,
@@ -47,86 +43,88 @@ import {
 
 const DAY_TYPE_CONFIG: Record<
   CalendarDayType,
-  { label: string; badgeClass: string; borderClass: string; bgClass: string; textClass: string }
+  {
+    label: string;
+    badgeClass: string;
+    borderClass: string;
+    bgClass: string;
+    textClass: string;
+  }
 > = {
   WORKING_DAY: {
     label: 'Working Day',
-    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-    borderClass: 'border-slate-200',
-    bgClass: 'bg-slate-50/60',
-    textClass: 'text-slate-700',
+    badgeClass: 'bg-muted text-foreground border-border',
+    borderClass: 'border-border',
+    bgClass: 'bg-muted/60',
+    textClass: 'text-foreground',
   },
   WEEKLY_OFF: {
     label: 'Weekly Off',
-    badgeClass: 'bg-gray-100 text-gray-600 border-gray-200',
-    borderClass: 'border-gray-200',
-    bgClass: 'bg-gray-50/60',
-    textClass: 'text-gray-600',
+    badgeClass: 'bg-muted text-muted-foreground border-border',
+    borderClass: 'border-border',
+    bgClass: 'bg-muted/60',
+    textClass: 'text-muted-foreground',
   },
   PUBLIC_HOLIDAY: {
     label: 'Public Holiday',
-    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
-    borderClass: 'border-rose-200',
-    bgClass: 'bg-rose-50/70',
-    textClass: 'text-rose-800',
+    badgeClass: 'bg-negative-surface text-negative-ink border-negative-ink/25',
+    borderClass: 'border-negative-ink/25',
+    bgClass: 'bg-negative-surface/70',
+    textClass: 'text-negative-ink',
   },
   RESTRICTED_HOLIDAY: {
     label: 'Restricted Holiday',
-    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
-    borderClass: 'border-amber-200',
-    bgClass: 'bg-amber-50/70',
-    textClass: 'text-amber-800',
+    badgeClass: 'bg-warning-surface text-warning-ink border-warning-ink/25',
+    borderClass: 'border-warning-ink/25',
+    bgClass: 'bg-warning-surface/70',
+    textClass: 'text-warning-ink',
   },
   VACATION: {
     label: 'Vacation',
-    badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
-    borderClass: 'border-purple-200',
-    bgClass: 'bg-purple-50/70',
-    textClass: 'text-purple-800',
+    badgeClass: 'bg-interactive-surface text-interactive border-interactive/25',
+    borderClass: 'border-interactive/25',
+    bgClass: 'bg-interactive-surface/70',
+    textClass: 'text-interactive',
   },
   EXAMINATION: {
     label: 'Examination',
-    badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
-    borderClass: 'border-blue-200',
-    bgClass: 'bg-blue-50/70',
-    textClass: 'text-blue-800',
+    badgeClass: 'bg-interactive-surface text-interactive border-interactive/25',
+    borderClass: 'border-interactive/25',
+    bgClass: 'bg-interactive-surface/70',
+    textClass: 'text-interactive',
   },
   INSTITUTIONAL_EVENT: {
     label: 'Institutional Event',
-    badgeClass: 'bg-teal-50 text-teal-700 border-teal-200',
-    borderClass: 'border-teal-200',
-    bgClass: 'bg-teal-50/70',
-    textClass: 'text-teal-800',
+    badgeClass: 'bg-positive-surface text-positive-ink border-positive-ink/25',
+    borderClass: 'border-positive-ink/25',
+    bgClass: 'bg-positive-surface/70',
+    textClass: 'text-positive-ink',
   },
   ACADEMIC_EVENT: {
     label: 'Academic Event',
-    badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    borderClass: 'border-indigo-200',
-    bgClass: 'bg-indigo-50/70',
-    textClass: 'text-indigo-800',
+    badgeClass: 'bg-interactive-surface text-interactive border-interactive/25',
+    borderClass: 'border-interactive/25',
+    bgClass: 'bg-interactive-surface/70',
+    textClass: 'text-interactive',
   },
   SPECIAL_WORKING_DAY: {
     label: 'Special Working Day',
-    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    borderClass: 'border-emerald-200',
-    bgClass: 'bg-emerald-50/70',
-    textClass: 'text-emerald-800',
+    badgeClass: 'bg-positive-surface text-positive-ink border-positive-ink/25',
+    borderClass: 'border-positive-ink/25',
+    bgClass: 'bg-positive-surface/70',
+    textClass: 'text-positive-ink',
   },
 };
 
 export default function AcademicCalendarPage() {
+  const { pending: actionPending, run: runAction } = usePendingAction();
   const can = useCan();
   const canManage = can('academic_calendar.manage');
 
-  const [activeTab, setActiveTab] = useState<'calendar' | 'list' | 'holidays' | 'academic_years' | 'weekly_pattern'>('calendar');
-  const [overview, setOverview] = useState<CalendarOverview | null>(null);
-  const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
-  const [semesters, setSemesters] = useState<Semester[]>([]);
-  const [restrictedHolidays, setRestrictedHolidays] = useState<RestrictedHoliday[]>([]);
-  const [weeklyPatterns, setWeeklyPatterns] = useState<WeeklyWorkingPattern[]>([]);
-  const [calendarDays, setCalendarDays] = useState<CalendarDay[]>([]);
-  const [, setLoading] = useState(true);
-  const [, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<
+    'calendar' | 'list' | 'holidays' | 'academic_years' | 'weekly_pattern'
+  >('calendar');
+  const [actionError, setError] = useState<string | null>(null);
 
   // Month navigation for Calendar View
   const [currentDate, setCurrentDate] = useState(() => new Date());
@@ -165,128 +163,92 @@ export default function AcademicCalendarPage() {
   });
 
   const [yearForm, setYearForm] = useState({
-    name: '2026–27',
-    startDate: '2026-08-01',
-    endDate: '2027-07-31',
+    name: '',
+    startDate: '',
+    endDate: '',
     isCurrent: false,
   });
 
   const [semesterForm, setSemesterForm] = useState({
     academicYearId: '',
-    name: 'Odd Semester 2026–27',
+    name: '',
     type: 'ODD' as 'ODD' | 'EVEN',
-    startDate: '2026-08-16',
-    endDate: '2026-12-31',
-    teachingStartDate: '2026-08-20',
-    teachingEndDate: '2026-12-10',
-    examStartDate: '2026-12-12',
-    examEndDate: '2026-12-30',
+    startDate: '',
+    endDate: '',
+    teachingStartDate: '',
+    teachingEndDate: '',
+    examStartDate: '',
+    examEndDate: '',
     isCurrent: false,
   });
 
   const [rhForm, setRhForm] = useState({
     name: '',
     date: new Date().toISOString().split('T')[0]!,
-    annualYear: '2026–27',
+    annualYear: '',
     eligibleEmployeeTypes: 'ALL',
     description: '',
   });
 
-  const loadData = useCallback(async () => {
-    try {
-      const [ov, years, sems, rh, wp] = await Promise.all([
-        fetchCalendarOverview().catch(() => null),
-        fetchAcademicYears().catch(() => []),
-        fetchSemesters().catch(() => []),
-        fetchRestrictedHolidays().catch(() => []),
-        fetchWeeklyPatterns().catch(() => []),
+  const calendarQuery = useQuery({
+    queryKey: ['academic-calendar', 'workspace'],
+    queryFn: async () => {
+      const [
+        overview,
+        academicYears,
+        semesters,
+        restrictedHolidays,
+        weeklyPatterns,
+      ] = await Promise.all([
+        fetchCalendarOverview(),
+        fetchAcademicYears(),
+        fetchSemesters(),
+        fetchRestrictedHolidays(),
+        fetchWeeklyPatterns(),
       ]);
+      return {
+        overview,
+        academicYears,
+        semesters,
+        restrictedHolidays,
+        weeklyPatterns,
+      };
+    },
+  });
+  const {
+    overview,
+    academicYears = [],
+    semesters = [],
+    restrictedHolidays = [],
+    weeklyPatterns = [],
+  } = calendarQuery.data ?? {};
+  const loading = calendarQuery.isPending;
+  const calendarError = calendarQuery.isError;
+  const loadData = calendarQuery.refetch;
+  const defaultYear =
+    academicYears.find((entry) => entry.isCurrent) ?? academicYears[0];
 
-      setOverview(ov);
-      setAcademicYears(years);
-      setSemesters(sems);
-      setRestrictedHolidays(rh);
-      setWeeklyPatterns(wp);
-
-      if (years.length > 0) {
-        const curYear = years.find((y) => y.isCurrent) || years[0]!;
-        setSingleForm((prev) => ({ ...prev, academicYearId: curYear.id }));
-        setRangeForm((prev) => ({ ...prev, academicYearId: curYear.id }));
-        setSemesterForm((prev) => ({ ...prev, academicYearId: curYear.id }));
-        setRhForm((prev) => ({ ...prev, annualYear: curYear.name }));
-      }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load calendar data');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadMonthDays = useCallback(async (targetDate: Date) => {
-    const y = targetDate.getFullYear();
-    const m = String(targetDate.getMonth() + 1).padStart(2, '0');
-    const monthStr = `${y}-${m}`;
-    try {
-      const res = await fetchCalendarDays({ month: monthStr, pageSize: 200 });
-      setCalendarDays(res.data);
-    } catch (err) {
-      console.error(err);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([
-      fetchCalendarOverview().catch(() => null),
-      fetchAcademicYears().catch(() => []),
-      fetchSemesters().catch(() => []),
-      fetchRestrictedHolidays().catch(() => []),
-      fetchWeeklyPatterns().catch(() => []),
-    ]).then(([ov, years, sems, rh, wp]) => {
-      if (!active) return;
-      setOverview(ov);
-      setAcademicYears(years);
-      setSemesters(sems);
-      setRestrictedHolidays(rh);
-      setWeeklyPatterns(wp);
-      if (years.length > 0) {
-        const curYear = years.find((y) => y.isCurrent) || years[0]!;
-        setSingleForm((prev) => ({ ...prev, academicYearId: curYear.id }));
-        setRangeForm((prev) => ({ ...prev, academicYearId: curYear.id }));
-        setSemesterForm((prev) => ({ ...prev, academicYearId: curYear.id }));
-        setRhForm((prev) => ({ ...prev, annualYear: curYear.name }));
-      }
-      setLoading(false);
-    }).catch((err: unknown) => {
-      if (!active) return;
-      setError(err instanceof Error ? err.message : 'Failed to load calendar data');
-      setLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    const y = currentDate.getFullYear();
-    const m = String(currentDate.getMonth() + 1).padStart(2, '0');
-    const monthStr = `${y}-${m}`;
-    fetchCalendarDays({ month: monthStr, pageSize: 200 })
-      .then((res) => {
-        if (active) setCalendarDays(res.data);
-      })
-      .catch((err) => {
-        console.error(err);
-      });
-    return () => {
-      active = false;
-    };
-  }, [currentDate]);
-
-  // Calendar calculations
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
+  const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const monthQuery = useQuery({
+    queryKey: ['academic-calendar', 'month', monthKey],
+    queryFn: async () => {
+      const first = await fetchCalendarDays({ month: monthKey, pageSize: 200 });
+      const pageCount = Math.ceil(first.meta.total / first.meta.pageSize);
+      const records = [...first.data];
+      for (let page = 2; page <= pageCount; page++) {
+        const next = await fetchCalendarDays({
+          month: monthKey,
+          page,
+          pageSize: 200,
+        });
+        records.push(...next.data);
+      }
+      return records;
+    },
+  });
+  const calendarDays = monthQuery.data;
   const firstDayOfMonth = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
@@ -305,7 +267,7 @@ export default function AcademicCalendarPage() {
   // Day map for fast lookup
   const dayMap = useMemo(() => {
     const map = new Map<string, CalendarDay>();
-    for (const d of calendarDays) {
+    for (const d of calendarDays ?? []) {
       const dateStr = d.date.split('T')[0]!;
       map.set(dateStr, d);
     }
@@ -314,106 +276,167 @@ export default function AcademicCalendarPage() {
 
   const handleCreateSingle = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     try {
-      await createCalendarDay(singleForm);
+      await createCalendarDay({
+        ...singleForm,
+        academicYearId: singleForm.academicYearId || defaultYear?.id || '',
+        semesterId: singleForm.semesterId || null,
+      });
       setShowAddSingleModal(false);
       setSingleForm((prev) => ({ ...prev, title: '', description: '' }));
       await loadData();
-      await loadMonthDays(currentDate);
+      await monthQuery.refetch();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to create calendar entry');
+      setError(
+        err instanceof Error ? err.message : 'Failed to create calendar entry',
+      );
     }
   };
 
   const handleCreateRange = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     try {
-      await createCalendarRange(rangeForm);
+      await createCalendarRange({
+        ...rangeForm,
+        academicYearId: rangeForm.academicYearId || defaultYear?.id || '',
+        semesterId: rangeForm.semesterId || null,
+      });
       setShowAddRangeModal(false);
-      setRangeForm((prev) => ({ ...prev, title: '', description: '', startDate: '', endDate: '' }));
+      setRangeForm((prev) => ({
+        ...prev,
+        title: '',
+        description: '',
+        startDate: '',
+        endDate: '',
+      }));
       await loadData();
-      await loadMonthDays(currentDate);
+      await monthQuery.refetch();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to create date-range entry');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to create date-range entry',
+      );
     }
   };
 
   const handleCreateYear = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     try {
       await createAcademicYear(yearForm);
       setShowAddYearModal(false);
       await loadData();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to create academic year');
+      setError(
+        err instanceof Error ? err.message : 'Failed to create academic year',
+      );
     }
   };
 
   const handleCreateSemester = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     try {
-      await createSemester(semesterForm);
+      await createSemester({
+        ...semesterForm,
+        academicYearId: semesterForm.academicYearId || defaultYear?.id || '',
+        teachingStartDate: semesterForm.teachingStartDate || null,
+        teachingEndDate: semesterForm.teachingEndDate || null,
+        examStartDate: semesterForm.examStartDate || null,
+        examEndDate: semesterForm.examEndDate || null,
+      });
       setShowAddSemesterModal(false);
       await loadData();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to create semester');
+      setError(
+        err instanceof Error ? err.message : 'Failed to create semester',
+      );
     }
   };
 
   const handleCreateRh = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     try {
-      await createRestrictedHoliday(rhForm);
+      await createRestrictedHoliday({
+        ...rhForm,
+        annualYear: rhForm.annualYear || defaultYear?.name || '',
+      });
       setShowAddRhModal(false);
       setRhForm((prev) => ({ ...prev, name: '', description: '' }));
       await loadData();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to create restricted holiday');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to create restricted holiday',
+      );
     }
   };
 
   const handleDeleteDay = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this calendar entry?')) return;
+    if (!confirm('Are you sure you want to delete this calendar entry?'))
+      return;
     try {
       await deleteCalendarDay(id);
       setSelectedDay(null);
       await loadData();
-      await loadMonthDays(currentDate);
+      await monthQuery.refetch();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to delete calendar day');
+      setError(
+        err instanceof Error ? err.message : 'Failed to delete calendar day',
+      );
     }
   };
 
-  const handleToggleWeeklyPattern = async (dayOfWeek: number, currentStatus: boolean) => {
+  const handleToggleWeeklyPattern = async (
+    dayOfWeek: number,
+    currentStatus: boolean,
+  ) => {
     const updated = weeklyPatterns.map((p) =>
       p.dayOfWeek === dayOfWeek ? { ...p, isWorkingDay: !currentStatus } : p,
     );
     try {
-      const res = await updateWeeklyPatterns(updated);
-      setWeeklyPatterns(res);
+      await updateWeeklyPatterns(updated);
       await loadData();
-      await loadMonthDays(currentDate);
+      await monthQuery.refetch();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to update weekly pattern');
+      setError(
+        err instanceof Error ? err.message : 'Failed to update weekly pattern',
+      );
     }
   };
 
   const monthNames = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
   ];
 
   return (
-    <div className="space-y-6 p-6 max-w-7xl mx-auto">
+    <div className="min-w-0 space-y-6 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-border pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <CalendarDays className="w-7 h-7 text-indigo-600" />
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Academic Calendar</h1>
+            <CalendarDays className="w-7 h-7 text-interactive" />
+            <h1 className="workspace-title">Academic Calendar</h1>
           </div>
-          <p className="mt-1 text-sm text-slate-500">
-            Manage academic years, semesters, holidays and institutional working days.
+          <p className="mt-1 text-sm text-muted-foreground">
+            Manage academic years, semesters, holidays and institutional working
+            days.
           </p>
         </div>
 
@@ -421,139 +444,50 @@ export default function AcademicCalendarPage() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setShowAddSingleModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-primary-foreground bg-primary hover:bg-primary/90 rounded-lg shadow-sm transition-colors"
             >
               <Plus className="w-4 h-4" />
               Add Event / Holiday
             </button>
             <button
               onClick={() => setShowAddRangeModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg shadow-sm transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-foreground bg-card border border-input hover:bg-muted rounded-lg shadow-sm transition-colors"
             >
-              <CalendarRange className="w-4 h-4 text-slate-500" />
+              <CalendarRange className="w-4 h-4 text-muted-foreground" />
               Date-Range Entry
             </button>
           </div>
         )}
       </div>
 
-      {/* Overview Cards (CampusHR Approved Style) */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <CalendarIcon className="w-4 h-4 text-slate-400" />
-            Current Academic Year
-          </div>
-          <div className="mt-2 text-lg font-bold text-slate-900">
-            {overview?.currentAcademicYear?.name ?? '2026–27'}
-          </div>
-          <div className="mt-1 text-xs text-slate-500">
-            {overview?.currentAcademicYear?.startDate
-              ? `${overview.currentAcademicYear.startDate.split('T')[0]} to ${overview.currentAcademicYear.endDate.split('T')[0]}`
-              : 'Active Year'}
-          </div>
+      {loading && <p role="status">Loading calendar overview…</p>}
+      {calendarError && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert">Could not refresh the calendar overview.</p>
+          <button
+            type="button"
+            className="min-h-11 underline"
+            onClick={() => void loadData()}
+          >
+            Retry overview
+          </button>
         </div>
-
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <BookOpen className="w-4 h-4 text-indigo-500" />
-            Current Semester
-          </div>
-          <div className="mt-2 text-lg font-bold text-slate-900">
-            {overview?.currentSemester?.name ?? 'Odd Semester'}
-          </div>
-          <div className="mt-1 text-xs text-slate-500">
-            {overview?.currentSemester?.startDate
-              ? `${overview.currentSemester.startDate.split('T')[0]} to ${overview.currentSemester.endDate.split('T')[0]}`
-              : 'Term Dates Configured'}
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <Clock className="w-4 h-4 text-emerald-500" />
-            Working Days (Term)
-          </div>
-          <div className="mt-2 text-lg font-bold text-slate-900">
-            {overview?.semesterWorkingDays ?? '—'} <span className="text-xs font-normal text-slate-500">days</span>
-          </div>
-          <div className="mt-1 text-xs text-emerald-600 font-medium">Mon–Sat schedule active</div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <Sparkles className="w-4 h-4 text-amber-500" />
-            Restricted Holidays
-          </div>
-          <div className="mt-2 text-lg font-bold text-slate-900">
-            {restrictedHolidays.length} <span className="text-xs font-normal text-slate-500">available</span>
-          </div>
-          <div className="mt-1 text-xs text-slate-500">Elective leave master</div>
-        </div>
-      </div>
-
-      {/* Upcoming Announcements Banner */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Upcoming Holidays */}
-        <div className="bg-rose-50/40 rounded-xl border border-rose-100 p-4">
-          <div className="flex items-center justify-between text-xs font-semibold text-rose-800 uppercase tracking-wider mb-2">
-            <span>Upcoming Holidays</span>
-            <span className="text-[11px] font-normal lowercase bg-rose-100 px-2 py-0.5 rounded-full text-rose-700">next 5</span>
-          </div>
-          {overview?.upcomingHolidays && overview.upcomingHolidays.length > 0 ? (
-            <div className="space-y-1.5">
-              {overview.upcomingHolidays.map((h) => (
-                <div key={h.id} className="flex items-center justify-between text-xs py-1 px-2 rounded bg-white/70 border border-rose-100">
-                  <span className="font-medium text-slate-800">{h.title ?? 'Holiday'}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-slate-500">{h.date.split('T')[0]}</span>
-                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-rose-100 text-rose-700 font-medium">
-                      {h.dayType === 'PUBLIC_HOLIDAY' ? 'Public' : 'RH'}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-rose-600/80 italic">No upcoming holidays scheduled in the next 30 days.</p>
-          )}
-        </div>
-
-        {/* Upcoming Academic Events */}
-        <div className="bg-indigo-50/40 rounded-xl border border-indigo-100 p-4">
-          <div className="flex items-center justify-between text-xs font-semibold text-indigo-800 uppercase tracking-wider mb-2">
-            <span>Upcoming Academic Events & Exams</span>
-            <span className="text-[11px] font-normal lowercase bg-indigo-100 px-2 py-0.5 rounded-full text-indigo-700">scheduled</span>
-          </div>
-          {overview?.upcomingAcademicEvents && overview.upcomingAcademicEvents.length > 0 ? (
-            <div className="space-y-1.5">
-              {overview.upcomingAcademicEvents.map((e) => (
-                <div key={e.id} className="flex items-center justify-between text-xs py-1 px-2 rounded bg-white/70 border border-indigo-100">
-                  <span className="font-medium text-slate-800">{e.title ?? 'Academic Event'}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-slate-500">{e.date.split('T')[0]}</span>
-                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-indigo-100 text-indigo-700 font-medium">
-                      {e.dayType.replace('_', ' ')}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-indigo-600/80 italic">No academic events or exams currently listed.</p>
-          )}
-        </div>
-      </div>
+      )}
+      {actionError && (
+        <p role="alert" className="text-sm">
+          {actionError}
+        </p>
+      )}
 
       {/* Tabs */}
-      <div className="border-b border-slate-200">
-        <nav className="flex space-x-6">
+      <div className="border-b border-border">
+        <nav className="flex flex-wrap gap-x-6">
           <button
             onClick={() => setActiveTab('calendar')}
             className={`py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
               activeTab === 'calendar'
-                ? 'border-indigo-600 text-indigo-600'
-                : 'border-transparent text-slate-500 hover:text-slate-700'
+                ? 'border-interactive text-interactive'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
             <Grid className="w-4 h-4" />
@@ -563,8 +497,8 @@ export default function AcademicCalendarPage() {
             onClick={() => setActiveTab('list')}
             className={`py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
               activeTab === 'list'
-                ? 'border-indigo-600 text-indigo-600'
-                : 'border-transparent text-slate-500 hover:text-slate-700'
+                ? 'border-interactive text-interactive'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
             <List className="w-4 h-4" />
@@ -574,8 +508,8 @@ export default function AcademicCalendarPage() {
             onClick={() => setActiveTab('holidays')}
             className={`py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
               activeTab === 'holidays'
-                ? 'border-indigo-600 text-indigo-600'
-                : 'border-transparent text-slate-500 hover:text-slate-700'
+                ? 'border-interactive text-interactive'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
             <Sparkles className="w-4 h-4" />
@@ -585,8 +519,8 @@ export default function AcademicCalendarPage() {
             onClick={() => setActiveTab('academic_years')}
             className={`py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
               activeTab === 'academic_years'
-                ? 'border-indigo-600 text-indigo-600'
-                : 'border-transparent text-slate-500 hover:text-slate-700'
+                ? 'border-interactive text-interactive'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
             <Layers className="w-4 h-4" />
@@ -597,8 +531,8 @@ export default function AcademicCalendarPage() {
               onClick={() => setActiveTab('weekly_pattern')}
               className={`py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
                 activeTab === 'weekly_pattern'
-                  ? 'border-indigo-600 text-indigo-600'
-                  : 'border-transparent text-slate-500 hover:text-slate-700'
+                  ? 'border-interactive text-interactive'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
               }`}
             >
               <Settings2 className="w-4 h-4" />
@@ -608,63 +542,137 @@ export default function AcademicCalendarPage() {
         </nav>
       </div>
 
+      {(activeTab === 'calendar' || activeTab === 'list') && (
+        <>
+          {monthQuery.isPending && (
+            <p role="status">Loading configured dates…</p>
+          )}
+          {monthQuery.isError && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p role="alert">
+                {calendarDays
+                  ? 'Showing previously loaded dates. Refresh failed.'
+                  : 'Configured dates are unavailable.'}
+              </p>
+              <button
+                type="button"
+                className="min-h-11 underline"
+                onClick={() => void monthQuery.refetch()}
+              >
+                Retry dates
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
       {/* TAB 1: CALENDAR VIEW */}
       {activeTab === 'calendar' && (
         <div className="space-y-4">
           {/* Controls & Filters */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-3.5 rounded-xl border border-slate-200">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-card p-3.5 rounded-xl border border-border">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={prevMonth}
-                className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600"
+                className="grid size-11 place-items-center rounded-lg border border-border hover:bg-muted text-muted-foreground"
                 title="Previous Month"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
                 onClick={goToToday}
-                className="px-2.5 py-1 text-xs font-medium border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-700"
+                className="min-h-11 px-3 text-xs font-medium border border-border rounded-lg hover:bg-muted text-foreground"
               >
                 Today
               </button>
               <button
                 onClick={nextMonth}
-                className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600"
+                className="grid size-11 place-items-center rounded-lg border border-border hover:bg-muted text-muted-foreground"
                 title="Next Month"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
-              <h2 className="text-base font-semibold text-slate-900 ml-2">
+              <h2 className="text-base font-semibold text-foreground ml-2">
                 {monthNames[month]} {year}
               </h2>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Filter className="w-4 h-4 text-slate-400" />
+            <label className="flex min-w-0 items-center gap-2">
+              <Filter className="w-4 h-4 text-muted-foreground" />
               <select
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
                 aria-label="Filter events by day type"
-                className="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 focus:outline-indigo-500"
+                className="min-h-11 min-w-0 text-xs border border-border rounded-lg px-2.5 bg-card text-foreground focus:outline-ring"
               >
                 <option value="ALL">All Event Types</option>
                 <option value="PUBLIC_HOLIDAY">Public Holidays</option>
                 <option value="RESTRICTED_HOLIDAY">Restricted Holidays</option>
                 <option value="VACATION">Vacations</option>
                 <option value="EXAMINATION">Examinations</option>
-                <option value="INSTITUTIONAL_EVENT">Institutional Events</option>
+                <option value="INSTITUTIONAL_EVENT">
+                  Institutional Events
+                </option>
                 <option value="ACADEMIC_EVENT">Academic Events</option>
-                <option value="SPECIAL_WORKING_DAY">Special Working Days</option>
+                <option value="SPECIAL_WORKING_DAY">
+                  Special Working Days
+                </option>
                 <option value="WORKING_DAY">Regular Working Days</option>
               </select>
-            </div>
+            </label>
           </div>
 
+          <ul
+            aria-label="Configured dates this month"
+            className="divide-y divide-border rounded-lg border bg-card md:hidden"
+          >
+            {calendarDays
+              ?.filter(
+                (day) => typeFilter === 'ALL' || day.dayType === typeFilter,
+              )
+              .map((day) => {
+                const date = day.date.slice(0, 10);
+                const label = DAY_TYPE_CONFIG[day.dayType].label;
+                return (
+                  <li key={day.id}>
+                    <button
+                      type="button"
+                      className="grid min-h-11 w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-3 py-2 text-left"
+                      onClick={() => setSelectedDay(day)}
+                    >
+                      <time
+                        dateTime={date}
+                        className="text-xs text-muted-foreground tabular-nums"
+                      >
+                        {date}
+                      </time>
+                      <span className="min-w-0 break-words text-sm font-medium">
+                        {day.title || label}
+                        {day.title && (
+                          <span className="block text-xs font-normal text-muted-foreground">
+                            {label}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            {calendarDays &&
+              !calendarDays.some(
+                (day) => typeFilter === 'ALL' || day.dayType === typeFilter,
+              ) && (
+                <li className="p-3 text-sm text-muted-foreground">
+                  No configured dates match this filter.
+                </li>
+              )}
+          </ul>
+
           {/* Month Grid */}
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+          <div className="hidden min-w-0 bg-card rounded-xl border border-border md:block">
             {/* Weekday headers */}
-            <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/70 text-center py-2.5 text-xs font-semibold text-slate-600">
-              <span className="text-rose-600">Sun</span>
+            <div className="grid grid-cols-7 border-b border-border bg-muted/70 text-center py-2.5 text-xs font-semibold text-muted-foreground">
+              <span className="text-negative-ink">Sun</span>
               <span>Mon</span>
               <span>Tue</span>
               <span>Wed</span>
@@ -677,7 +685,10 @@ export default function AcademicCalendarPage() {
             <div className="grid grid-cols-7 auto-rows-fr divide-x divide-y divide-slate-200">
               {/* Empty padding cells for start of month */}
               {Array.from({ length: firstDayOfMonth }).map((_, i) => (
-                <div key={`empty-${i}`} className="min-h-[105px] bg-slate-50/30 p-2 text-slate-300 select-none" />
+                <div
+                  key={`empty-${i}`}
+                  className="min-h-[105px] bg-muted/30 p-2 text-muted-foreground select-none"
+                />
               ))}
 
               {/* Real month days */}
@@ -690,66 +701,90 @@ export default function AcademicCalendarPage() {
                 const isSunday = new Date(year, month, dayNum).getDay() === 0;
 
                 // Determine classification
-                const displayType: CalendarDayType = entry
-                  ? entry.dayType
-                  : isSunday
-                  ? 'WEEKLY_OFF'
-                  : 'WORKING_DAY';
+                const weekday = new Date(year, month, dayNum).getDay();
+                const pattern = weeklyPatterns.find(
+                  (item) => item.dayOfWeek === weekday,
+                );
+                const displayType =
+                  entry?.dayType ??
+                  (pattern
+                    ? pattern.isWorkingDay
+                      ? 'WORKING_DAY'
+                      : 'WEEKLY_OFF'
+                    : undefined);
 
-                const config = DAY_TYPE_CONFIG[displayType] || DAY_TYPE_CONFIG.WORKING_DAY;
+                const config = DAY_TYPE_CONFIG[displayType ?? 'WORKING_DAY'];
 
                 // Filter check
-                const isFilteredOut = typeFilter !== 'ALL' && displayType !== typeFilter;
+                const isFilteredOut =
+                  typeFilter !== 'ALL' && displayType !== typeFilter;
 
                 return (
                   <div
                     key={fullDateStr}
-                    onClick={() => entry && setSelectedDay(entry)}
-                    className={`min-h-[105px] p-2 transition-colors relative flex flex-col justify-between ${
-                      entry ? `${config.bgClass} cursor-pointer hover:ring-1 hover:ring-indigo-400` : 'bg-white hover:bg-slate-50/60'
+                    className={`min-h-[105px] min-w-0 p-2 transition-colors relative flex flex-col justify-between ${
+                      entry
+                        ? `${config.bgClass} cursor-pointer hover:ring-1 hover:ring-indigo-400`
+                        : 'bg-card hover:bg-muted/60'
                     } ${isFilteredOut ? 'opacity-30' : ''}`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
                       <span
                         className={`text-xs font-semibold ${
-                          isSunday ? 'text-rose-600' : 'text-slate-700'
+                          isSunday ? 'text-negative-ink' : 'text-foreground'
                         }`}
                       >
                         {dayNum}
                       </span>
                       {entry && (
                         <span
-                          className={`text-[9px] px-1 py-0.2 rounded font-medium border ${config.badgeClass}`}
+                          className={`max-w-full break-words text-[10px] px-1 rounded font-medium border ${config.badgeClass}`}
                         >
                           {config.label}
                         </span>
                       )}
                     </div>
 
+                    {entry && (
+                      <button
+                        type="button"
+                        onClick={() => entry && setSelectedDay(entry)}
+                        aria-label={`View ${entry.title || config.label} on ${fullDateStr}`}
+                        className="absolute inset-0 z-10 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-ring"
+                      />
+                    )}
                     {/* Entry Title or Details */}
                     {entry ? (
                       <div className="mt-1">
-                        <p className={`text-xs font-medium truncate ${config.textClass}`}>
+                        <p
+                          className={`text-xs font-medium truncate ${config.textClass}`}
+                        >
                           {entry.title || config.label}
                         </p>
                         {entry.description && (
-                          <p className="text-[10px] text-slate-500 truncate">{entry.description}</p>
+                          <p className="text-[10px] text-muted-foreground truncate">
+                            {entry.description}
+                          </p>
                         )}
                         <div className="mt-1 flex items-center gap-1 text-[10px]">
                           {entry.isWorkingDay ? (
-                            <span className="text-emerald-700 font-medium inline-flex items-center gap-0.5">
+                            <span className="text-positive-ink font-medium inline-flex items-center gap-0.5">
                               <CheckCircle2 className="w-2.5 h-2.5" /> Working
                             </span>
                           ) : (
-                            <span className="text-rose-700 font-medium inline-flex items-center gap-0.5">
+                            <span className="text-negative-ink font-medium inline-flex items-center gap-0.5">
                               <XCircle className="w-2.5 h-2.5" /> Off
                             </span>
                           )}
                         </div>
                       </div>
                     ) : (
-                      <div className="mt-auto text-[10px] text-slate-400">
-                        {isSunday ? 'Weekly Off' : 'Working'}
+                      <div className="mt-auto text-[10px] text-muted-foreground">
+                        {pattern
+                          ? pattern.isWorkingDay
+                            ? 'Working'
+                            : 'Weekly Off'
+                          : '—'}
                       </div>
                     )}
                   </div>
@@ -762,66 +797,88 @@ export default function AcademicCalendarPage() {
 
       {/* TAB 2: LIST VIEW */}
       {activeTab === 'list' && (
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
-          <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold text-slate-900">Configured Calendar Dates ({calendarDays.length})</h3>
-            <span className="text-xs text-slate-500">Filtered for {monthNames[month]} {year}</span>
+        <div className="bg-card rounded-xl border border-border overflow-hidden shadow-xs">
+          <div className="p-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold text-foreground">
+              Configured Calendar Dates{' '}
+              {calendarDays && `(${calendarDays.length})`}
+            </h3>
+            <span className="text-xs text-muted-foreground">
+              Filtered for {monthNames[month]} {year}
+            </span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50/75 border-b border-slate-200 text-slate-600 font-semibold">
+                <tr className="bg-muted/75 border-b border-border text-muted-foreground font-semibold">
                   <th className="py-3 px-4">Date</th>
                   <th className="py-3 px-4">Type</th>
                   <th className="py-3 px-4">Title</th>
                   <th className="py-3 px-4">Working Status</th>
                   <th className="py-3 px-4">Scope</th>
                   <th className="py-3 px-4">Source</th>
-                  {canManage && <th className="py-3 px-4 text-right">Actions</th>}
+                  {canManage && (
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {calendarDays.length === 0 ? (
+                {calendarDays?.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-slate-400 italic">
+                    <td
+                      colSpan={7}
+                      className="py-8 text-center text-muted-foreground italic"
+                    >
                       No custom calendar days created for this month.
                     </td>
                   </tr>
                 ) : (
-                  calendarDays.map((d) => {
-                    const cfg = DAY_TYPE_CONFIG[d.dayType] || DAY_TYPE_CONFIG.WORKING_DAY;
+                  calendarDays?.map((d) => {
+                    const cfg =
+                      DAY_TYPE_CONFIG[d.dayType] || DAY_TYPE_CONFIG.WORKING_DAY;
                     return (
-                      <tr key={d.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3 px-4 font-mono font-medium text-slate-800">
+                      <tr
+                        key={d.id}
+                        className="hover:bg-muted/70 transition-colors"
+                      >
+                        <td className="py-3 px-4 font-mono font-medium text-foreground">
                           {d.date.split('T')[0]}
                         </td>
                         <td className="py-3 px-4">
-                          <span className={`inline-flex px-2 py-0.5 rounded text-[11px] font-medium border ${cfg.badgeClass}`}>
+                          <span
+                            className={`inline-flex px-2 py-0.5 rounded text-[11px] font-medium border ${cfg.badgeClass}`}
+                          >
                             {cfg.label}
                           </span>
                         </td>
-                        <td className="py-3 px-4 font-medium text-slate-900">{d.title ?? '—'}</td>
+                        <td className="py-3 px-4 font-medium text-foreground">
+                          {d.title ?? '—'}
+                        </td>
                         <td className="py-3 px-4">
                           {d.isWorkingDay ? (
-                            <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
+                            <span className="inline-flex items-center gap-1 text-positive-ink font-medium">
                               <CheckCircle2 className="w-3.5 h-3.5" /> Working
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-rose-700 font-medium">
+                            <span className="inline-flex items-center gap-1 text-negative-ink font-medium">
                               <XCircle className="w-3.5 h-3.5" /> Non-Working
                             </span>
                           )}
                         </td>
-                        <td className="py-3 px-4 text-slate-600">
-                          {d.department ? d.department.code : d.appliesToEmployeeType || 'Institution-wide'}
+                        <td className="py-3 px-4 text-muted-foreground">
+                          {d.department
+                            ? d.department.code
+                            : d.appliesToEmployeeType || 'Institution-wide'}
                         </td>
-                        <td className="py-3 px-4 text-slate-500 font-mono text-[10px]">{d.source}</td>
+                        <td className="py-3 px-4 text-muted-foreground font-mono text-[10px]">
+                          {d.source}
+                        </td>
                         {canManage && (
                           <td className="py-3 px-4 text-right">
                             <button
                               onClick={() => handleDeleteDay(d.id)}
-                              className="text-slate-400 hover:text-rose-600 p-1 rounded"
+                              className="text-muted-foreground hover:text-negative-ink p-1 rounded"
                               title="Delete"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -842,12 +899,15 @@ export default function AcademicCalendarPage() {
       {activeTab === 'holidays' && (
         <div className="space-y-6">
           {/* Restricted Holiday Master */}
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
-            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="bg-card rounded-xl border border-border overflow-hidden shadow-xs">
+            <div className="p-4 border-b border-border flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">Restricted Holidays (RH Master)</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Selectable annual restricted holidays for faculty and staff leave allotment.
+                <h3 className="text-sm font-semibold text-foreground">
+                  Restricted Holidays (RH Master)
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Selectable annual restricted holidays for faculty and staff
+                  leave allotment.
                 </p>
               </div>
               {canManage && (
@@ -862,7 +922,7 @@ export default function AcademicCalendarPage() {
 
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50/75 border-b border-slate-200 text-slate-600 font-semibold">
+                <tr className="bg-muted/75 border-b border-border text-muted-foreground font-semibold">
                   <th className="py-3 px-4">Holiday Name</th>
                   <th className="py-3 px-4">Date</th>
                   <th className="py-3 px-4">Academic Year</th>
@@ -873,28 +933,37 @@ export default function AcademicCalendarPage() {
               <tbody className="divide-y divide-slate-100">
                 {restrictedHolidays.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-slate-400 italic">
+                    <td
+                      colSpan={5}
+                      className="py-6 text-center text-muted-foreground italic"
+                    >
                       No restricted holidays currently declared.
                     </td>
                   </tr>
                 ) : (
                   restrictedHolidays.map((rh) => (
-                    <tr key={rh.id} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 font-medium text-slate-900">{rh.name}</td>
-                      <td className="py-3 px-4 font-mono text-slate-600">{rh.date.split('T')[0]}</td>
-                      <td className="py-3 px-4 text-slate-600">{rh.annualYear}</td>
+                    <tr key={rh.id} className="hover:bg-muted/70">
+                      <td className="py-3 px-4 font-medium text-foreground">
+                        {rh.name}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-muted-foreground">
+                        {rh.date.split('T')[0]}
+                      </td>
+                      <td className="py-3 px-4 text-muted-foreground">
+                        {rh.annualYear}
+                      </td>
                       <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded text-[11px] bg-slate-100 text-slate-700">
+                        <span className="px-2 py-0.5 rounded text-[11px] bg-muted text-foreground">
                           {rh.eligibleEmployeeTypes || 'ALL'}
                         </span>
                       </td>
                       <td className="py-3 px-4">
                         {rh.active ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
+                          <span className="inline-flex items-center gap-1 text-positive-ink font-medium">
                             <CheckCircle2 className="w-3.5 h-3.5" /> Active
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-slate-400">
+                          <span className="inline-flex items-center gap-1 text-muted-foreground">
                             <XCircle className="w-3.5 h-3.5" /> Inactive
                           </span>
                         )}
@@ -912,16 +981,20 @@ export default function AcademicCalendarPage() {
       {activeTab === 'academic_years' && (
         <div className="space-y-6">
           {/* Academic Years List */}
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
-            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="bg-card rounded-xl border border-border overflow-hidden shadow-xs">
+            <div className="p-4 border-b border-border flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">Academic Years</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Configure institutional annual cycle and active academic year.</p>
+                <h3 className="text-sm font-semibold text-foreground">
+                  Academic Years
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Configure institutional annual cycle and active academic year.
+                </p>
               </div>
               {canManage && (
                 <button
                   onClick={() => setShowAddYearModal(true)}
-                  className="px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors inline-flex items-center gap-1"
+                  className="px-3 py-1.5 text-xs font-medium text-primary-foreground bg-primary hover:bg-primary/90 rounded-lg transition-colors inline-flex items-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add Academic Year
                 </button>
@@ -930,33 +1003,41 @@ export default function AcademicCalendarPage() {
 
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50/75 border-b border-slate-200 text-slate-600 font-semibold">
+                <tr className="bg-muted/75 border-b border-border text-muted-foreground font-semibold">
                   <th className="py-3 px-4">Year Name</th>
                   <th className="py-3 px-4">Start Date</th>
                   <th className="py-3 px-4">End Date</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4">Current Year</th>
-                  {canManage && <th className="py-3 px-4 text-right">Actions</th>}
+                  {canManage && (
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {academicYears.map((ay) => (
-                  <tr key={ay.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-bold text-slate-900">{ay.name}</td>
-                    <td className="py-3 px-4 font-mono text-slate-600">{ay.startDate.split('T')[0]}</td>
-                    <td className="py-3 px-4 font-mono text-slate-600">{ay.endDate.split('T')[0]}</td>
+                  <tr key={ay.id} className="hover:bg-muted/70">
+                    <td className="py-3 px-4 font-bold text-foreground">
+                      {ay.name}
+                    </td>
+                    <td className="py-3 px-4 font-mono text-muted-foreground">
+                      {ay.startDate.split('T')[0]}
+                    </td>
+                    <td className="py-3 px-4 font-mono text-muted-foreground">
+                      {ay.endDate.split('T')[0]}
+                    </td>
                     <td className="py-3 px-4">
-                      <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-positive-surface text-positive-ink border border-positive-ink/25">
                         {ay.status}
                       </span>
                     </td>
                     <td className="py-3 px-4">
                       {ay.isCurrent ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-interactive-surface text-interactive border border-interactive/25">
                           <Check className="w-3 h-3" /> Active Current
                         </span>
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-muted-foreground">—</span>
                       )}
                     </td>
                     {canManage && (
@@ -967,7 +1048,7 @@ export default function AcademicCalendarPage() {
                               await setCurrentAcademicYear(ay.id);
                               await loadData();
                             }}
-                            className="px-2 py-1 text-[11px] font-medium border border-slate-200 rounded hover:bg-slate-50 text-slate-700"
+                            className="px-2 py-1 text-[11px] font-medium border border-border rounded hover:bg-muted text-foreground"
                           >
                             Mark Current
                           </button>
@@ -981,16 +1062,20 @@ export default function AcademicCalendarPage() {
           </div>
 
           {/* Semesters List */}
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
-            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="bg-card rounded-xl border border-border overflow-hidden shadow-xs">
+            <div className="p-4 border-b border-border flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">Semesters</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Odd/Even terms, teaching schedules and exam periods.</p>
+                <h3 className="text-sm font-semibold text-foreground">
+                  Semesters
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Odd/Even terms, teaching schedules and exam periods.
+                </p>
               </div>
               {canManage && (
                 <button
                   onClick={() => setShowAddSemesterModal(true)}
-                  className="px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors inline-flex items-center gap-1"
+                  className="px-3 py-1.5 text-xs font-medium text-primary-foreground bg-primary hover:bg-primary/90 rounded-lg transition-colors inline-flex items-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add Semester
                 </button>
@@ -999,47 +1084,55 @@ export default function AcademicCalendarPage() {
 
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50/75 border-b border-slate-200 text-slate-600 font-semibold">
+                <tr className="bg-muted/75 border-b border-border text-muted-foreground font-semibold">
                   <th className="py-3 px-4">Semester Name</th>
                   <th className="py-3 px-4">Type</th>
                   <th className="py-3 px-4">Term Dates</th>
                   <th className="py-3 px-4">Teaching Period</th>
                   <th className="py-3 px-4">Exam Period</th>
                   <th className="py-3 px-4">Current Term</th>
-                  {canManage && <th className="py-3 px-4 text-right">Actions</th>}
+                  {canManage && (
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {semesters.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-medium text-slate-900">{s.name}</td>
+                  <tr key={s.id} className="hover:bg-muted/70">
+                    <td className="py-3 px-4 font-medium text-foreground">
+                      {s.name}
+                    </td>
                     <td className="py-3 px-4">
-                      <span className={`px-2 py-0.5 rounded text-[11px] font-medium ${
-                        s.type === 'ODD' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-blue-50 text-blue-700 border border-blue-200'
-                      }`}>
+                      <span
+                        className={`px-2 py-0.5 rounded text-[11px] font-medium ${
+                          s.type === 'ODD'
+                            ? 'bg-warning-surface text-warning-ink border border-warning-ink/25'
+                            : 'bg-interactive-surface text-interactive border border-interactive/25'
+                        }`}
+                      >
                         {s.type}
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-mono text-slate-600">
+                    <td className="py-3 px-4 font-mono text-muted-foreground">
                       {s.startDate.split('T')[0]} to {s.endDate.split('T')[0]}
                     </td>
-                    <td className="py-3 px-4 text-slate-600 font-mono text-[11px]">
+                    <td className="py-3 px-4 text-muted-foreground font-mono text-[11px]">
                       {s.teachingStartDate && s.teachingEndDate
                         ? `${s.teachingStartDate.split('T')[0]} to ${s.teachingEndDate.split('T')[0]}`
                         : '—'}
                     </td>
-                    <td className="py-3 px-4 text-slate-600 font-mono text-[11px]">
+                    <td className="py-3 px-4 text-muted-foreground font-mono text-[11px]">
                       {s.examStartDate && s.examEndDate
                         ? `${s.examStartDate.split('T')[0]} to ${s.examEndDate.split('T')[0]}`
                         : '—'}
                     </td>
                     <td className="py-3 px-4">
                       {s.isCurrent ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-positive-surface text-positive-ink border border-positive-ink/25">
                           <Check className="w-3 h-3" /> Current Term
                         </span>
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-muted-foreground">—</span>
                       )}
                     </td>
                     {canManage && (
@@ -1050,7 +1143,7 @@ export default function AcademicCalendarPage() {
                               await setCurrentSemester(s.id);
                               await loadData();
                             }}
-                            className="px-2 py-1 text-[11px] font-medium border border-slate-200 rounded hover:bg-slate-50 text-slate-700"
+                            className="px-2 py-1 text-[11px] font-medium border border-border rounded hover:bg-muted text-foreground"
                           >
                             Mark Current
                           </button>
@@ -1067,26 +1160,42 @@ export default function AcademicCalendarPage() {
 
       {/* TAB 5: WEEKLY WORKING RULES */}
       {activeTab === 'weekly_pattern' && canManage && (
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs p-6 max-w-2xl">
-          <h3 className="text-base font-semibold text-slate-900">Institutional Weekly Working Pattern</h3>
-          <p className="text-xs text-slate-500 mt-1">
-            Configure default working days vs weekly offs for the institution. Special Working Days and Public Holidays override this pattern automatically.
+        <div className="bg-card rounded-xl border border-border overflow-hidden shadow-xs p-6 max-w-2xl">
+          <h3 className="text-base font-semibold text-foreground">
+            Institutional Weekly Working Pattern
+          </h3>
+          <p className="text-xs text-muted-foreground mt-1">
+            Configure default working days vs weekly offs for the institution.
+            Special Working Days and Public Holidays override this pattern
+            automatically.
           </p>
 
-          <div className="mt-5 divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+          <div className="mt-5 divide-y divide-slate-100 border border-border rounded-xl overflow-hidden">
             {weeklyPatterns.map((p) => (
-              <div key={p.dayOfWeek} className="flex items-center justify-between p-3.5 hover:bg-slate-50/60">
+              <div
+                key={p.dayOfWeek}
+                className="flex items-center justify-between p-3.5 hover:bg-muted/60"
+              >
                 <div>
-                  <span className="text-sm font-semibold text-slate-900">{p.dayName}</span>
-                  <p className="text-xs text-slate-500">{p.description || (p.isWorkingDay ? 'Regular working day' : 'Official institutional weekly off')}</p>
+                  <span className="text-sm font-semibold text-foreground">
+                    {p.dayName}
+                  </span>
+                  <p className="text-xs text-muted-foreground">
+                    {p.description ||
+                      (p.isWorkingDay
+                        ? 'Regular working day'
+                        : 'Official institutional weekly off')}
+                  </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleToggleWeeklyPattern(p.dayOfWeek, p.isWorkingDay)}
+                  onClick={() =>
+                    handleToggleWeeklyPattern(p.dayOfWeek, p.isWorkingDay)
+                  }
                   className={`px-3 py-1 text-xs font-semibold rounded-lg border transition-colors ${
                     p.isWorkingDay
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                      : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                      ? 'bg-positive-surface text-positive-ink border-positive-ink/25 hover:bg-positive-surface'
+                      : 'bg-negative-surface text-negative-ink border-negative-ink/25 hover:bg-negative-surface'
                   }`}
                 >
                   {p.isWorkingDay ? 'Working Day' : 'Weekly Off'}
@@ -1097,488 +1206,871 @@ export default function AcademicCalendarPage() {
         </div>
       )}
 
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border bg-card p-4 xl:grid-cols-4">
+        <div className="min-w-0">
+          <dt className="text-sm text-muted-foreground">Academic year</dt>
+          <dd className="font-semibold">
+            {overview?.currentAcademicYear?.name ?? '—'}
+          </dd>
+          {overview?.currentAcademicYear && (
+            <dd className="text-xs text-muted-foreground">
+              {overview.currentAcademicYear.startDate.slice(0, 10)} to{' '}
+              {overview.currentAcademicYear.endDate.slice(0, 10)}
+            </dd>
+          )}
+        </div>
+        <div className="min-w-0">
+          <dt className="text-sm text-muted-foreground">Semester</dt>
+          <dd className="font-semibold">
+            {overview?.currentSemester?.name ?? '—'}
+          </dd>
+          {overview?.currentSemester && (
+            <dd className="text-xs text-muted-foreground">
+              {overview.currentSemester.startDate.slice(0, 10)} to{' '}
+              {overview.currentSemester.endDate.slice(0, 10)}
+            </dd>
+          )}
+        </div>
+        <div className="min-w-0">
+          <dt className="text-sm text-muted-foreground">
+            Working days this term
+          </dt>
+          <dd className="font-semibold tabular-nums">
+            {overview?.currentSemester ? overview.semesterWorkingDays : '—'}
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-sm text-muted-foreground">Restricted holidays</dt>
+          <dd className="font-semibold tabular-nums">
+            {overview?.restrictedHolidaysCount ?? '—'}
+          </dd>
+        </div>
+      </dl>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        {[
+          {
+            heading: 'Upcoming holidays',
+            entries: overview?.upcomingHolidays,
+            empty: 'No holidays scheduled in the next 30 days.',
+          },
+          {
+            heading: 'Upcoming events and exams',
+            entries: overview?.upcomingAcademicEvents,
+            empty: 'No academic events or exams listed.',
+          },
+        ].map(({ heading, entries, empty }) => (
+          <section key={heading} className="min-w-0 border-t pt-3">
+            <h2 className="font-semibold">{heading}</h2>
+            {entries?.length ? (
+              <ul className="mt-1 divide-y">
+                {entries.map((day) => (
+                  <li
+                    key={day.id}
+                    className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 py-2 text-sm"
+                  >
+                    <span className="break-words">
+                      {day.title || DAY_TYPE_CONFIG[day.dayType].label}
+                    </span>
+                    <time
+                      dateTime={day.date.slice(0, 10)}
+                      className="text-muted-foreground tabular-nums"
+                    >
+                      {day.date.slice(0, 10)}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-sm text-muted-foreground">
+                {entries ? empty : loading ? 'Loading…' : 'Unavailable'}
+              </p>
+            )}
+          </section>
+        ))}
+      </div>
+
       {/* MODAL: ADD SINGLE DAY ENTRY */}
       {showAddSingleModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
-            <h3 className="text-base font-semibold text-slate-900">Add Calendar Entry</h3>
-            <p className="text-xs text-slate-500 mt-1">Declare a holiday, event, or special working day.</p>
+        <WorkflowDialog
+          error={actionError}
+          busy={actionPending}
+          onDismiss={() => setShowAddSingleModal(false)}
+          className="p-6 sm:max-w-md"
+        >
+          <DialogTitle className="text-base font-semibold">
+            Add Calendar Entry
+          </DialogTitle>
+          <p className="text-xs text-muted-foreground mt-1">
+            Declare a holiday, event, or special working day.
+          </p>
 
-            <form onSubmit={handleCreateSingle} className="mt-4 space-y-3.5">
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Date *</label>
-                <input
-                  type="date"
-                  required
-                  value={singleForm.date}
-                  onChange={(e) => setSingleForm({ ...singleForm, date: e.target.value })}
-                  className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500"
-                />
-              </div>
+          <form
+            aria-busy={actionPending}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runAction(() => handleCreateSingle(event));
+            }}
+            className="mt-4 space-y-3.5"
+          >
+            <div>
+              <label
+                htmlFor="academic-calendar-field-1"
+                className="block text-xs font-medium text-foreground"
+              >
+                Date *
+              </label>
+              <input
+                id="academic-calendar-field-1"
+                type="date"
+                required
+                value={singleForm.date}
+                onChange={(e) =>
+                  setSingleForm({ ...singleForm, date: e.target.value })
+                }
+                className="mt-1 w-full text-xs border border-border rounded-lg p-2 focus:ring-1 focus:ring-ring"
+              />
+            </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Day Classification *</label>
-                <select
-                  value={singleForm.dayType}
-                  onChange={(e) => {
-                    const dt = e.target.value as CalendarDayType;
-                    let isWorking = singleForm.isWorkingDay;
-                    if (dt === 'SPECIAL_WORKING_DAY') isWorking = true;
-                    if (dt === 'PUBLIC_HOLIDAY' || dt === 'WEEKLY_OFF') isWorking = false;
-                    setSingleForm({ ...singleForm, dayType: dt, isWorkingDay: isWorking });
-                  }}
-                  className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 bg-white focus:ring-1 focus:ring-indigo-500"
-                >
-                  <option value="PUBLIC_HOLIDAY">Public Holiday (Non-working)</option>
-                  <option value="RESTRICTED_HOLIDAY">Restricted Holiday (Elective)</option>
-                  <option value="SPECIAL_WORKING_DAY">Special Working Day (Overrides weekly off)</option>
-                  <option value="INSTITUTIONAL_EVENT">Institutional Event</option>
-                  <option value="ACADEMIC_EVENT">Academic Event</option>
-                  <option value="EXAMINATION">Examination</option>
-                  <option value="VACATION">Vacation</option>
-                  <option value="WEEKLY_OFF">Weekly Off</option>
-                </select>
-              </div>
+            <div>
+              <label
+                htmlFor="academic-calendar-field-2"
+                className="block text-xs font-medium text-foreground"
+              >
+                Day Classification *
+              </label>
+              <select
+                id="academic-calendar-field-2"
+                value={singleForm.dayType}
+                onChange={(e) => {
+                  const dt = e.target.value as CalendarDayType;
+                  let isWorking = singleForm.isWorkingDay;
+                  if (dt === 'SPECIAL_WORKING_DAY') isWorking = true;
+                  if (dt === 'PUBLIC_HOLIDAY' || dt === 'WEEKLY_OFF')
+                    isWorking = false;
+                  setSingleForm({
+                    ...singleForm,
+                    dayType: dt,
+                    isWorkingDay: isWorking,
+                  });
+                }}
+                className="mt-1 w-full text-xs border border-border rounded-lg p-2 bg-card focus:ring-1 focus:ring-ring"
+              >
+                <option value="PUBLIC_HOLIDAY">
+                  Public Holiday (Non-working)
+                </option>
+                <option value="RESTRICTED_HOLIDAY">
+                  Restricted Holiday (Elective)
+                </option>
+                <option value="SPECIAL_WORKING_DAY">
+                  Special Working Day (Overrides weekly off)
+                </option>
+                <option value="INSTITUTIONAL_EVENT">Institutional Event</option>
+                <option value="ACADEMIC_EVENT">Academic Event</option>
+                <option value="EXAMINATION">Examination</option>
+                <option value="VACATION">Vacation</option>
+                <option value="WEEKLY_OFF">Weekly Off</option>
+              </select>
+            </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Title / Name *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Kannada Rajyotsava, Internal Assessment"
-                  value={singleForm.title}
-                  onChange={(e) => setSingleForm({ ...singleForm, title: e.target.value })}
-                  className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500"
-                />
-              </div>
+            <div>
+              <label
+                htmlFor="academic-calendar-field-3"
+                className="block text-xs font-medium text-foreground"
+              >
+                Title / Name *
+              </label>
+              <input
+                id="academic-calendar-field-3"
+                type="text"
+                required
+                placeholder="e.g. Kannada Rajyotsava, Internal Assessment"
+                value={singleForm.title}
+                onChange={(e) =>
+                  setSingleForm({ ...singleForm, title: e.target.value })
+                }
+                className="mt-1 w-full text-xs border border-border rounded-lg p-2 focus:ring-1 focus:ring-ring"
+              />
+            </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Description</label>
-                <textarea
-                  rows={2}
-                  placeholder="Additional context or VTU notification ref..."
-                  value={singleForm.description}
-                  onChange={(e) => setSingleForm({ ...singleForm, description: e.target.value })}
-                  className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500"
-                />
-              </div>
+            <div>
+              <label
+                htmlFor="academic-calendar-field-4"
+                className="block text-xs font-medium text-foreground"
+              >
+                Description
+              </label>
+              <textarea
+                id="academic-calendar-field-4"
+                rows={2}
+                placeholder="Additional context or VTU notification ref..."
+                value={singleForm.description}
+                onChange={(e) =>
+                  setSingleForm({ ...singleForm, description: e.target.value })
+                }
+                className="mt-1 w-full text-xs border border-border rounded-lg p-2 focus:ring-1 focus:ring-ring"
+              />
+            </div>
 
-              <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-100 bg-slate-50">
-                <span className="text-xs font-medium text-slate-700">Is Working Day?</span>
-                <input
-                  type="checkbox"
-                  checked={singleForm.isWorkingDay}
-                  disabled={singleForm.dayType === 'PUBLIC_HOLIDAY' || singleForm.dayType === 'SPECIAL_WORKING_DAY'}
-                  onChange={(e) => setSingleForm({ ...singleForm, isWorkingDay: e.target.checked })}
-                  className="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4"
-                />
-              </div>
+            <div className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-muted">
+              <span className="text-xs font-medium text-foreground">
+                Is Working Day?
+              </span>
+              <input
+                type="checkbox"
+                checked={singleForm.isWorkingDay}
+                disabled={
+                  singleForm.dayType === 'PUBLIC_HOLIDAY' ||
+                  singleForm.dayType === 'SPECIAL_WORKING_DAY'
+                }
+                onChange={(e) =>
+                  setSingleForm({
+                    ...singleForm,
+                    isWorkingDay: e.target.checked,
+                  })
+                }
+                className="rounded text-interactive focus:ring-ring h-4 w-4"
+              />
+            </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setShowAddSingleModal(false)}
-                  className="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm"
-                >
-                  Save Entry
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setShowAddSingleModal(false)}
+                className="px-3 py-1.5 text-xs font-medium border border-border rounded-lg text-muted-foreground hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={actionPending}
+                className="px-4 py-1.5 text-xs font-medium text-primary-foreground bg-primary hover:bg-primary/90 rounded-lg shadow-sm"
+              >
+                Save Entry
+              </button>
+            </div>
+          </form>
+        </WorkflowDialog>
       )}
 
       {/* MODAL: ADD DATE-RANGE ENTRY */}
       {showAddRangeModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
-            <h3 className="text-base font-semibold text-slate-900">Date-Range Calendar Entry</h3>
-            <p className="text-xs text-slate-500 mt-1">Configure vacations, exam periods, or institutional closures.</p>
+        <WorkflowDialog
+          error={actionError}
+          busy={actionPending}
+          onDismiss={() => setShowAddRangeModal(false)}
+          className="p-6 sm:max-w-md"
+        >
+          <DialogTitle className="text-base font-semibold">
+            Date-Range Calendar Entry
+          </DialogTitle>
+          <p className="text-xs text-muted-foreground mt-1">
+            Configure vacations, exam periods, or institutional closures.
+          </p>
 
-            <form onSubmit={handleCreateRange} className="mt-4 space-y-3.5">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Start Date *</label>
-                  <input
-                    type="date"
-                    required
-                    value={rangeForm.startDate}
-                    onChange={(e) => setRangeForm({ ...rangeForm, startDate: e.target.value })}
-                    className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">End Date *</label>
-                  <input
-                    type="date"
-                    required
-                    value={rangeForm.endDate}
-                    onChange={(e) => setRangeForm({ ...rangeForm, endDate: e.target.value })}
-                    className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500"
-                  />
-                </div>
-              </div>
-
+          <form
+            aria-busy={actionPending}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runAction(() => handleCreateRange(event));
+            }}
+            className="mt-4 space-y-3.5"
+          >
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-medium text-slate-700">Type *</label>
-                <select
-                  value={rangeForm.dayType}
-                  onChange={(e) => setRangeForm({ ...rangeForm, dayType: e.target.value as CalendarDayType })}
-                  className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 bg-white focus:ring-1 focus:ring-indigo-500"
+                <label
+                  htmlFor="academic-calendar-field-5"
+                  className="block text-xs font-medium text-foreground"
                 >
-                  <option value="VACATION">Vacation (e.g. Mid-term / Winter)</option>
-                  <option value="EXAMINATION">Examination Period</option>
-                  <option value="INSTITUTIONAL_EVENT">Institutional Closure / Event</option>
-                  <option value="ACADEMIC_EVENT">Academic Period</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Title *</label>
+                  Start Date *
+                </label>
                 <input
-                  type="text"
+                  id="academic-calendar-field-5"
+                  type="date"
                   required
-                  placeholder="e.g. Semester Vacation, VTU Semester Exams"
-                  value={rangeForm.title}
-                  onChange={(e) => setRangeForm({ ...rangeForm, title: e.target.value })}
-                  className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500"
+                  value={rangeForm.startDate}
+                  onChange={(e) =>
+                    setRangeForm({ ...rangeForm, startDate: e.target.value })
+                  }
+                  className="mt-1 w-full text-xs border border-border rounded-lg p-2 focus:ring-1 focus:ring-ring"
                 />
               </div>
-
-              <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-100 bg-slate-50">
-                <span className="text-xs font-medium text-slate-700">Is Working Period?</span>
+              <div>
+                <label
+                  htmlFor="academic-calendar-field-6"
+                  className="block text-xs font-medium text-foreground"
+                >
+                  End Date *
+                </label>
                 <input
-                  type="checkbox"
-                  checked={rangeForm.isWorkingDay}
-                  onChange={(e) => setRangeForm({ ...rangeForm, isWorkingDay: e.target.checked })}
-                  className="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4"
+                  id="academic-calendar-field-6"
+                  type="date"
+                  required
+                  value={rangeForm.endDate}
+                  onChange={(e) =>
+                    setRangeForm({ ...rangeForm, endDate: e.target.value })
+                  }
+                  className="mt-1 w-full text-xs border border-border rounded-lg p-2 focus:ring-1 focus:ring-ring"
                 />
               </div>
+            </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setShowAddRangeModal(false)}
-                  className="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm"
-                >
-                  Create Range Entries
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div>
+              <label
+                htmlFor="academic-calendar-field-7"
+                className="block text-xs font-medium text-foreground"
+              >
+                Type *
+              </label>
+              <select
+                id="academic-calendar-field-7"
+                value={rangeForm.dayType}
+                onChange={(e) =>
+                  setRangeForm({
+                    ...rangeForm,
+                    dayType: e.target.value as CalendarDayType,
+                  })
+                }
+                className="mt-1 w-full text-xs border border-border rounded-lg p-2 bg-card focus:ring-1 focus:ring-ring"
+              >
+                <option value="VACATION">
+                  Vacation (e.g. Mid-term / Winter)
+                </option>
+                <option value="EXAMINATION">Examination Period</option>
+                <option value="INSTITUTIONAL_EVENT">
+                  Institutional Closure / Event
+                </option>
+                <option value="ACADEMIC_EVENT">Academic Period</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="academic-calendar-field-8"
+                className="block text-xs font-medium text-foreground"
+              >
+                Title *
+              </label>
+              <input
+                id="academic-calendar-field-8"
+                type="text"
+                required
+                placeholder="e.g. Semester Vacation, VTU Semester Exams"
+                value={rangeForm.title}
+                onChange={(e) =>
+                  setRangeForm({ ...rangeForm, title: e.target.value })
+                }
+                className="mt-1 w-full text-xs border border-border rounded-lg p-2 focus:ring-1 focus:ring-ring"
+              />
+            </div>
+
+            <div className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-muted">
+              <span className="text-xs font-medium text-foreground">
+                Is Working Period?
+              </span>
+              <input
+                type="checkbox"
+                checked={rangeForm.isWorkingDay}
+                onChange={(e) =>
+                  setRangeForm({ ...rangeForm, isWorkingDay: e.target.checked })
+                }
+                className="rounded text-interactive focus:ring-ring h-4 w-4"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setShowAddRangeModal(false)}
+                className="px-3 py-1.5 text-xs font-medium border border-border rounded-lg text-muted-foreground hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={actionPending}
+                className="px-4 py-1.5 text-xs font-medium text-primary-foreground bg-primary hover:bg-primary/90 rounded-lg shadow-sm"
+              >
+                Create Range Entries
+              </button>
+            </div>
+          </form>
+        </WorkflowDialog>
       )}
 
       {/* MODAL: ADD ACADEMIC YEAR */}
       {showAddYearModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
-            <h3 className="text-base font-semibold text-slate-900">Create Academic Year</h3>
-            <p className="text-xs text-slate-500 mt-1">Define institutional cycle.</p>
+        <WorkflowDialog
+          error={actionError}
+          busy={actionPending}
+          onDismiss={() => setShowAddYearModal(false)}
+          className="p-6 sm:max-w-md"
+        >
+          <DialogTitle className="text-base font-semibold">
+            Create Academic Year
+          </DialogTitle>
+          <p className="text-xs text-muted-foreground mt-1">
+            Define institutional cycle.
+          </p>
 
-            <form onSubmit={handleCreateYear} className="mt-4 space-y-3.5">
+          <form
+            aria-busy={actionPending}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runAction(() => handleCreateYear(event));
+            }}
+            className="mt-4 space-y-3.5"
+          >
+            <div>
+              <label
+                htmlFor="academic-calendar-field-9"
+                className="block text-xs font-medium text-foreground"
+              >
+                Year Name *
+              </label>
+              <input
+                id="academic-calendar-field-9"
+                type="text"
+                required
+                placeholder="e.g. 2026–27"
+                value={yearForm.name}
+                onChange={(e) =>
+                  setYearForm({ ...yearForm, name: e.target.value })
+                }
+                className="mt-1 w-full text-xs border border-border rounded-lg p-2 focus:ring-1 focus:ring-ring"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-medium text-slate-700">Year Name *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. 2026–27"
-                  value={yearForm.name}
-                  onChange={(e) => setYearForm({ ...yearForm, name: e.target.value })}
-                  className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Start Date *</label>
-                  <input
-                    type="date"
-                    required
-                    value={yearForm.startDate}
-                    onChange={(e) => setYearForm({ ...yearForm, startDate: e.target.value })}
-                    className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">End Date *</label>
-                  <input
-                    type="date"
-                    required
-                    value={yearForm.endDate}
-                    onChange={(e) => setYearForm({ ...yearForm, endDate: e.target.value })}
-                    className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="markCurYear"
-                  checked={yearForm.isCurrent}
-                  onChange={(e) => setYearForm({ ...yearForm, isCurrent: e.target.checked })}
-                  className="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4"
-                />
-                <label htmlFor="markCurYear" className="text-xs font-medium text-slate-700">
-                  Mark as current active academic year
+                <label
+                  htmlFor="academic-calendar-field-10"
+                  className="block text-xs font-medium text-foreground"
+                >
+                  Start Date *
                 </label>
+                <input
+                  id="academic-calendar-field-10"
+                  type="date"
+                  required
+                  value={yearForm.startDate}
+                  onChange={(e) =>
+                    setYearForm({ ...yearForm, startDate: e.target.value })
+                  }
+                  className="mt-1 w-full text-xs border border-border rounded-lg p-2 focus:ring-1 focus:ring-ring"
+                />
               </div>
+              <div>
+                <label
+                  htmlFor="academic-calendar-field-11"
+                  className="block text-xs font-medium text-foreground"
+                >
+                  End Date *
+                </label>
+                <input
+                  id="academic-calendar-field-11"
+                  type="date"
+                  required
+                  value={yearForm.endDate}
+                  onChange={(e) =>
+                    setYearForm({ ...yearForm, endDate: e.target.value })
+                  }
+                  className="mt-1 w-full text-xs border border-border rounded-lg p-2 focus:ring-1 focus:ring-ring"
+                />
+              </div>
+            </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setShowAddYearModal(false)}
-                  className="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm"
-                >
-                  Create Year
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="markCurYear"
+                checked={yearForm.isCurrent}
+                onChange={(e) =>
+                  setYearForm({ ...yearForm, isCurrent: e.target.checked })
+                }
+                className="rounded text-interactive focus:ring-ring h-4 w-4"
+              />
+              <label
+                htmlFor="markCurYear"
+                className="text-xs font-medium text-foreground"
+              >
+                Mark as current active academic year
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setShowAddYearModal(false)}
+                className="px-3 py-1.5 text-xs font-medium border border-border rounded-lg text-muted-foreground hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={actionPending}
+                className="px-4 py-1.5 text-xs font-medium text-primary-foreground bg-primary hover:bg-primary/90 rounded-lg shadow-sm"
+              >
+                Create Year
+              </button>
+            </div>
+          </form>
+        </WorkflowDialog>
       )}
 
       {/* MODAL: ADD SEMESTER */}
       {showAddSemesterModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
-            <h3 className="text-base font-semibold text-slate-900">Create Semester</h3>
-            <p className="text-xs text-slate-500 mt-1">Configure Odd/Even semester dates.</p>
+        <WorkflowDialog
+          error={actionError}
+          busy={actionPending}
+          onDismiss={() => setShowAddSemesterModal(false)}
+          className="p-6 sm:max-w-md"
+        >
+          <DialogTitle className="text-base font-semibold">
+            Create Semester
+          </DialogTitle>
+          <p className="text-xs text-muted-foreground mt-1">
+            Configure Odd/Even semester dates.
+          </p>
 
-            <form onSubmit={handleCreateSemester} className="mt-4 space-y-3.5">
+          <form
+            aria-busy={actionPending}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runAction(() => handleCreateSemester(event));
+            }}
+            className="mt-4 space-y-3.5"
+          >
+            <div>
+              <label
+                htmlFor="academic-calendar-field-12"
+                className="block text-xs font-medium text-foreground"
+              >
+                Semester Name *
+              </label>
+              <input
+                id="academic-calendar-field-12"
+                type="text"
+                required
+                placeholder="e.g. Odd Semester 2026–27"
+                value={semesterForm.name}
+                onChange={(e) =>
+                  setSemesterForm({ ...semesterForm, name: e.target.value })
+                }
+                className="mt-1 w-full text-xs border border-border rounded-lg p-2 focus:ring-1 focus:ring-ring"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-medium text-slate-700">Semester Name *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Odd Semester 2026–27"
-                  value={semesterForm.name}
-                  onChange={(e) => setSemesterForm({ ...semesterForm, name: e.target.value })}
-                  className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Type *</label>
-                  <select
-                    value={semesterForm.type}
-                    onChange={(e) => setSemesterForm({ ...semesterForm, type: e.target.value as 'ODD' | 'EVEN' })}
-                    className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 bg-white focus:ring-1 focus:ring-indigo-500"
-                  >
-                    <option value="ODD">Odd Semester</option>
-                    <option value="EVEN">Even Semester</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Academic Year *</label>
-                  <select
-                    value={semesterForm.academicYearId}
-                    onChange={(e) => setSemesterForm({ ...semesterForm, academicYearId: e.target.value })}
-                    className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 bg-white focus:ring-1 focus:ring-indigo-500"
-                  >
-                    {academicYears.map((ay) => (
-                      <option key={ay.id} value={ay.id}>{ay.name}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">Start Date *</label>
-                  <input
-                    type="date"
-                    required
-                    value={semesterForm.startDate}
-                    onChange={(e) => setSemesterForm({ ...semesterForm, startDate: e.target.value })}
-                    className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">End Date *</label>
-                  <input
-                    type="date"
-                    required
-                    value={semesterForm.endDate}
-                    onChange={(e) => setSemesterForm({ ...semesterForm, endDate: e.target.value })}
-                    className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="markCurSem"
-                  checked={semesterForm.isCurrent}
-                  onChange={(e) => setSemesterForm({ ...semesterForm, isCurrent: e.target.checked })}
-                  className="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4"
-                />
-                <label htmlFor="markCurSem" className="text-xs font-medium text-slate-700">
-                  Mark as active current semester
+                <label
+                  htmlFor="academic-calendar-field-13"
+                  className="block text-xs font-medium text-foreground"
+                >
+                  Type *
                 </label>
+                <select
+                  id="academic-calendar-field-13"
+                  value={semesterForm.type}
+                  onChange={(e) =>
+                    setSemesterForm({
+                      ...semesterForm,
+                      type: e.target.value as 'ODD' | 'EVEN',
+                    })
+                  }
+                  className="mt-1 w-full text-xs border border-border rounded-lg p-2 bg-card focus:ring-1 focus:ring-ring"
+                >
+                  <option value="ODD">Odd Semester</option>
+                  <option value="EVEN">Even Semester</option>
+                </select>
               </div>
+              <div>
+                <label
+                  htmlFor="academic-calendar-field-14"
+                  className="block text-xs font-medium text-foreground"
+                >
+                  Academic Year *
+                </label>
+                <select
+                  id="academic-calendar-field-14"
+                  value={semesterForm.academicYearId || defaultYear?.id || ''}
+                  onChange={(e) =>
+                    setSemesterForm({
+                      ...semesterForm,
+                      academicYearId: e.target.value,
+                    })
+                  }
+                  className="mt-1 w-full text-xs border border-border rounded-lg p-2 bg-card focus:ring-1 focus:ring-ring"
+                >
+                  {academicYears.map((ay) => (
+                    <option key={ay.id} value={ay.id}>
+                      {ay.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setShowAddSemesterModal(false)}
-                  className="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50"
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label
+                  htmlFor="academic-calendar-field-15"
+                  className="block text-xs font-medium text-foreground"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm"
-                >
-                  Create Semester
-                </button>
+                  Start Date *
+                </label>
+                <input
+                  id="academic-calendar-field-15"
+                  type="date"
+                  required
+                  value={semesterForm.startDate}
+                  onChange={(e) =>
+                    setSemesterForm({
+                      ...semesterForm,
+                      startDate: e.target.value,
+                    })
+                  }
+                  className="mt-1 w-full text-xs border border-border rounded-lg p-2"
+                />
               </div>
-            </form>
-          </div>
-        </div>
+              <div>
+                <label
+                  htmlFor="academic-calendar-field-16"
+                  className="block text-xs font-medium text-foreground"
+                >
+                  End Date *
+                </label>
+                <input
+                  id="academic-calendar-field-16"
+                  type="date"
+                  required
+                  value={semesterForm.endDate}
+                  onChange={(e) =>
+                    setSemesterForm({
+                      ...semesterForm,
+                      endDate: e.target.value,
+                    })
+                  }
+                  className="mt-1 w-full text-xs border border-border rounded-lg p-2"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="markCurSem"
+                checked={semesterForm.isCurrent}
+                onChange={(e) =>
+                  setSemesterForm({
+                    ...semesterForm,
+                    isCurrent: e.target.checked,
+                  })
+                }
+                className="rounded text-interactive focus:ring-ring h-4 w-4"
+              />
+              <label
+                htmlFor="markCurSem"
+                className="text-xs font-medium text-foreground"
+              >
+                Mark as active current semester
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setShowAddSemesterModal(false)}
+                className="px-3 py-1.5 text-xs font-medium border border-border rounded-lg text-muted-foreground hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={actionPending}
+                className="px-4 py-1.5 text-xs font-medium text-primary-foreground bg-primary hover:bg-primary/90 rounded-lg shadow-sm"
+              >
+                Create Semester
+              </button>
+            </div>
+          </form>
+        </WorkflowDialog>
       )}
 
       {/* MODAL: ADD RESTRICTED HOLIDAY */}
       {showAddRhModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
-            <h3 className="text-base font-semibold text-slate-900">Add Restricted Holiday (RH)</h3>
-            <p className="text-xs text-slate-500 mt-1">Declare an elective holiday in the institutional master.</p>
+        <WorkflowDialog
+          error={actionError}
+          busy={actionPending}
+          onDismiss={() => setShowAddRhModal(false)}
+          className="p-6 sm:max-w-md"
+        >
+          <DialogTitle className="text-base font-semibold">
+            Add Restricted Holiday (RH)
+          </DialogTitle>
+          <p className="text-xs text-muted-foreground mt-1">
+            Declare an elective holiday in the institutional master.
+          </p>
 
-            <form onSubmit={handleCreateRh} className="mt-4 space-y-3.5">
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Holiday Name *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Varamahalakshmi Vrata, Muharram"
-                  value={rhForm.name}
-                  onChange={(e) => setRhForm({ ...rhForm, name: e.target.value })}
-                  className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500"
-                />
-              </div>
+          <form
+            aria-busy={actionPending}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runAction(() => handleCreateRh(event));
+            }}
+            className="mt-4 space-y-3.5"
+          >
+            <div>
+              <label
+                htmlFor="academic-calendar-field-17"
+                className="block text-xs font-medium text-foreground"
+              >
+                Holiday Name *
+              </label>
+              <input
+                id="academic-calendar-field-17"
+                type="text"
+                required
+                placeholder="e.g. Varamahalakshmi Vrata, Muharram"
+                value={rhForm.name}
+                onChange={(e) => setRhForm({ ...rhForm, name: e.target.value })}
+                className="mt-1 w-full text-xs border border-border rounded-lg p-2 focus:ring-1 focus:ring-ring"
+              />
+            </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Date *</label>
-                <input
-                  type="date"
-                  required
-                  value={rhForm.date}
-                  onChange={(e) => setRhForm({ ...rhForm, date: e.target.value })}
-                  className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500"
-                />
-              </div>
+            <div>
+              <label
+                htmlFor="academic-calendar-field-18"
+                className="block text-xs font-medium text-foreground"
+              >
+                Date *
+              </label>
+              <input
+                id="academic-calendar-field-18"
+                type="date"
+                required
+                value={rhForm.date}
+                onChange={(e) => setRhForm({ ...rhForm, date: e.target.value })}
+                className="mt-1 w-full text-xs border border-border rounded-lg p-2 focus:ring-1 focus:ring-ring"
+              />
+            </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Eligible Staff Category</label>
-                <select
-                  value={rhForm.eligibleEmployeeTypes}
-                  onChange={(e) => setRhForm({ ...rhForm, eligibleEmployeeTypes: e.target.value })}
-                  className="mt-1 w-full text-xs border border-slate-200 rounded-lg p-2 bg-white"
-                >
-                  <option value="ALL">All Employees</option>
-                  <option value="TEACHING">Teaching Staff Only</option>
-                  <option value="NON_TEACHING">Non-Teaching Staff Only</option>
-                </select>
-              </div>
+            <div>
+              <label
+                htmlFor="academic-calendar-field-19"
+                className="block text-xs font-medium text-foreground"
+              >
+                Eligible Staff Category
+              </label>
+              <select
+                id="academic-calendar-field-19"
+                value={rhForm.eligibleEmployeeTypes}
+                onChange={(e) =>
+                  setRhForm({
+                    ...rhForm,
+                    eligibleEmployeeTypes: e.target.value,
+                  })
+                }
+                className="mt-1 w-full text-xs border border-border rounded-lg p-2 bg-card"
+              >
+                <option value="ALL">All Employees</option>
+                <option value="TEACHING">Teaching Staff Only</option>
+                <option value="NON_TEACHING">Non-Teaching Staff Only</option>
+              </select>
+            </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setShowAddRhModal(false)}
-                  className="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 text-xs font-medium text-white bg-amber-600 hover:bg-amber-700 rounded-lg shadow-sm"
-                >
-                  Save Restricted Holiday
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setShowAddRhModal(false)}
+                className="px-3 py-1.5 text-xs font-medium border border-border rounded-lg text-muted-foreground hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={actionPending}
+                className="px-4 py-1.5 text-xs font-medium text-white bg-amber-600 hover:bg-amber-700 rounded-lg shadow-sm"
+              >
+                Save Restricted Holiday
+              </button>
+            </div>
+          </form>
+        </WorkflowDialog>
       )}
 
       {/* MODAL: DAY DETAIL / EDIT */}
       {selectedDay && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
-            <div className="flex items-start justify-between">
-              <div>
-                <span className={`inline-flex px-2 py-0.5 rounded text-[11px] font-semibold border ${DAY_TYPE_CONFIG[selectedDay.dayType]?.badgeClass || ''}`}>
-                  {DAY_TYPE_CONFIG[selectedDay.dayType]?.label || selectedDay.dayType}
-                </span>
-                <h3 className="text-lg font-bold text-slate-900 mt-2">{selectedDay.title ?? 'No Title'}</h3>
-                <p className="text-xs font-mono text-slate-500 mt-0.5">{selectedDay.date.split('T')[0]}</p>
-              </div>
-              <button
-                onClick={() => setSelectedDay(null)}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded"
+        <WorkflowDialog
+          error={actionError}
+          busy={actionPending}
+          onDismiss={() => setSelectedDay(null)}
+          className="p-6 sm:max-w-md"
+        >
+          <div className="flex items-start justify-between">
+            <div>
+              <span
+                className={`inline-flex px-2 py-0.5 rounded text-[11px] font-semibold border ${DAY_TYPE_CONFIG[selectedDay.dayType]?.badgeClass || ''}`}
               >
-                ✕
-              </button>
+                {DAY_TYPE_CONFIG[selectedDay.dayType]?.label ||
+                  selectedDay.dayType}
+              </span>
+              <DialogTitle className="text-lg font-bold mt-2">
+                {selectedDay.title ?? 'No Title'}
+              </DialogTitle>
+              <p className="text-xs font-mono text-muted-foreground mt-0.5">
+                {selectedDay.date.split('T')[0]}
+              </p>
             </div>
+            <button
+              onClick={() => setSelectedDay(null)}
+              className="text-muted-foreground hover:text-muted-foreground p-1 rounded"
+            >
+              ✕
+            </button>
+          </div>
 
-            <div className="mt-4 space-y-2.5 text-xs border-t border-slate-100 pt-3">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Working Day Status:</span>
-                <span className={`font-semibold ${selectedDay.isWorkingDay ? 'text-emerald-700' : 'text-rose-700'}`}>
-                  {selectedDay.isWorkingDay ? 'Working Day' : 'Non-Working Day'}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Scope:</span>
-                <span className="text-slate-800">{selectedDay.department?.name || selectedDay.appliesToEmployeeType || 'Institution-wide'}</span>
-              </div>
-              {selectedDay.description && (
-                <div className="mt-2 p-2 bg-slate-50 rounded text-slate-600">
-                  {selectedDay.description}
-                </div>
-              )}
+          <div className="mt-4 space-y-2.5 text-xs border-t border-border pt-3">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Working Day Status:</span>
+              <span
+                className={`font-semibold ${selectedDay.isWorkingDay ? 'text-positive-ink' : 'text-negative-ink'}`}
+              >
+                {selectedDay.isWorkingDay ? 'Working Day' : 'Non-Working Day'}
+              </span>
             </div>
-
-            {canManage && (
-              <div className="mt-5 pt-3 border-t border-slate-200 flex justify-between">
-                <button
-                  onClick={() => handleDeleteDay(selectedDay.id)}
-                  className="px-3 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg inline-flex items-center gap-1"
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> Delete Entry
-                </button>
-                <button
-                  onClick={() => setSelectedDay(null)}
-                  className="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50"
-                >
-                  Close
-                </button>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Scope:</span>
+              <span className="text-foreground">
+                {selectedDay.department?.name ||
+                  selectedDay.appliesToEmployeeType ||
+                  'Institution-wide'}
+              </span>
+            </div>
+            {selectedDay.description && (
+              <div className="mt-2 p-2 bg-muted rounded text-muted-foreground">
+                {selectedDay.description}
               </div>
             )}
           </div>
-        </div>
+
+          {canManage && (
+            <div className="mt-5 pt-3 border-t border-border flex justify-between">
+              <button
+                onClick={() => handleDeleteDay(selectedDay.id)}
+                className="px-3 py-1.5 text-xs font-medium text-negative-ink bg-negative-surface hover:bg-negative-surface rounded-lg inline-flex items-center gap-1"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Delete Entry
+              </button>
+              <button
+                onClick={() => setSelectedDay(null)}
+                className="px-3 py-1.5 text-xs font-medium border border-border rounded-lg text-foreground hover:bg-muted"
+              >
+                Close
+              </button>
+            </div>
+          )}
+        </WorkflowDialog>
       )}
     </div>
   );

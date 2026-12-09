@@ -59,7 +59,7 @@ export interface ExamDuty {
 }
 
 export async function fetchExamSessions(): Promise<ExamSession[]> {
-  const res = (await apiRequest('/api/v1/exam-duty/sessions')) as {
+  const res = (await apiRequest('/exam-duty/sessions')) as {
     data: ExamSession[];
   };
   return res.data;
@@ -73,7 +73,7 @@ export async function createExamSession(data: {
   endDate: string;
   notes?: string;
 }): Promise<ExamSession> {
-  const res = (await apiRequest('/api/v1/exam-duty/sessions', {
+  const res = (await apiRequest('/exam-duty/sessions', {
     method: 'POST',
     body: data,
   })) as { data: ExamSession };
@@ -91,11 +91,12 @@ export async function fetchExamDuties(params?: {
   if (params?.sessionId) search.set('sessionId', params.sessionId);
   if (params?.date) search.set('date', params.date);
   if (params?.facultyId) search.set('facultyId', params.facultyId);
-  if (params?.departmentId) search.set('departmentId', String(params.departmentId));
+  if (params?.departmentId)
+    search.set('departmentId', String(params.departmentId));
   if (params?.status) search.set('status', params.status);
 
   const query = search.toString() ? `?${search.toString()}` : '';
-  const res = (await apiRequest(`/api/v1/exam-duty/duties${query}`)) as {
+  const res = (await apiRequest(`/exam-duty/duties${query}`)) as {
     data: ExamDuty[];
   };
   return res.data;
@@ -111,7 +112,7 @@ export async function createExamDuty(data: {
   role?: string;
   remarks?: string;
 }): Promise<ExamDuty> {
-  const res = (await apiRequest('/api/v1/exam-duty/duties', {
+  const res = (await apiRequest('/exam-duty/duties', {
     method: 'POST',
     body: data,
   })) as { data: ExamDuty };
@@ -131,7 +132,7 @@ export async function autoAllotExamDuties(data: {
   duties: ExamDuty[];
   unallocatedRoomIds: number[];
 }> {
-  const res = (await apiRequest('/api/v1/exam-duty/auto-allot', {
+  const res = (await apiRequest('/exam-duty/auto-allot', {
     method: 'POST',
     body: data,
   })) as {
@@ -148,7 +149,7 @@ export async function requestDutySwap(
   dutyId: string,
   data: { swapWithFacultyId: string; reason: string },
 ): Promise<ExamDuty> {
-  const res = (await apiRequest(`/api/v1/exam-duty/duties/${dutyId}/swap-request`, {
+  const res = (await apiRequest(`/exam-duty/duties/${dutyId}/swap-request`, {
     method: 'POST',
     body: data,
   })) as { data: ExamDuty };
@@ -159,7 +160,7 @@ export async function decideDutySwap(
   dutyId: string,
   data: { decision: 'APPROVED' | 'REJECTED'; remarks?: string },
 ): Promise<ExamDuty> {
-  const res = (await apiRequest(`/api/v1/exam-duty/duties/${dutyId}/swap-decide`, {
+  const res = (await apiRequest(`/exam-duty/duties/${dutyId}/swap-decide`, {
     method: 'POST',
     body: data,
   })) as { data: ExamDuty };
@@ -167,8 +168,10 @@ export async function decideDutySwap(
 }
 
 export async function exportExamDutyCsv(sessionId?: string): Promise<Blob> {
-  const query = sessionId ? `?sessionId=${sessionId}&format=csv` : '?format=csv';
-  return (await apiRequest(`/api/v1/exam-duty/duties${query}`, {
+  const query = sessionId
+    ? `?sessionId=${sessionId}&format=csv`
+    : '?format=csv';
+  return (await apiRequest(`/exam-duty/duties${query}`, {
     responseType: 'blob',
   })) as Blob;
 }

@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   Router,
   type NextFunction,
@@ -42,6 +43,10 @@ export function createAttendanceRouter(
   );
   const canManageSettings = requirePermission(auth, 'settings.manage');
 
+  const terminalKeyDigest = biometricSyncSecret
+    ? createHash('sha256').update(biometricSyncSecret).digest()
+    : undefined;
+
   const authenticateMachineOrUser = async (
     req: Request,
     res: Response,
@@ -49,12 +54,14 @@ export function createAttendanceRouter(
   ) => {
     try {
       const keyHeader = req.get('x-biometric-key');
-      const secret =
-        biometricSyncSecret ||
-        process.env.BIOMETRIC_SYNC_SECRET ||
-        'jcet-biometric-terminal-secret-2026';
-
-      if (keyHeader && keyHeader === secret) {
+      if (
+        keyHeader &&
+        terminalKeyDigest &&
+        timingSafeEqual(
+          createHash('sha256').update(keyHeader).digest(),
+          terminalKeyDigest,
+        )
+      ) {
         res.locals.access = {
           userId: 'system:biometric-daemon',
           scope: 'all',

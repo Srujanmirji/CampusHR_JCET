@@ -275,7 +275,7 @@ export default function DepartmentsPage() {
           ) : undefined
         }
       />
-      <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <div className="min-w-0 max-w-full overflow-hidden rounded-xl border bg-card shadow-xs">
         {departments.isPending ? (
           <div
             role="status"
@@ -307,7 +307,12 @@ export default function DepartmentsPage() {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div
+            className="relative w-full min-w-0 max-w-full overflow-x-auto"
+            role="region"
+            aria-label="Department records"
+            tabIndex={0}
+          >
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Departments</caption>
               <thead className="border-b bg-muted/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">

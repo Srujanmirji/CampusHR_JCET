@@ -36,9 +36,7 @@ try {
     const api = await mockAuthApi(page, base);
     api.user = checkUser;
     await page.goto(base + '/dashboard');
-    await page
-      .getByRole('button', { name: `Open profile menu for ${checkUser.email}` })
-      .click();
+    await page.getByRole('button', { name: /Open profile menu/ }).click();
     await page.getByRole('menuitem', { name: 'Change password' }).click();
     const dialog = page.getByRole('dialog', { name: 'Change password' });
     await dialog.getByRole('list', { name: 'Password requirements' }).waitFor();

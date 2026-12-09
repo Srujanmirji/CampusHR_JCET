@@ -68,10 +68,10 @@ Typecheck, lint, tests, build and formatting pass; endpoints documented in
 `FRONTEND_TASKS.md`; reviewed by Srujan.
 
 
-## IOS-010 API integration
+## Android push API integration
 
 - [x] Session-owned Expo device registration/removal and transactional push outbox.
 - [x] Generic lock-screen payload, retry/receipt handling, invalid-token cleanup and ownership tests.
-- [ ] Configure approved project/provider credentials and verify real signed-iPhone delivery with Pranav (IOS-012 prerequisite).
+- [ ] Configure staging Android push credentials and verify delivery with Pranav (MB-007).
 
 See [remote push configuration and acceptance](../../mobile/ios-docs/REMOTE_PUSH.md). Push remains disabled by default; no production migration or provider configuration was applied.

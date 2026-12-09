@@ -47,8 +47,11 @@ const metaSchema = z.object({
 });
 export type AttendanceRecord = z.infer<typeof recordSchema>;
 export type Correction = z.infer<typeof correctionSchema>;
+/** JCET is on IST (UTC+05:30, no daylight saving); the server keys days the same way. */
+const CAMPUS_OFFSET_MS = 330 * 60_000;
+/** Today's campus (IST) date, `YYYY-MM-DD`. */
 export function attendanceDay(now = new Date()) {
-  return now.toISOString().slice(0, 10);
+  return new Date(now.getTime() + CAMPUS_OFFSET_MS).toISOString().slice(0, 10);
 }
 export function monthRange(month: string) {
   z.string()
@@ -257,10 +260,10 @@ export async function requestAttendanceCorrection(
   const body = {
     date: value.date,
     requestedCheckIn: value.checkIn
-      ? `${value.date}T${value.checkIn}:00.000Z`
+      ? new Date(`${value.date}T${value.checkIn}:00+05:30`).toISOString()
       : null,
     requestedCheckOut: value.checkOut
-      ? `${value.date}T${value.checkOut}:00.000Z`
+      ? new Date(`${value.date}T${value.checkOut}:00+05:30`).toISOString()
       : null,
     requestedStatus: value.requestedStatus,
     reason: value.reason,

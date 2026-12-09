@@ -179,7 +179,11 @@ export function createDocumentsRouter(
       .delete('/:id', ...canUpload, async (req, res, next) => {
         try {
           const id = parse(z.uuid(), req.params.id);
-          const result = await documents.deleteDocument(access(res), id);
+          const result = await documents.deleteDocument(
+            access(res),
+            id,
+            uploadDir,
+          );
           res.json({ data: result });
         } catch (err) {
           next(err);

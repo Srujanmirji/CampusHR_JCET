@@ -186,7 +186,6 @@ export function Topbar({
                 variant="ghost"
                 className="profile-trigger"
                 ref={profileMenuTrigger}
-                aria-label={`Open profile menu for ${user.email}`}
               >
                 <Avatar>
                   <AvatarFallback>{initialsOf(user.email)}</AvatarFallback>
@@ -195,6 +194,7 @@ export function Topbar({
                   <strong>{user.email}</strong>
                   <span>{user.role}</span>
                 </span>
+                <span className="sr-only">Open profile menu</span>
                 <ChevronDown />
               </Button>
             </DropdownMenuTrigger>

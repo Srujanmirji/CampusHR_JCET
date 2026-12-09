@@ -148,12 +148,12 @@ export function StaffHome() {
             }
             detail={
               attendance.isSuccess && attendance.data?.checkIn
-                ? `Checked in at ${new Date(attendance.data.checkIn).toLocaleTimeString('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' })} UTC`
+                ? `Checked in at ${new Date(attendance.data.checkIn).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}`
                 : 'Tap to view or punch attendance'
             }
             icon="attendance"
             accentColor="#10B981"
-            onPress={() => router.push('/(tabs)/attendance' as any)}
+            onPress={() => router.push('/(tabs)/attendance')}
           />
           <WebMetricCard
             label="Casual Leave (CL)"
@@ -172,7 +172,7 @@ export function StaffHome() {
             }
             icon="leave"
             accentColor="#0071E3"
-            onPress={() => router.push('/(tabs)/leave' as any)}
+            onPress={() => router.push('/(tabs)/leave')}
           />
         </View>
       </View>
@@ -197,43 +197,43 @@ export function StaffHome() {
         <View style={styles.quickActions}>
           <Button
             variant="primary"
-            onPress={() => router.push('/(tabs)/attendance' as any)}
+            onPress={() => router.push('/(tabs)/attendance')}
           >
             Attendance & Regularisation
           </Button>
           <Button
             variant="secondary"
-            onPress={() => router.push('/(tabs)/leave' as any)}
+            onPress={() => router.push('/(tabs)/leave')}
           >
             Apply / View Leave
           </Button>
           <Button
             variant="outline"
-            onPress={() => router.push('/on-duty' as any)}
+            onPress={() => router.push('/on-duty')}
           >
             Official On-Duty
           </Button>
           <Button
             variant="outline"
-            onPress={() => router.push('/documents' as any)}
+            onPress={() => router.push('/documents')}
           >
             My Documents
           </Button>
           <Button
             variant="outline"
-            onPress={() => router.push('/work-assignments' as any)}
+            onPress={() => router.push('/work-assignments')}
           >
             Assigned Tasks
           </Button>
           <Button
             variant="outline"
-            onPress={() => router.push('/calendar' as any)}
+            onPress={() => router.push('/calendar')}
           >
             Academic Calendar
           </Button>
           <Button
             variant="outline"
-            onPress={() => router.push('/circulars' as any)}
+            onPress={() => router.push('/circulars')}
           >
             Circulars
           </Button>
@@ -259,7 +259,7 @@ export function StaffHome() {
           </View>
           <Button
             variant="outline"
-            onPress={() => router.push('/notifications' as any)}
+            onPress={() => router.push('/notifications')}
           >
             Open Inbox
           </Button>

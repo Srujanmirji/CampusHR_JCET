@@ -107,8 +107,18 @@ export function createApp(
       Partial<Pick<Realtime, 'disconnect'>>;
   },
 ) {
-  const auth = createAuthService(authRepository, env.JWT_ACCESS_SECRET);
-  const emailService = createEmailService(env.RESEND_API_KEY, env.RESEND_FROM);
+  const disconnectRealtime = (userId: string) => realtime?.disconnect?.(userId);
+  const auth = createAuthService(
+    authRepository,
+    env.JWT_ACCESS_SECRET,
+    undefined,
+    disconnectRealtime,
+  );
+  const emailService = createEmailService(
+    env.RESEND_API_KEY,
+    env.RESEND_FROM,
+    env.CORS_ORIGIN,
+  );
   const notifications = createNotificationService(
     createNotificationRepository(prisma, env.PUSH_ENABLED),
     realtime,
@@ -158,9 +168,7 @@ export function createApp(
   app.use(
     '/api/v1/auth/password-reset',
     createPasswordResetRouter(
-      createPasswordResetService(prisma, env, (id) =>
-        realtime?.disconnect?.(id),
-      ),
+      createPasswordResetService(prisma, env, disconnectRealtime),
       env.CORS_ORIGIN,
     ),
   );
@@ -276,7 +284,10 @@ export function createApp(
   );
   app.use(
     '/api/v1/users',
-    createUserRouter(auth, createUserService(createUserRepository(prisma))),
+    createUserRouter(
+      auth,
+      createUserService(createUserRepository(prisma), disconnectRealtime),
+    ),
   );
   app.use(
     '/api/v1/workload',

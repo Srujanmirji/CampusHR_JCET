@@ -12,15 +12,16 @@ import type { Notifier } from '../src/modules/notifications/notifications.servic
 const EMP_CSE_1 = randomUUID();
 const EMP_CSE_2 = randomUUID();
 const EMP_ECE_1 = randomUUID();
+type CapturedNotification = Parameters<Notifier['notifyEmployee']>[1];
 
 function createMemoryWorkAssignmentRepository(): {
   repo: WorkAssignmentRepository;
   assignments: WorkAssignmentRecord[];
-  notificationsSent: Array<{ employeeId: string; note: any }>;
+  notificationsSent: Array<{ employeeId: string; note: CapturedNotification }>;
   notifier: Notifier;
 } {
   const assignments: WorkAssignmentRecord[] = [];
-  const notificationsSent: Array<{ employeeId: string; note: any }> = [];
+  const notificationsSent: Array<{ employeeId: string; note: CapturedNotification }> = [];
 
   const employees = [
     {
@@ -56,10 +57,19 @@ function createMemoryWorkAssignmentRepository(): {
     async listAssignments(filters) {
       let filtered = [...assignments];
       if (filters.assignedToId) {
-        filtered = filtered.filter((a) => a.assignedToId === filters.assignedToId);
+        filtered = filtered.filter(
+          (a) => a.assignedToId === filters.assignedToId,
+        );
       }
       if (filters.assignedById) {
-        filtered = filtered.filter((a) => a.assignedById === filters.assignedById);
+        filtered = filtered.filter(
+          (a) => a.assignedById === filters.assignedById,
+        );
+      }
+      if (filters.departmentId) {
+        filtered = filtered.filter(
+          (a) => a.assignedTo?.departmentId === filters.departmentId,
+        );
       }
       if (filters.status) {
         filtered = filtered.filter((a) => a.status === filters.status);
@@ -123,7 +133,14 @@ function createMemoryWorkAssignmentRepository(): {
     async countMetrics(options) {
       let filtered = [...assignments];
       if (options?.assignedToId) {
-        filtered = filtered.filter((a) => a.assignedToId === options.assignedToId);
+        filtered = filtered.filter(
+          (a) => a.assignedToId === options.assignedToId,
+        );
+      }
+      if (options?.departmentId) {
+        filtered = filtered.filter(
+          (a) => a.assignedTo?.departmentId === options.departmentId,
+        );
       }
       return {
         assigned: filtered.filter((a) => a.status === 'ASSIGNED').length,
@@ -229,7 +246,7 @@ test('HOD can assign work to own department but is forbidden from other departme
 });
 
 test('faculty can progress and submit work, and assigner can review and approve', async () => {
-  const { repo, notifier, notificationsSent } =
+  const { repo, notifier } =
     createMemoryWorkAssignmentRepository();
   const service = createWorkAssignmentService(repo, notifier);
 
@@ -266,5 +283,35 @@ test('faculty can progress and submit work, and assigner can review and approve'
   });
   assert.equal(completed.status, 'COMPLETED');
   assert.ok(completed.completedAt);
-  assert.equal(completed.reviewFeedback, 'Excellent thorough report. Approved.');
+  assert.equal(
+    completed.reviewFeedback,
+    'Excellent thorough report. Approved.',
+  );
+});
+
+test('assignment totals and items follow the same department and employee scope', async () => {
+  const { repo, notifier } = createMemoryWorkAssignmentRepository();
+  const service = createWorkAssignmentService(repo, notifier);
+  await service.createAssignments(principalAccess, {
+    title: 'Review the lab schedule',
+    description: 'Synthetic workload for two departments.',
+    assignedToIds: [EMP_CSE_1, EMP_CSE_2, EMP_ECE_1],
+    dueDate: '2026-12-15T17:00:00Z',
+  });
+  const department = await service.listAssignments(hodCseAccess, {
+    view: 'all',
+  });
+  assert.equal(department.total, 2);
+  assert.equal(department.metrics.assigned, 2);
+
+  const own = await service.listAssignments(facultyCseAccess, { view: 'all' });
+  assert.equal(own.total, 1);
+  assert.equal(own.metrics.assigned, 1);
+
+  const unassignedHod = await service.listAssignments(
+    { ...hodCseAccess, departmentId: null },
+    { view: 'all' },
+  );
+  assert.equal(unassignedHod.total, 0);
+  assert.equal(unassignedHod.metrics.assigned, 0);
 });

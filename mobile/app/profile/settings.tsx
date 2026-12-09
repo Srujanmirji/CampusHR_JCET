@@ -59,7 +59,7 @@ export default function Settings() {
         </Text>
         <View style={styles.group}>
           <ProfileListRow
-            label="Faculty account"
+            label="My employee record"
             detail="Personal and academic information"
             icon="profile"
             onPress={() => router.push('/profile/details')}

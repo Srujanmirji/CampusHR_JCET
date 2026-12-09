@@ -287,10 +287,10 @@ function FacultyHome() {
             }
             detail={
               attendanceRecord?.checkIn
-                ? `${new Date(attendanceRecord.checkIn).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} verified`
+                ? `${new Date(attendanceRecord.checkIn).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })} verified`
                 : attendance.isError
                   ? 'Attendance could not load'
-                  : 'Attendance records use UTC'
+                  : 'No check-in yet today'
             }
             icon="attendance"
             accentColor="#10B981"
@@ -471,9 +471,9 @@ function FacultyHome() {
       <View style={styles.section}>
         <View style={styles.header}>
           <Text accessibilityRole="header" style={styles.title}>
-            Pending actions
+            Shortcuts
           </Text>
-          <Text style={styles.detail}>Daily operational items</Text>
+          <Text style={styles.detail}>Jump to your common tasks</Text>
         </View>
         <Pressable
           accessibilityRole="button"

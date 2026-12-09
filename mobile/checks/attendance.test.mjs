@@ -211,8 +211,9 @@ test('correction writes send UTC timestamps, require PENDING and never claim att
   assert.equal(result.status, 'PENDING');
   assert.deepEqual(JSON.parse(calls[0].init.body), {
     date: input.date,
-    requestedCheckIn: '2026-10-01T09:00:00.000Z',
-    requestedCheckOut: '2026-10-01T17:00:00.000Z',
+    // 09:00–17:00 IST on the form is sent as the exact UTC instants.
+    requestedCheckIn: '2026-10-01T03:30:00.000Z',
+    requestedCheckOut: '2026-10-01T11:30:00.000Z',
     requestedStatus: 'PRESENT',
     reason: input.reason.trim(),
   });
@@ -243,8 +244,9 @@ test('calendar month arithmetic and recorded duration do not depend on phone tim
   });
   assert.equal(api.shiftMonth('2026-12', 1), '2027-01');
   assert.equal(
+    // 22:00 UTC is already 03:30 the next morning on campus (IST).
     api.attendanceDay(new Date('2026-10-21T22:00:00Z')),
-    '2026-10-21',
+    '2026-10-22',
   );
   assert.equal(api.recordedDuration(fixture.record), '8h 0m');
   assert.equal(

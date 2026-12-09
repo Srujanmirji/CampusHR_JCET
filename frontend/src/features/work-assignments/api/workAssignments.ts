@@ -77,7 +77,7 @@ export async function fetchWorkAssignments(params?: {
   if (params?.pageSize) search.set('pageSize', String(params.pageSize));
 
   const query = search.toString() ? `?${search.toString()}` : '';
-  return (await apiRequest(`/api/v1/work-assignments${query}`)) as {
+  return (await apiRequest(`/work-assignments${query}`)) as {
     data: WorkAssignment[];
     total: number;
     metrics: WorkMetrics;
@@ -94,7 +94,7 @@ export async function createWorkAssignments(data: {
   attachmentUrl?: string | null;
   attachmentName?: string | null;
 }): Promise<WorkAssignment[]> {
-  const res = (await apiRequest('/api/v1/work-assignments', {
+  const res = (await apiRequest('/work-assignments', {
     method: 'POST',
     body: data,
   })) as { data: WorkAssignment[] };
@@ -109,7 +109,7 @@ export async function updateWorkStatus(
     submissionAttachmentUrl?: string;
   },
 ): Promise<WorkAssignment> {
-  const res = (await apiRequest(`/api/v1/work-assignments/${id}/status`, {
+  const res = (await apiRequest(`/work-assignments/${id}/status`, {
     method: 'PATCH',
     body: data,
   })) as { data: WorkAssignment };
@@ -123,7 +123,7 @@ export async function reviewWorkAssignment(
     feedback?: string;
   },
 ): Promise<WorkAssignment> {
-  const res = (await apiRequest(`/api/v1/work-assignments/${id}/review`, {
+  const res = (await apiRequest(`/work-assignments/${id}/review`, {
     method: 'POST',
     body: data,
   })) as { data: WorkAssignment };

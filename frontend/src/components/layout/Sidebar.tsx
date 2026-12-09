@@ -174,7 +174,7 @@ export function Sidebar({
                 aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               >
                 {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-                {!collapsed && <span>Collapse menu</span>}
+                {!collapsed && <span>Collapse sidebar</span>}
               </Button>
             </TooltipTrigger>
             <TooltipContent side="right">

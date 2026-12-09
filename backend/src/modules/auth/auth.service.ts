@@ -28,6 +28,7 @@ export interface PublicUser {
   permissions: string[];
   employeeId: string | null;
   departmentId: number | null;
+  name?: string;
 }
 
 /** Who is acting and how far their permission reaches. */
@@ -76,6 +77,7 @@ const toPublic = ({
   permissions,
   employeeId,
   departmentId,
+  name,
 }: AuthUser): PublicUser => ({
   id,
   email,
@@ -83,12 +85,14 @@ const toPublic = ({
   permissions,
   employeeId,
   departmentId,
+  ...(name && { name }),
 });
 
 export function createAuthService(
   repo: AuthRepository,
   accessSecret: string,
   now: () => Date = () => new Date(),
+  disconnectRealtime?: (userId: string) => void,
 ) {
   async function issue(
     user: AuthUser,
@@ -237,10 +241,15 @@ export function createAuthService(
       await repo.changePassword(
         userId,
         await bcrypt.hash(newPassword, BCRYPT_COST),
-        session?.userId === userId ? session.id : null,
+        session?.userId === userId &&
+          !session.revokedAt &&
+          session.expiresAt > now()
+          ? session.id
+          : null,
         now(),
         { passwordHash: hash, authVersion: user.authVersion ?? 0 },
       );
+      disconnectRealtime?.(userId);
     },
 
     async me(userId: string) {

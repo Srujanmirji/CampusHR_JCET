@@ -148,3 +148,37 @@ test('startDocumentExpiryWorker starts and shuts down cleanly', async () => {
   assert.equal(typeof stop, 'function');
   await stop();
 });
+
+test('a recent reminder for one certificate does not suppress another with the same title', async () => {
+  const reminders: string[] = [];
+  const linkForFirst = '/documents?document=doc-1';
+  const expiryDate = new Date('2026-11-20T00:00:00Z');
+  const prisma = {
+    document: {
+      async findMany() {
+        return ['doc-1', 'doc-2'].map((id) => ({
+          id,
+          title: 'Certificate',
+          documentType: 'Degree',
+          employeeId: id,
+          expiryDate,
+          employee: { firstName: 'Synthetic', lastName: id, employeeCode: id },
+        }));
+      },
+    },
+    notification: {
+      async findFirst({ where }: { where: { link?: string; body?: unknown } }) {
+        return where.link === linkForFirst || where.body ? { id: 'earlier' } : null;
+      },
+    },
+  } as unknown as PrismaClient;
+  const notifier: Notifier = {
+    async notifyEmployee(id) {
+      reminders.push(id);
+    },
+    async notifyRole() {},
+  };
+  const result = await checkDocumentExpirations(prisma, notifier, new Date('2026-11-04T00:00:00Z'));
+  assert.equal(result.notifiedCount, 1);
+  assert.deepEqual(reminders, ['doc-2']);
+});

@@ -38,7 +38,9 @@ page.on('request', (request) => {
     externalRequests.push(url);
 });
 const api = await mockAuthApi(page, base);
-const profileMenu = { name: `Open profile menu for ${checkUser.email}` };
+const profileMenu = {
+  name: /Open profile menu/,
+};
 async function dashboard() {
   await page.goto(`${base}/dashboard`);
   await page.waitForSelector('.metric-value');
@@ -60,20 +62,25 @@ try {
   await page.keyboard.press('Enter');
   await page.waitForURL('**/dashboard');
   await page.waitForSelector('.metric-value');
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll('.metric-value')).every(
+      (metric) => metric.textContent !== '—',
+    ),
+  );
   assert.deepEqual(await page.locator('.metric-value').allTextContents(), [
     '186',
     '162',
     '11',
-    '2', // leave waiting for this Super Admin (mock API)
-    '6',
-    '6',
+    '3', // Scoped leave requests marked as awaiting this user.
+    '2', // Departments in the mock directory.
+    '88.5%',
   ]);
-  assert.equal(await page.locator('.leave-card tbody tr').count(), 3);
+  assert.equal(await page.locator('.leave-card tbody tr').count(), 5);
   assert.equal(await page.locator('nav a.sidebar-link').count(), 11);
   assert.equal(await page.locator('nav a.sidebar-link-active').count(), 1);
   assert.equal(
     await page.locator('.chart-canvas svg.recharts-surface').count(),
-    2,
+    1,
   );
   for (let index = 0; index < 36; index++) {
     await page.keyboard.press('Tab');
@@ -105,7 +112,7 @@ try {
   await page
     .getByRole('button', { name: 'Show all statuses', exact: true })
     .click();
-  assert.equal(await page.locator('.leave-card tbody tr').count(), 3);
+  assert.equal(await page.locator('.leave-card tbody tr').count(), 5);
   const profileButton = page.getByRole('button', profileMenu);
   await profileButton.click();
   await page.getByRole('menuitem', { name: 'My profile' }).click();
@@ -115,8 +122,8 @@ try {
   // The dialog returns focus once its close transition ends.
   await page
     .waitForFunction(
-      (name) => document.activeElement?.getAttribute('aria-label') === name,
-      profileMenu.name,
+      (trigger) => document.activeElement === trigger,
+      await profileButton.elementHandle(),
       { timeout: 2000 },
     )
     .catch(() => {});
@@ -135,9 +142,9 @@ try {
   await page.getByLabel('Search employees and modules').fill('Asha');
   await page
     .locator('.search-results')
-    .getByRole('link', { name: /Prof. Asha Patil.*employee/ })
+    .getByRole('link', { name: /Asha Patil/i })
     .click();
-  await page.waitForURL('**/employees');
+  await page.waitForURL((url) => url.pathname === '/employees' && url.searchParams.has('employee'));
   for (const route of [
     'employees',
     'attendance',
@@ -180,7 +187,7 @@ try {
   await page.goto(`${base}/leave`);
   await page
     .getByRole('button', {
-      name: 'View Dr. Suresh Patil’s Casual Leave request',
+      name: 'View Dr. Suresh Patil’s On Official Duty request',
     })
     .first()
     .click();
@@ -200,21 +207,31 @@ try {
   const secondClass = page.locator('.affected-class-card').nth(1);
   for (const card of [firstClass, secondClass]) {
     await card
-      .getByRole('button', { name: 'Assign Prof. Priya Kulkarni', exact: true })
+      .getByRole('button', {
+        name: 'Assign Faculty · Assign Prof. Priya Kulkarni',
+        exact: true,
+      })
       .waitFor();
-    assert.deepEqual(
-      await card.locator('.match-score strong').allTextContents(),
-      ['94/100', '86/100', '74/100'],
+    await card.getByText('Recommended', { exact: true }).waitFor();
+    assert.equal(
+      await card.getByText('Hours that week with this class').count(),
+      3,
     );
   }
   assert.ok(
     await secondClass
-      .getByRole('button', { name: 'Assign Dr. Rahul Deshpande', exact: true })
+      .getByRole('button', {
+        name: 'Cannot Assign Dr. Rahul Deshpande',
+        exact: true,
+      })
       .isDisabled(),
     'Lab assignment must enforce workload capacity',
   );
   await firstClass
-    .getByRole('button', { name: 'Assign Prof. Priya Kulkarni', exact: true })
+    .getByRole('button', {
+      name: 'Assign Faculty · Assign Prof. Priya Kulkarni',
+      exact: true,
+    })
     .click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   assert.equal(
@@ -222,7 +239,10 @@ try {
     1,
   );
   await firstClass
-    .getByRole('button', { name: 'Assign Prof. Priya Kulkarni', exact: true })
+    .getByRole('button', {
+      name: 'Assign Faculty · Assign Prof. Priya Kulkarni',
+      exact: true,
+    })
     .click();
   await page
     .getByRole('button', { name: 'Confirm Assignment', exact: true })
@@ -235,7 +255,10 @@ try {
   await page.reload();
   await page.getByText('1 / 2 Covered', { exact: true }).waitFor();
   await secondClass
-    .getByRole('button', { name: 'Assign Prof. Priya Kulkarni', exact: true })
+    .getByRole('button', {
+      name: 'Assign Faculty · Assign Prof. Priya Kulkarni',
+      exact: true,
+    })
     .click();
   await page
     .getByRole('button', { name: 'Confirm Assignment', exact: true })
@@ -246,7 +269,10 @@ try {
   await secondClass.getByRole('button', { name: 'Undo', exact: true }).click();
   await page.getByText('1 / 2 Covered', { exact: true }).waitFor();
   await secondClass
-    .getByRole('button', { name: 'Assign Prof. Priya Kulkarni', exact: true })
+    .getByRole('button', {
+      name: 'Assign Faculty · Assign Prof. Priya Kulkarni',
+      exact: true,
+    })
     .click();
   await page
     .getByRole('button', { name: 'Confirm Assignment', exact: true })
@@ -266,9 +292,14 @@ try {
       name: 'View Prof. Asha Patil’s Casual Leave request',
     })
     .waitFor();
-  assert.equal(await page.locator('main tbody tr').count(), 1);
+  await page.waitForFunction(
+    () => document.querySelectorAll('main tbody tr').length === 4,
+  );
   assert.equal(
-    await page.locator('main tbody .status-badge').textContent(),
+    await page
+      .getByRole('row', { name: /Asha Patil.*Casual Leave/ })
+      .locator('.status-badge')
+      .textContent(),
     'Pending',
   );
   await page
@@ -331,21 +362,21 @@ try {
   await page.reload();
   await page.getByText('No classes left uncovered', { exact: true }).waitFor();
   const secondRequest = 'a0000000-0000-4000-8000-000000000003';
+  api.user = { ...checkUser, role: 'HOD' };
   await page.goto(`${base}/leave?tab=requests&request=${secondRequest}`);
+  await drawer.getByRole('button', { name: 'Reject', exact: true }).click();
   await drawer
-    .getByRole('button', { name: 'Reject Leave', exact: true })
-    .click();
-  await drawer
-    .getByText('Say why you are rejecting it, in a few words.', {
-      exact: true,
-    })
+    .getByText(
+      'Please provide a reason for rejection (at least 3 characters).',
+      {
+        exact: true,
+      },
+    )
     .waitFor();
   await drawer
-    .getByLabel('Note', { exact: true })
+    .getByLabel('Review note', { exact: true })
     .fill('Department assessment duty on the requested date.');
-  await drawer
-    .getByRole('button', { name: 'Reject Leave', exact: true })
-    .click();
+  await drawer.getByRole('button', { name: 'Reject', exact: true }).click();
   await drawer.waitFor({ state: 'hidden' });
   await page.goto(
     `${base}/leave?tab=requests&show=ALL&request=${secondRequest}`,
@@ -358,7 +389,9 @@ try {
     'Rejected',
   );
   await page.keyboard.press('Escape');
-  // Change password from the profile menu.
+  // Change password from the Super Admin profile menu.
+  api.user = checkUser;
+  await dashboard();
   await page.getByRole('button', profileMenu).click();
   await page.getByRole('menuitem', { name: 'Change password' }).click();
   const passwordDialog = page.getByRole('dialog', { name: 'Change password' });
@@ -408,7 +441,10 @@ try {
   );
   await page.getByRole('button', { name: 'Previous month' }).click();
   await page.getByRole('heading', { name: 'October 2026' }).waitFor();
-  await page.getByText('Nobody is on leave in October 2026.').waitFor();
+  await page
+    .getByRole('button', { name: /Asha Patil, On Official Duty/ })
+    .first()
+    .waitFor();
   for (const width of [1440, 1280, 768, 375]) {
     await page.setViewportSize({ width, height: 1000 });
     for (const route of ['leave', 'substitution']) {

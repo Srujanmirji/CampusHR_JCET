@@ -6,7 +6,6 @@ import {
   Check,
   CheckCheck,
   CircleDashed,
-  ExternalLink,
   FileText,
   History,
   LoaderCircle,
@@ -328,25 +327,16 @@ function RequestDetails({
               Supporting Attachment
             </span>
             <span className="text-[11px] text-muted-foreground">
-              Verified Document
+              File unavailable
             </span>
           </div>
           <div className="flex items-center justify-between rounded-lg border bg-background p-2.5 text-xs">
             <div className="flex items-center gap-2 truncate">
               <FileText className="size-4 text-primary shrink-0" />
               <span className="truncate font-medium">
-                {request.attachmentName || 'supporting_document.pdf'}
+                {request.attachmentName || 'Attachment recorded'}
               </span>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 text-xs"
-              onClick={() => toast.info('Document opened in preview')}
-            >
-              <ExternalLink className="size-3.5 mr-1" />
-              View
-            </Button>
           </div>
         </section>
       )}
@@ -410,9 +400,7 @@ function RequestDetails({
         (request as unknown as { employeeCategory?: string })
           ?.employeeCategory !== 'NON_TEACHING' &&
         (request as unknown as { affectsTimetable?: boolean })
-          ?.affectsTimetable !== false && (
-          <AffectedClasses request={request} />
-        )}
+          ?.affectsTimetable !== false && <AffectedClasses request={request} />}
 
       {/* Operational Coverage Section (Non-Teaching Staff) */}
       {(request as unknown as { employeeCategory?: string })

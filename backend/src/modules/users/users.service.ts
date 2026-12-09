@@ -12,7 +12,10 @@ const invalid = (message: string) =>
   new HttpError(400, 'VALIDATION_ERROR', message);
 const notFound = () => new HttpError(404, 'NOT_FOUND', 'Login not found.');
 
-export function createUserService(repo: UserRepository) {
+export function createUserService(
+  repo: UserRepository,
+  disconnectRealtime?: (userId: string) => void,
+) {
   /** The role, if the acting user may give it. */
   async function assignableRole(access: Access, roleId: number) {
     const role = await repo.findRole(roleId);
@@ -103,7 +106,9 @@ export function createUserService(repo: UserRepository) {
         input.roleId === undefined
           ? undefined
           : await assignableRole(access, input.roleId);
-      return repo.update(
+      const endSessions =
+        input.status === 'INACTIVE' || Boolean(input.password);
+      const updated = await repo.update(
         before,
         {
           ...(role ? { roleId: role.id } : {}),
@@ -117,9 +122,11 @@ export function createUserService(repo: UserRepository) {
           action: 'user.update',
           ip,
           // Signs the person out everywhere when disabled or given a new password.
-          endSessions: input.status === 'INACTIVE' || Boolean(input.password),
+          endSessions,
         },
       );
+      if (endSessions) disconnectRealtime?.(id);
+      return updated;
     },
   };
 }

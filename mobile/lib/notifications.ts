@@ -12,7 +12,7 @@ export const pushProjectId = z
       Constants.expoConfig?.extra?.eas?.projectId ??
       process.env.EXPO_PUBLIC_EXPO_PROJECT_ID,
   );
-let inExpoGo = false;
+let inExpoGo: boolean;
 try {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { isRunningInExpoGo } = require('expo');

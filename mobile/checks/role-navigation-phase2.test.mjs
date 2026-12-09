@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
+import process from 'node:process';
 
 process.env.EXPO_OS = 'ios';
 globalThis.__DEV__ = true;
@@ -7,8 +8,6 @@ globalThis.expo = { EventEmitter: class {} };
 
 const platform = { OS: 'ios' };
 mock.module('react-native', {
-  defaultExport: { Platform: platform },
-  namedExports: { Platform: platform },
   exports: { Platform: platform, default: { Platform: platform } },
 });
 mock.module('expo-constants', { exports: { default: {} } });

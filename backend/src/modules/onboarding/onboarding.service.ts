@@ -43,8 +43,8 @@ export function formatAppointmentLetter(candidate: OnboardingCandidateRecord) {
     noticePeriodMonths: candidate.noticePeriodMonths,
     expectedJoiningDate: joiningDate,
     institution: {
-      name: 'Jain College of Engineering & Technology (JCET)',
-      address: 'Hubballi Road, Belagavi, Karnataka - 590014',
+      name: 'Jain College of Engineering & Technology (JCET), Hubballi',
+      address: '404/4/5, Hebballi Road, Sai Nagar, Unkal, Hubballi – 580031, Karnataka',
       affiliation: 'Approved by AICTE, New Delhi & Affiliated to VTU, Belagavi',
       authorizedSignatory: 'Principal & Member Secretary',
     },

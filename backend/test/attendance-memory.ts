@@ -175,8 +175,8 @@ export function createMemoryAttendanceRepository(): AttendanceRepository {
       corrections[idx] = {
         ...corrections[idx],
         status: data.status,
-        reviewedByUserId: data.reviewedByUserId,
-        reviewedAt: data.reviewedAt,
+        reviewedByUserId: data.reviewedByUserId ?? null,
+        reviewedAt: data.reviewedAt ?? null,
         reviewNote: data.reviewNote ?? null,
         updatedAt: new Date(),
       };

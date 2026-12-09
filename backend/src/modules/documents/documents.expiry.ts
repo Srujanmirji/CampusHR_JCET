@@ -47,12 +47,13 @@ export async function checkDocumentExpirations(
   for (const doc of expiringDocs) {
     if (!doc.expiryDate) continue;
 
+    const link = `/documents?${new URLSearchParams({ document: doc.id })}`;
     // Check if a reminder was already dispatched in the past 7 days for this document
     const alreadyNotified = await prisma.notification.findFirst({
       where: {
         kind: 'document.expiring',
         createdAt: { gte: sevenDaysAgo },
-        body: { contains: doc.title },
+        link,
       },
       select: { id: true },
     });
@@ -73,7 +74,7 @@ export async function checkDocumentExpirations(
         kind: 'document.expiring',
         title: `Document Expiry Reminder: ${doc.title}`,
         body: `Your document "${doc.title}" (${doc.documentType}) ${urgencyText} (${formattedDate}). Please upload an updated copy to keep your profile compliant.`,
-        link: '/documents',
+        link,
       });
 
       // 2. Notify HR Admin
@@ -81,7 +82,7 @@ export async function checkDocumentExpirations(
         kind: 'document.expiring',
         title: `Document Expiry Notice: ${doc.employee.firstName} ${doc.employee.lastName}`,
         body: `${doc.employee.firstName} ${doc.employee.lastName} (${doc.employee.employeeCode}) has document "${doc.title}" that ${urgencyText} (${formattedDate}).`,
-        link: '/documents',
+        link,
       });
 
       notifiedCount++;

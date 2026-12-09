@@ -53,6 +53,15 @@ const apiViews = {
   all: 'all',
 } as const;
 
+/** "2027-01-08…" → "8 Jan 2027"; dates are calendar days, so read them in UTC. */
+const formatDay = (iso: string) =>
+  new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+
 export default function OnDutyScreen() {
   useSyncExternalStore(subscribeAppearance, getAppearance, getAppearance);
   const styles = createStyles();
@@ -79,9 +88,13 @@ export default function OnDutyScreen() {
             ? 'APPROVED'
             : activeTab === 'rejected'
               ? 'REJECTED'
-              : activeTab === 'pending' && user?.role === 'HOD'
-                ? 'PENDING'
-                : undefined,
+              : activeTab !== 'pending'
+                ? undefined
+                : isPrincipal
+                  ? 'RECOMMENDED'
+                  : user?.role === 'HOD'
+                    ? 'PENDING'
+                    : undefined,
         pageSize: 50,
       }),
     retry: false,
@@ -396,12 +409,17 @@ export default function OnDutyScreen() {
           <View style={styles.list}>
             {requests.map((r) => {
               const statusCfg = getStatusBadge(r.status);
+              // No HOD above the applicant: it went straight to the Principal.
+              const badgeLabel =
+                r.status === 'RECOMMENDED' && !r.hodReviewedById
+                  ? 'Awaiting Principal'
+                  : statusCfg.label;
               const isOwn = r.employeeId === user?.employeeId;
               const canReviewThis =
                 canApprove &&
                 ((user?.role === 'HOD' && r.status === 'PENDING' && !isOwn) ||
-                  (isPrincipal &&
-                    (r.status === 'PENDING' || r.status === 'RECOMMENDED')));
+                  // The server sanctions only after the HOD step.
+                  (isPrincipal && r.status === 'RECOMMENDED'));
 
               return (
                 <View key={r.id} style={styles.card}>
@@ -423,7 +441,7 @@ export default function OnDutyScreen() {
                           { color: statusCfg.text },
                         ]}
                       >
-                        {statusCfg.label}
+                        {badgeLabel}
                       </Text>
                     </View>
                   </View>
@@ -448,9 +466,9 @@ export default function OnDutyScreen() {
                         color={theme.colors.textSecondary}
                       />
                       <Text style={styles.dateText}>
-                        {r.startDate.slice(0, 10)}
+                        {formatDay(r.startDate)}
                         {r.startDate.slice(0, 10) !== r.endDate.slice(0, 10)
-                          ? ` to ${r.endDate.slice(0, 10)}`
+                          ? ` – ${formatDay(r.endDate)}`
                           : ''}
                       </Text>
                     </View>

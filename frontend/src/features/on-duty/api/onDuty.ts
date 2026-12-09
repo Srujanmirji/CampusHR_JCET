@@ -10,11 +10,7 @@ export type OnDutyCategory =
   | 'OTHER';
 
 export type OnDutyStatus =
-  | 'PENDING'
-  | 'RECOMMENDED'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'CANCELLED';
+  'PENDING' | 'RECOMMENDED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
 export interface OnDutyRequest {
   id: string;
@@ -90,14 +86,15 @@ export async function fetchOnDutyRequests(filters: {
   employeeId?: string;
   startDate?: string;
   endDate?: string;
-  view?: string;
+  view?: 'my-requests' | 'approvals-queue' | 'all';
   page?: number;
   pageSize?: number;
 }): Promise<OnDutyListResponse> {
   const params = new URLSearchParams();
   if (filters.status) params.set('status', filters.status);
   if (filters.category) params.set('category', filters.category);
-  if (filters.departmentId) params.set('departmentId', String(filters.departmentId));
+  if (filters.departmentId)
+    params.set('departmentId', String(filters.departmentId));
   if (filters.employeeId) params.set('employeeId', filters.employeeId);
   if (filters.startDate) params.set('startDate', filters.startDate);
   if (filters.endDate) params.set('endDate', filters.endDate);
@@ -106,11 +103,13 @@ export async function fetchOnDutyRequests(filters: {
   if (filters.pageSize) params.set('pageSize', String(filters.pageSize));
 
   const queryStr = params.toString() ? `?${params.toString()}` : '';
-  return (await apiRequest(`/api/v1/on-duty${queryStr}`)) as OnDutyListResponse;
+  return (await apiRequest(`/on-duty${queryStr}`)) as OnDutyListResponse;
 }
 
-export async function getOnDutyRequest(id: string): Promise<{ data: OnDutyRequest }> {
-  return (await apiRequest(`/api/v1/on-duty/${id}`)) as { data: OnDutyRequest };
+export async function getOnDutyRequest(
+  id: string,
+): Promise<{ data: OnDutyRequest }> {
+  return (await apiRequest(`/on-duty/${id}`)) as { data: OnDutyRequest };
 }
 
 export async function applyOnDuty(payload: {
@@ -123,7 +122,7 @@ export async function applyOnDuty(payload: {
   attachmentUrl?: string | null;
   attachmentName?: string | null;
 }): Promise<{ data: OnDutyRequest }> {
-  return (await apiRequest('/api/v1/on-duty', {
+  return (await apiRequest('/on-duty', {
     method: 'POST',
     body: payload,
   })) as { data: OnDutyRequest };
@@ -136,7 +135,7 @@ export async function reviewOnDuty(
     note?: string | null;
   },
 ): Promise<{ data: OnDutyRequest }> {
-  return (await apiRequest(`/api/v1/on-duty/${id}/review`, {
+  return (await apiRequest(`/on-duty/${id}/review`, {
     method: 'POST',
     body: payload,
   })) as { data: OnDutyRequest };
@@ -146,14 +145,16 @@ export async function uploadOnDutyCertificate(
   id: string,
   payload: { attendanceCertificateUrl: string },
 ): Promise<{ data: OnDutyRequest }> {
-  return (await apiRequest(`/api/v1/on-duty/${id}/certificate`, {
+  return (await apiRequest(`/on-duty/${id}/certificate`, {
     method: 'POST',
     body: payload,
   })) as { data: OnDutyRequest };
 }
 
-export async function cancelOnDuty(id: string): Promise<{ data: OnDutyRequest }> {
-  return (await apiRequest(`/api/v1/on-duty/${id}/cancel`, {
+export async function cancelOnDuty(
+  id: string,
+): Promise<{ data: OnDutyRequest }> {
+  return (await apiRequest(`/on-duty/${id}/cancel`, {
     method: 'POST',
   })) as { data: OnDutyRequest };
 }

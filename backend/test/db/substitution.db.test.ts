@@ -12,8 +12,10 @@ describe('substitution (PostgreSQL)', () => {
   let leaveId: string;
   const ids: Record<string, string | number> = {};
 
-  // 2026-11-02 is a Monday.
-  const DATE = '2026-11-02';
+  // The recipient endpoint only lists upcoming assignments. Keep the fixture on a future Monday.
+  const monday = new Date();
+  monday.setUTCDate(monday.getUTCDate() + ((8 - monday.getUTCDay()) % 7 || 7));
+  const DATE = monday.toISOString().slice(0, 10);
   type Candidate = {
     faculty: { id: string; name: string };
     score: number;

@@ -21,6 +21,7 @@ import type {
   PunchInput,
   ReviewCorrectionInput,
 } from './attendance.schema.js';
+import { campusDay, campusTime } from '../../common/campus-time.js';
 
 export interface AttendanceListResult {
   data: AttendanceRecord[];
@@ -122,12 +123,7 @@ export interface AttendanceService {
   getBiometricDevices(): Promise<BiometricDevice[]>;
 }
 
-function startOfDate(dateStr?: string | Date): Date {
-  const d = dateStr ? new Date(dateStr) : new Date();
-  return new Date(
-    Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()),
-  );
-}
+const startOfDate = campusDay;
 
 export function createAttendanceService(
   repo: AttendanceRepository,
@@ -177,15 +173,10 @@ export function createAttendanceService(
         );
       if (!existing || !existing.checkIn) {
         // First punch of the day: Check-In
-        const [startHour, startMinute] = settings.workDayStart
-          .split(':')
-          .map(Number);
-        const expectedStart = new Date(today);
-        expectedStart.setUTCHours(
-          startHour,
-          startMinute + settings.gracePeriodMinutes,
-          0,
-          0,
+        const expectedStart = campusTime(
+          today,
+          settings.workDayStart,
+          settings.gracePeriodMinutes,
         );
 
         const status = now > expectedStart ? 'LATE' : 'PRESENT';
@@ -548,9 +539,6 @@ export function createAttendanceService(
       }
 
       const settings = await repo.getSettings();
-      const [startHour, startMinute] = settings.workDayStart
-        .split(':')
-        .map(Number);
 
       const unmatchedCodesSet = new Set<string>();
       const groups = new Map<
@@ -633,12 +621,10 @@ export function createAttendanceService(
         if (existing?.status === 'ON_LEAVE') {
           status = 'ON_LEAVE';
         } else {
-          const expectedStart = new Date(dateObj);
-          expectedStart.setUTCHours(
-            startHour,
-            startMinute + settings.gracePeriodMinutes,
-            0,
-            0,
+          const expectedStart = campusTime(
+            dateObj,
+            settings.workDayStart,
+            settings.gracePeriodMinutes,
           );
 
           status = checkIn > expectedStart ? 'LATE' : 'PRESENT';
@@ -704,9 +690,6 @@ export function createAttendanceService(
       }
 
       const settings = await repo.getSettings();
-      const [startHour, startMinute] = settings.workDayStart
-        .split(':')
-        .map(Number);
 
       const unmatchedCodesSet = new Set<string>();
       let recordsCreatedOrUpdated = 0;
@@ -723,27 +706,16 @@ export function createAttendanceService(
         const dateObj = startOfDate(row.date);
         const checkIn = row.checkIn
           ? new Date(row.checkIn)
-          : new Date(
-              Date.UTC(
-                dateObj.getUTCFullYear(),
-                dateObj.getUTCMonth(),
-                dateObj.getUTCDate(),
-                9,
-                0,
-                0,
-              ),
-            );
+          : campusTime(dateObj, settings.workDayStart);
         const checkOut = row.checkOut ? new Date(row.checkOut) : null;
 
         let status: AttendanceStatus =
           (row.status as AttendanceStatus) || 'PRESENT';
         if (!row.status) {
-          const expectedStart = new Date(dateObj);
-          expectedStart.setUTCHours(
-            startHour,
-            startMinute + settings.gracePeriodMinutes,
-            0,
-            0,
+          const expectedStart = campusTime(
+            dateObj,
+            settings.workDayStart,
+            settings.gracePeriodMinutes,
           );
           if (checkIn > expectedStart) {
             status = 'LATE';

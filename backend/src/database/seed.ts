@@ -74,6 +74,27 @@ if (!parsed.success) {
   process.exit(1);
 }
 const env = parsed.data;
+if (env.SEED_DEMO_PASSWORD) {
+  const database = new URL(env.DATABASE_URL);
+  const local =
+    (database.protocol === 'postgresql:' ||
+      database.protocol === 'postgres:') &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) &&
+    [...database.searchParams.keys()].every(
+      (key) => key === 'schema' || key === 'sslmode',
+    );
+  if (
+    !local ||
+    (process.env.NODE_ENV !== 'development' &&
+      process.env.NODE_ENV !== 'test') ||
+    process.env.SEED_ALLOW_DEMO !== 'true'
+  ) {
+    console.error(
+      'Demo seeding requires an explicitly opted-in local PostgreSQL database (NODE_ENV=development or test and SEED_ALLOW_DEMO=true).',
+    );
+    process.exit(1);
+  }
+}
 const prisma = createPrismaClient(env.DATABASE_URL);
 
 try {

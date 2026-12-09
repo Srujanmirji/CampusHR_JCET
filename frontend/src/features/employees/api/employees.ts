@@ -82,6 +82,12 @@ export async function listEmployees(filters: EmployeeFilters) {
   return listSchema.parse(await apiRequest(`/employees?${params}`));
 }
 
+export async function getEmployee(id: string) {
+  return oneSchema.parse(
+    await apiRequest(`/employees/${encodeURIComponent(id)}`),
+  ).data;
+}
+
 export async function nextEmployeeCode(departmentId: number) {
   const { data } = z
     .object({ data: z.object({ employeeCode: z.string() }) })

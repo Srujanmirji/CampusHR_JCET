@@ -1,4 +1,8 @@
-import { useEffect, useState } from 'react';
+import { usePendingAction } from '@/lib/usePendingAction';
+import { WorkflowDialog } from '@/components/shared/WorkflowDialog';
+import { DialogTitle } from '@/components/ui/dialog';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Briefcase,
   Plus,
@@ -14,7 +18,7 @@ import {
   ExternalLink,
   Upload,
 } from 'lucide-react';
-import { useCan } from '@/features/auth/hooks/useCan';
+import { useCan, useScope } from '@/features/auth/hooks/useCan';
 import {
   applyOnDuty,
   cancelOnDuty,
@@ -64,58 +68,73 @@ const STATUS_BADGES: Record<
 > = {
   PENDING: {
     label: 'Pending HOD Scrutiny',
-    bg: 'bg-amber-50',
-    text: 'text-amber-800',
-    border: 'border-amber-200',
+    bg: 'bg-warning-surface',
+    text: 'text-warning-ink',
+    border: 'border-warning-ink/25',
   },
   RECOMMENDED: {
     label: 'Recommended for Principal',
-    bg: 'bg-blue-50',
-    text: 'text-blue-800',
-    border: 'border-blue-200',
+    bg: 'bg-interactive-surface',
+    text: 'text-interactive',
+    border: 'border-interactive/25',
   },
   APPROVED: {
     label: 'Approved & Credited',
-    bg: 'bg-emerald-50',
-    text: 'text-emerald-800',
-    border: 'border-emerald-200',
+    bg: 'bg-positive-surface',
+    text: 'text-positive-ink',
+    border: 'border-positive-ink/25',
   },
   REJECTED: {
     label: 'Rejected',
-    bg: 'bg-rose-50',
-    text: 'text-rose-800',
-    border: 'border-rose-200',
+    bg: 'bg-negative-surface',
+    text: 'text-negative-ink',
+    border: 'border-negative-ink/25',
   },
   CANCELLED: {
     label: 'Cancelled',
-    bg: 'bg-slate-50',
-    text: 'text-slate-700',
-    border: 'border-slate-200',
+    bg: 'bg-muted',
+    text: 'text-foreground',
+    border: 'border-border',
   },
+};
+const EMPTY_METRICS: OnDutyMetrics = {
+  total: 0,
+  pending: 0,
+  recommended: 0,
+  approved: 0,
+  rejected: 0,
 };
 
 export default function OnDutyPage() {
+  const { pending: actionPending, run: runAction } = usePendingAction();
   const can = useCan();
   const canApprove = can('on_duty.approve');
+  // The HOD recommends pending requests; the Principal sanctions recommended ones.
+  const approveScope = useScope()('on_duty.approve');
+  const reviewableStatus =
+    approveScope === 'all' ? 'RECOMMENDED' : approveScope === 'department' ? 'PENDING' : null;
   const canApply = can('on_duty.apply');
 
   const [activeTab, setActiveTab] = useState<'my-requests' | 'approvals-queue'>(
     canApprove ? 'approvals-queue' : 'my-requests',
   );
 
-  const [requests, setRequests] = useState<OnDutyRequest[]>([]);
-  const [metrics, setMetrics] = useState<OnDutyMetrics>({
-    total: 0,
-    pending: 0,
-    recommended: 0,
-    approved: 0,
-    rejected: 0,
-  });
-  const [loading, setLoading] = useState(true);
-
   // Filters
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [selectedStatus, setSelectedStatus] = useState<string>('');
+  const filters: Parameters<typeof fetchOnDutyRequests>[0] = {
+    view: activeTab === 'my-requests' ? activeTab : undefined,
+    category: selectedCategory || undefined,
+    status: selectedStatus || undefined,
+    pageSize: 50,
+  };
+  const onDuty = useQuery({
+    queryKey: ['on-duty', 'requests', filters],
+    queryFn: () => fetchOnDutyRequests(filters),
+  });
+  const requests = onDuty.data?.data ?? [];
+  const metrics = onDuty.data?.metrics ?? EMPTY_METRICS;
+  const loading = onDuty.isPending;
 
   // Modals
   const [showApplyModal, setShowApplyModal] = useState(false);
@@ -126,7 +145,7 @@ export default function OnDutyPage() {
   );
 
   // Apply Form
-  const [applyForm, setApplyForm] = useState({
+  const [applyForm, setApplyForm] = useState(() => ({
     category: 'UNIVERSITY_VALUATION' as OnDutyCategory,
     title: '',
     description: '',
@@ -135,7 +154,7 @@ export default function OnDutyPage() {
     endDate: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
     attachmentUrl: '',
     attachmentName: '',
-  });
+  }));
 
   // Review Form
   const [reviewForm, setReviewForm] = useState({
@@ -174,27 +193,7 @@ export default function OnDutyPage() {
     applyForm.endDate,
   );
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const res = await fetchOnDutyRequests({
-        view: activeTab === 'my-requests' ? 'my-requests' : undefined,
-        category: selectedCategory || undefined,
-        status: selectedStatus || undefined,
-        pageSize: 50,
-      });
-      setRequests(res.data);
-      setMetrics(res.metrics);
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to load On-Duty requests.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, [activeTab, selectedCategory, selectedStatus]);
+  const pageError = actionError ?? onDuty.error?.message;
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -213,9 +212,13 @@ export default function OnDutyPage() {
       setActionSuccess(
         'On-Duty application submitted! HOD has been notified for scrutiny.',
       );
-      loadData();
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to submit application.');
+      void onDuty.refetch();
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to submit application.',
+      );
     }
   };
 
@@ -246,9 +249,11 @@ export default function OnDutyPage() {
             ? 'On-Duty recommended to Principal for final sign-off.'
             : 'On-Duty request rejected.',
       );
-      loadData();
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to process review.');
+      void onDuty.refetch();
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : 'Failed to process review.',
+      );
     }
   };
 
@@ -267,9 +272,13 @@ export default function OnDutyPage() {
       await uploadOnDutyCertificate(selectedRequest.id, certForm);
       setShowCertModal(false);
       setActionSuccess('Attendance proof certificate submitted successfully!');
-      loadData();
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to upload certificate.');
+      void onDuty.refetch();
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to upload certificate.',
+      );
     }
   };
 
@@ -279,9 +288,11 @@ export default function OnDutyPage() {
     try {
       await cancelOnDuty(id);
       setActionSuccess('On-Duty request cancelled.');
-      loadData();
-    } catch (err: any) {
-      setActionError(err.message || 'Failed to cancel request.');
+      void onDuty.refetch();
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : 'Failed to cancel request.',
+      );
     }
   };
 
@@ -290,14 +301,14 @@ export default function OnDutyPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-indigo-600 p-2.5 text-white shadow-sm">
+          <div className="rounded-xl bg-primary p-2.5 text-primary-foreground shadow-sm">
             <Briefcase className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+            <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
               Official On-Duty (OD) & Valuation Management
             </h1>
-            <p className="text-xs text-slate-500 sm:text-sm">
+            <p className="text-xs text-muted-foreground sm:text-sm">
               VTU Central Valuation, External Lab Examiner duties, Conferences &
               automated attendance credits.
             </p>
@@ -307,7 +318,7 @@ export default function OnDutyPage() {
         {canApply && (
           <button
             onClick={() => setShowApplyModal(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 active:bg-indigo-800"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 active:bg-indigo-800"
           >
             <Plus className="h-4 w-4" />
             <span>Apply for On-Duty</span>
@@ -317,29 +328,31 @@ export default function OnDutyPage() {
 
       {/* Notifications */}
       {actionSuccess && (
-        <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div className="flex items-center justify-between rounded-lg border border-positive-ink/25 bg-positive-surface px-4 py-3 text-sm text-positive-ink">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <CheckCircle2 className="h-4 w-4 text-positive-ink" />
             <span>{actionSuccess}</span>
           </div>
           <button
+            aria-label="Dismiss confirmation"
             onClick={() => setActionSuccess(null)}
-            className="text-emerald-600 hover:text-emerald-800"
+            className="text-positive-ink hover:text-positive-ink"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
       )}
 
-      {actionError && (
-        <div className="flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+      {pageError && (
+        <div className="flex items-center justify-between rounded-lg border border-negative-ink/25 bg-negative-surface px-4 py-3 text-sm text-negative-ink">
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 text-rose-600" />
-            <span>{actionError}</span>
+            <AlertCircle className="h-4 w-4 text-negative-ink" />
+            <span>{pageError}</span>
           </div>
           <button
+            aria-label="Dismiss error"
             onClick={() => setActionError(null)}
-            className="text-rose-600 hover:text-rose-800"
+            className="text-negative-ink hover:text-negative-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -348,69 +361,69 @@ export default function OnDutyPage() {
 
       {/* Metric Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-slate-500">
+        <div className="rounded-xl border border-border/80 bg-card p-4 shadow-sm">
+          <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-medium uppercase tracking-wider">
               Total Applications
             </span>
-            <FileText className="h-4 w-4 text-slate-400" />
+            <FileText className="h-4 w-4 text-muted-foreground" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900">
+          <div className="mt-2 text-2xl font-bold text-foreground">
             {metrics.total}
           </div>
-          <span className="text-xs text-slate-400">Total requests</span>
+          <span className="text-xs text-muted-foreground">Total requests</span>
         </div>
 
-        <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-amber-700">
+        <div className="rounded-xl border border-warning-ink/25 bg-warning-surface/40 p-4 shadow-sm">
+          <div className="flex items-center justify-between text-warning-ink">
             <span className="text-xs font-medium uppercase tracking-wider">
               Pending Scrutiny
             </span>
-            <Clock className="h-4 w-4 text-amber-500" />
+            <Clock className="h-4 w-4 text-warning-ink" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-amber-900">
+          <div className="mt-2 text-2xl font-bold text-warning-ink">
             {metrics.pending}
           </div>
-          <span className="text-xs text-amber-600/80">Awaiting HOD check</span>
+          <span className="text-xs text-warning-ink">Awaiting HOD check</span>
         </div>
 
-        <div className="rounded-xl border border-blue-200/80 bg-blue-50/40 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-blue-700">
+        <div className="rounded-xl border border-interactive/25 bg-interactive-surface/40 p-4 shadow-sm">
+          <div className="flex items-center justify-between text-interactive">
             <span className="text-xs font-medium uppercase tracking-wider">
               Recommended
             </span>
-            <Send className="h-4 w-4 text-blue-500" />
+            <Send className="h-4 w-4 text-interactive" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-blue-900">
+          <div className="mt-2 text-2xl font-bold text-interactive">
             {metrics.recommended}
           </div>
-          <span className="text-xs text-blue-600/80">With Principal</span>
+          <span className="text-xs text-interactive">With Principal</span>
         </div>
 
-        <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-emerald-700">
+        <div className="rounded-xl border border-positive-ink/25 bg-positive-surface/40 p-4 shadow-sm">
+          <div className="flex items-center justify-between text-positive-ink">
             <span className="text-xs font-medium uppercase tracking-wider">
               Approved & Credited
             </span>
-            <FileCheck className="h-4 w-4 text-emerald-500" />
+            <FileCheck className="h-4 w-4 text-positive-ink" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-emerald-900">
+          <div className="mt-2 text-2xl font-bold text-positive-ink">
             {metrics.approved}
           </div>
-          <span className="text-xs text-emerald-600/80">Attendance active</span>
+          <span className="text-xs text-positive-ink">Attendance active</span>
         </div>
       </div>
 
       {/* Tabs & Filters */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex rounded-lg border border-slate-200 bg-slate-100/80 p-1">
+        <div className="flex rounded-lg border border-border bg-muted/80 p-1">
           {canApply && (
             <button
               onClick={() => setActiveTab('my-requests')}
               className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 activeTab === 'my-requests'
-                  ? 'bg-white text-indigo-700 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-card text-interactive shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               My On-Duty Applications
@@ -421,8 +434,8 @@ export default function OnDutyPage() {
               onClick={() => setActiveTab('approvals-queue')}
               className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 activeTab === 'approvals-queue'
-                  ? 'bg-white text-indigo-700 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-card text-interactive shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               Approvals & Scrutiny Queue
@@ -431,10 +444,14 @@ export default function OnDutyPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <label htmlFor="onduty-category-filter" className="sr-only">
+            Duty category
+          </label>
           <select
+            id="onduty-category-filter"
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+            className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground"
           >
             <option value="">All Categories</option>
             {Object.entries(CATEGORY_MAP).map(([key, cat]) => (
@@ -444,10 +461,14 @@ export default function OnDutyPage() {
             ))}
           </select>
 
+          <label htmlFor="onduty-status-filter" className="sr-only">
+            Request status
+          </label>
           <select
+            id="onduty-status-filter"
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+            className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground"
           >
             <option value="">All Statuses</option>
             <option value="PENDING">Pending HOD</option>
@@ -460,19 +481,21 @@ export default function OnDutyPage() {
       </div>
 
       {/* Table */}
-      <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-sm">
         {loading ? (
-          <div className="flex items-center justify-center p-12 text-slate-400">
-            <Clock className="h-6 w-6 animate-spin text-indigo-600" />
-            <span className="ml-2 text-sm font-medium">Loading requests...</span>
+          <div className="flex items-center justify-center p-12 text-muted-foreground">
+            <Clock className="h-6 w-6 animate-spin text-interactive" />
+            <span className="ml-2 text-sm font-medium">
+              Loading requests...
+            </span>
           </div>
         ) : requests.length === 0 ? (
-          <div className="p-12 text-center text-slate-500">
-            <Briefcase className="mx-auto h-8 w-8 text-slate-300" />
-            <p className="mt-2 text-sm font-medium text-slate-700">
+          <div className="p-12 text-center text-muted-foreground">
+            <Briefcase className="mx-auto h-8 w-8 text-muted-foreground" />
+            <p className="mt-2 text-sm font-medium text-foreground">
               No On-Duty applications found
             </p>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-muted-foreground">
               {activeTab === 'my-requests'
                 ? 'You have not submitted any On-Duty requests yet.'
                 : 'No pending requests requiring review.'}
@@ -480,8 +503,8 @@ export default function OnDutyPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-slate-600">
-              <thead className="border-b border-slate-200 bg-slate-50/75 text-xs font-semibold text-slate-600">
+            <table className="w-full text-left text-sm text-muted-foreground">
+              <thead className="border-b border-border bg-muted/75 text-xs font-semibold text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">Faculty / Staff</th>
                   <th className="px-4 py-3">Duty Category & Title</th>
@@ -500,43 +523,43 @@ export default function OnDutyPage() {
                   return (
                     <tr
                       key={r.id}
-                      className="transition-colors hover:bg-slate-50/60"
+                      className="transition-colors hover:bg-muted/60"
                     >
                       <td className="px-4 py-3.5">
-                        <div className="font-semibold text-slate-900">
+                        <div className="font-semibold text-foreground">
                           {r.employee.firstName} {r.employee.lastName}
                         </div>
-                        <div className="text-xs text-slate-500">
+                        <div className="text-xs text-muted-foreground">
                           {r.employee.department.code} •{' '}
                           {r.employee.designation.name}
                         </div>
-                        <div className="font-mono text-[10px] text-indigo-600">
+                        <div className="font-mono text-[10px] text-interactive">
                           {r.employee.employeeCode}
                         </div>
                       </td>
 
                       <td className="px-4 py-3.5">
-                        <div className="inline-flex items-center gap-1.5 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                        <div className="inline-flex items-center gap-1.5 rounded bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground">
                           <span>{cat.icon}</span>
                           <span>{cat.label}</span>
                         </div>
-                        <div className="mt-1 font-semibold text-slate-900">
+                        <div className="mt-1 font-semibold text-foreground">
                           {r.title}
                         </div>
-                        <p className="line-clamp-1 text-xs text-slate-500">
+                        <p className="line-clamp-1 text-xs text-muted-foreground">
                           {r.description}
                         </p>
                       </td>
 
                       <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-1 text-xs font-medium text-slate-800">
-                          <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                        <div className="flex items-center gap-1 text-xs font-medium text-foreground">
+                          <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
                           <span>{r.venue}</span>
                         </div>
                       </td>
 
                       <td className="px-4 py-3.5">
-                        <div className="text-xs font-medium text-slate-900">
+                        <div className="text-xs font-medium text-foreground">
                           {new Date(r.startDate).toLocaleDateString('en-IN', {
                             day: 'numeric',
                             month: 'short',
@@ -548,8 +571,9 @@ export default function OnDutyPage() {
                             year: 'numeric',
                           })}
                         </div>
-                        <div className="mt-0.5 font-semibold text-indigo-700 text-xs">
-                          {r.totalDays} working {r.totalDays === 1 ? 'day' : 'days'}
+                        <div className="mt-0.5 font-semibold text-interactive text-xs">
+                          {r.totalDays} working{' '}
+                          {r.totalDays === 1 ? 'day' : 'days'}
                         </div>
                       </td>
 
@@ -560,12 +584,12 @@ export default function OnDutyPage() {
                           {badge.label}
                         </span>
                         {r.hodNote && (
-                          <div className="mt-1 text-[11px] text-slate-500">
+                          <div className="mt-1 text-[11px] text-muted-foreground">
                             HOD: {r.hodNote}
                           </div>
                         )}
                         {r.finalNote && (
-                          <div className="mt-0.5 text-[11px] font-medium text-emerald-700">
+                          <div className="mt-0.5 text-[11px] font-medium text-positive-ink">
                             Principal: {r.finalNote}
                           </div>
                         )}
@@ -578,7 +602,7 @@ export default function OnDutyPage() {
                               href={r.attachmentUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-interactive hover:text-interactive"
                             >
                               <ExternalLink className="h-3 w-3" />
                               <span>
@@ -586,7 +610,7 @@ export default function OnDutyPage() {
                               </span>
                             </a>
                           ) : (
-                            <span className="text-xs text-slate-400">
+                            <span className="text-xs text-muted-foreground">
                               No order attached
                             </span>
                           )}
@@ -598,7 +622,7 @@ export default function OnDutyPage() {
                                   href={r.attendanceCertificateUrl}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 hover:text-emerald-800"
+                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-positive-ink hover:text-positive-ink"
                                 >
                                   <Check className="h-3 w-3" />
                                   <span>Attendance Proof</span>
@@ -606,7 +630,7 @@ export default function OnDutyPage() {
                               ) : (
                                 <button
                                   onClick={() => openCertModal(r)}
-                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 hover:text-amber-800"
+                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-warning-ink hover:text-warning-ink"
                                 >
                                   <Upload className="h-3 w-3" />
                                   <span>Upload Certificate</span>
@@ -619,12 +643,10 @@ export default function OnDutyPage() {
 
                       <td className="px-4 py-3.5 text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          {canApprove &&
-                            (r.status === 'PENDING' ||
-                              r.status === 'RECOMMENDED') && (
+                          {r.status === reviewableStatus && (
                               <button
                                 onClick={() => openReviewModal(r)}
-                                className="inline-flex items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-700"
+                                className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
                               >
                                 <span>Scrutinize</span>
                               </button>
@@ -632,8 +654,9 @@ export default function OnDutyPage() {
 
                           {r.status === 'PENDING' && (
                             <button
+                              aria-label="Cancel request"
                               onClick={() => handleCancel(r.id)}
-                              className="rounded p-1 text-slate-400 hover:text-rose-600"
+                              className="rounded p-1 text-muted-foreground hover:text-negative-ink"
                               title="Cancel Request"
                             >
                               <X className="h-4 w-4" />
@@ -652,422 +675,501 @@ export default function OnDutyPage() {
 
       {/* Modal 1: Apply for On-Duty */}
       {showApplyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg bg-indigo-100 p-1.5 text-indigo-700">
-                  <Briefcase className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">
-                    Apply for Official On-Duty (OD)
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Sanctions external university & academic duties with
-                    attendance credit.
-                  </p>
-                </div>
+        <WorkflowDialog
+          error={actionError}
+          busy={actionPending}
+          onDismiss={() => setShowApplyModal(false)}
+          className="p-6 sm:max-w-lg"
+        >
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <div className="flex items-center gap-2">
+              <div className="rounded-lg bg-interactive-surface p-1.5 text-interactive">
+                <Briefcase className="h-5 w-5" />
               </div>
-              <button
-                onClick={() => setShowApplyModal(false)}
-                className="text-slate-400 hover:text-slate-600"
+              <div>
+                <DialogTitle className="text-base font-bold">
+                  Apply for Official On-Duty (OD)
+                </DialogTitle>
+                <p className="text-xs text-muted-foreground">
+                  Sanctions external university & academic duties with
+                  attendance credit.
+                </p>
+              </div>
+            </div>
+            <button
+              aria-label="Close"
+              onClick={() => setShowApplyModal(false)}
+              className="text-muted-foreground hover:text-muted-foreground"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <form
+            aria-busy={actionPending}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runAction(() => handleApply(event));
+            }}
+            className="mt-4 space-y-3.5"
+          >
+            <div>
+              <label
+                htmlFor="on-duty-field-1"
+                className="text-xs font-medium text-foreground"
               >
-                <X className="h-5 w-5" />
-              </button>
+                Duty Category *
+              </label>
+              <select
+                id="on-duty-field-1"
+                value={applyForm.category}
+                onChange={(e) =>
+                  setApplyForm({
+                    ...applyForm,
+                    category: e.target.value as OnDutyCategory,
+                  })
+                }
+                className="mt-1 w-full rounded-lg border border-border p-2 text-xs font-medium"
+              >
+                {Object.entries(CATEGORY_MAP).map(([key, cat]) => (
+                  <option key={key} value={key}>
+                    {cat.icon} {cat.label}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <form onSubmit={handleApply} className="mt-4 space-y-3.5">
+            <div>
+              <label
+                htmlFor="on-duty-field-2"
+                className="text-xs font-medium text-foreground"
+              >
+                Subject / Duty Title *
+              </label>
+              <input
+                id="on-duty-field-2"
+                type="text"
+                required
+                placeholder="e.g. VTU Central Valuation - Design of Machine Elements (18ME52)"
+                value={applyForm.title}
+                onChange={(e) =>
+                  setApplyForm({ ...applyForm, title: e.target.value })
+                }
+                className="mt-1 w-full rounded-lg border border-border p-2 text-xs"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="on-duty-field-3"
+                className="text-xs font-medium text-foreground"
+              >
+                Venue / Organization / Center *
+              </label>
+              <input
+                id="on-duty-field-3"
+                type="text"
+                required
+                placeholder="e.g. VTU Regional Evaluation Center, Belagavi"
+                value={applyForm.venue}
+                onChange={(e) =>
+                  setApplyForm({ ...applyForm, venue: e.target.value })
+                }
+                className="mt-1 w-full rounded-lg border border-border p-2 text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-medium text-slate-700">
-                  Duty Category *
+                <label
+                  htmlFor="on-duty-field-4"
+                  className="text-xs font-medium text-foreground"
+                >
+                  Start Date *
                 </label>
-                <select
-                  value={applyForm.category}
+                <input
+                  id="on-duty-field-4"
+                  type="date"
+                  required
+                  value={applyForm.startDate}
+                  onChange={(e) =>
+                    setApplyForm({ ...applyForm, startDate: e.target.value })
+                  }
+                  className="mt-1 w-full rounded-lg border border-border p-2 text-xs"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="on-duty-field-5"
+                  className="text-xs font-medium text-foreground"
+                >
+                  End Date *
+                </label>
+                <input
+                  id="on-duty-field-5"
+                  type="date"
+                  required
+                  value={applyForm.endDate}
+                  onChange={(e) =>
+                    setApplyForm({ ...applyForm, endDate: e.target.value })
+                  }
+                  className="mt-1 w-full rounded-lg border border-border p-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-interactive/25 bg-interactive-surface/50 p-2.5 text-xs text-indigo-900 flex items-center justify-between">
+              <span>Working Days (excluding Sundays):</span>
+              <span className="font-bold text-sm">
+                {liveWorkingDays} {liveWorkingDays === 1 ? 'Day' : 'Days'}
+              </span>
+            </div>
+
+            <div>
+              <label
+                htmlFor="on-duty-field-6"
+                className="text-xs font-medium text-foreground"
+              >
+                Brief Purpose & Syllabus Arrangement Note *
+              </label>
+              <textarea
+                id="on-duty-field-6"
+                rows={2}
+                required
+                placeholder="Explain the purpose of external duty and how missed lectures will be compensated/substituted."
+                value={applyForm.description}
+                onChange={(e) =>
+                  setApplyForm({
+                    ...applyForm,
+                    description: e.target.value,
+                  })
+                }
+                className="mt-1 w-full rounded-lg border border-border p-2 text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="on-duty-field-7"
+                  className="text-xs font-medium text-foreground"
+                >
+                  University Relieving / Order URL
+                </label>
+                <input
+                  id="on-duty-field-7"
+                  type="url"
+                  placeholder="https://example.com/order.pdf"
+                  value={applyForm.attachmentUrl}
                   onChange={(e) =>
                     setApplyForm({
                       ...applyForm,
-                      category: e.target.value as OnDutyCategory,
+                      attachmentUrl: e.target.value,
                     })
                   }
-                  className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs font-medium"
+                  className="mt-1 w-full rounded-lg border border-border p-2 text-xs"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="on-duty-field-8"
+                  className="text-xs font-medium text-foreground"
                 >
-                  {Object.entries(CATEGORY_MAP).map(([key, cat]) => (
-                    <option key={key} value={key}>
-                      {cat.icon} {cat.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-xs font-medium text-slate-700">
-                  Subject / Duty Title *
+                  Attachment Name
                 </label>
                 <input
+                  id="on-duty-field-8"
                   type="text"
-                  required
-                  placeholder="e.g. VTU Central Valuation - Design of Machine Elements (18ME52)"
-                  value={applyForm.title}
-                  onChange={(e) =>
-                    setApplyForm({ ...applyForm, title: e.target.value })
-                  }
-                  className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-medium text-slate-700">
-                  Venue / Organization / Center *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. VTU Regional Evaluation Center, Belagavi"
-                  value={applyForm.venue}
-                  onChange={(e) =>
-                    setApplyForm({ ...applyForm, venue: e.target.value })
-                  }
-                  className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-medium text-slate-700">
-                    Start Date *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={applyForm.startDate}
-                    onChange={(e) =>
-                      setApplyForm({ ...applyForm, startDate: e.target.value })
-                    }
-                    className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-slate-700">
-                    End Date *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={applyForm.endDate}
-                    onChange={(e) =>
-                      setApplyForm({ ...applyForm, endDate: e.target.value })
-                    }
-                    className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-2.5 text-xs text-indigo-900 flex items-center justify-between">
-                <span>Working Days (excluding Sundays):</span>
-                <span className="font-bold text-sm">
-                  {liveWorkingDays} {liveWorkingDays === 1 ? 'Day' : 'Days'}
-                </span>
-              </div>
-
-              <div>
-                <label className="text-xs font-medium text-slate-700">
-                  Brief Purpose & Syllabus Arrangement Note *
-                </label>
-                <textarea
-                  rows={2}
-                  required
-                  placeholder="Explain the purpose of external duty and how missed lectures will be compensated/substituted."
-                  value={applyForm.description}
+                  placeholder="VTU_Valuation_Order.pdf"
+                  value={applyForm.attachmentName}
                   onChange={(e) =>
                     setApplyForm({
                       ...applyForm,
-                      description: e.target.value,
+                      attachmentName: e.target.value,
                     })
                   }
-                  className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"
+                  className="mt-1 w-full rounded-lg border border-border p-2 text-xs"
                 />
               </div>
+            </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-medium text-slate-700">
-                    University Relieving / Order URL
-                  </label>
-                  <input
-                    type="url"
-                    placeholder="https://example.com/order.pdf"
-                    value={applyForm.attachmentUrl}
-                    onChange={(e) =>
-                      setApplyForm({
-                        ...applyForm,
-                        attachmentUrl: e.target.value,
-                      })
-                    }
-                    className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-slate-700">
-                    Attachment Name
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="VTU_Valuation_Order.pdf"
-                    value={applyForm.attachmentName}
-                    onChange={(e) =>
-                      setApplyForm({
-                        ...applyForm,
-                        attachmentName: e.target.value,
-                      })
-                    }
-                    className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setShowApplyModal(false)}
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
-                >
-                  Submit Application
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="flex justify-end gap-2 border-t border-border pt-3">
+              <button
+                type="button"
+                onClick={() => setShowApplyModal(false)}
+                className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={actionPending}
+                className="rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+              >
+                Submit Application
+              </button>
+            </div>
+          </form>
+        </WorkflowDialog>
       )}
 
       {/* Modal 2: Review & Decision Drawer */}
       {showReviewModal && selectedRequest && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Scrutinize On-Duty Application
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {selectedRequest.employee.firstName}{' '}
-                  {selectedRequest.employee.lastName} (
-                  {selectedRequest.employee.department.code})
-                </p>
+        <WorkflowDialog
+          error={actionError}
+          busy={actionPending}
+          onDismiss={() => setShowReviewModal(false)}
+          className="p-6 sm:max-w-lg"
+        >
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <div>
+              <DialogTitle className="text-base font-bold">
+                Scrutinize On-Duty Application
+              </DialogTitle>
+              <p className="text-xs text-muted-foreground">
+                {selectedRequest.employee.firstName}{' '}
+                {selectedRequest.employee.lastName} (
+                {selectedRequest.employee.department.code})
+              </p>
+            </div>
+            <button
+              aria-label="Close"
+              onClick={() => setShowReviewModal(false)}
+              className="text-muted-foreground hover:text-muted-foreground"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <form
+            aria-busy={actionPending}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runAction(() => handleReview(event));
+            }}
+            className="mt-4 space-y-4"
+          >
+            <div className="rounded-lg border border-border bg-muted p-3 text-xs space-y-1.5 text-foreground">
+              <div className="font-semibold text-foreground">
+                {selectedRequest.title}
               </div>
-              <button
-                onClick={() => setShowReviewModal(false)}
-                className="text-slate-400 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div>Venue: {selectedRequest.venue}</div>
+              <div>
+                Duration:{' '}
+                {new Date(selectedRequest.startDate).toLocaleDateString(
+                  'en-IN',
+                  { day: 'numeric', month: 'short' },
+                )}{' '}
+                to{' '}
+                {new Date(selectedRequest.endDate).toLocaleDateString('en-IN', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                })}{' '}
+                ({selectedRequest.totalDays} working days)
+              </div>
+              <div className="text-muted-foreground">
+                {selectedRequest.description}
+              </div>
+              {selectedRequest.attachmentUrl && (
+                <div className="pt-1">
+                  <a
+                    href={selectedRequest.attachmentUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-interactive hover:underline"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    <span>View Attached Order / Letter</span>
+                  </a>
+                </div>
+              )}
             </div>
 
-            <form onSubmit={handleReview} className="mt-4 space-y-4">
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-1.5 text-slate-700">
-                <div className="font-semibold text-slate-900">
-                  {selectedRequest.title}
-                </div>
-                <div>Venue: {selectedRequest.venue}</div>
-                <div>
-                  Duration:{' '}
-                  {new Date(selectedRequest.startDate).toLocaleDateString(
-                    'en-IN',
-                    { day: 'numeric', month: 'short' },
-                  )}{' '}
-                  to{' '}
-                  {new Date(selectedRequest.endDate).toLocaleDateString('en-IN', {
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric',
-                  })}{' '}
-                  ({selectedRequest.totalDays} working days)
-                </div>
-                <div className="text-slate-600">
-                  {selectedRequest.description}
-                </div>
-                {selectedRequest.attachmentUrl && (
-                  <div className="pt-1">
-                    <a
-                      href={selectedRequest.attachmentUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline"
-                    >
-                      <ExternalLink className="h-3 w-3" />
-                      <span>View Attached Order / Letter</span>
-                    </a>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <label className="text-xs font-medium text-slate-700">
-                  Decision *
-                </label>
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  <label
-                    className={`flex cursor-pointer items-center justify-center rounded-lg border p-2 text-xs font-semibold ${
-                      reviewForm.decision === 'RECOMMEND'
-                        ? 'border-blue-600 bg-blue-50 text-blue-700'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="decision"
-                      value="RECOMMEND"
-                      checked={reviewForm.decision === 'RECOMMEND'}
-                      onChange={() =>
-                        setReviewForm({ ...reviewForm, decision: 'RECOMMEND' })
-                      }
-                      className="sr-only"
-                    />
-                    <span>Recommend (HOD)</span>
-                  </label>
-
-                  <label
-                    className={`flex cursor-pointer items-center justify-center rounded-lg border p-2 text-xs font-semibold ${
-                      reviewForm.decision === 'APPROVE'
-                        ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="decision"
-                      value="APPROVE"
-                      checked={reviewForm.decision === 'APPROVE'}
-                      onChange={() =>
-                        setReviewForm({ ...reviewForm, decision: 'APPROVE' })
-                      }
-                      className="sr-only"
-                    />
-                    <span>Approve & Credit</span>
-                  </label>
-
-                  <label
-                    className={`flex cursor-pointer items-center justify-center rounded-lg border p-2 text-xs font-semibold ${
-                      reviewForm.decision === 'REJECT'
-                        ? 'border-rose-600 bg-rose-50 text-rose-700'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="decision"
-                      value="REJECT"
-                      checked={reviewForm.decision === 'REJECT'}
-                      onChange={() =>
-                        setReviewForm({ ...reviewForm, decision: 'REJECT' })
-                      }
-                      className="sr-only"
-                    />
-                    <span>Reject</span>
-                  </label>
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-medium text-slate-700">
-                  Reviewer Remarks / Condition Note
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="e.g. Syllabus status verified. Recommended for sanction."
-                  value={reviewForm.note}
-                  onChange={(e) =>
-                    setReviewForm({ ...reviewForm, note: e.target.value })
-                  }
-                  className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setShowReviewModal(false)}
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700"
+            <div>
+              <label className="text-xs font-medium text-foreground">
+                Decision *
+              </label>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                <label
+                  htmlFor="on-duty-field-9"
+                  className={`flex cursor-pointer items-center justify-center rounded-lg border p-2 text-xs font-semibold ${
+                    reviewForm.decision === 'RECOMMEND'
+                      ? 'border-blue-600 bg-interactive-surface text-interactive'
+                      : 'border-border text-muted-foreground hover:bg-muted'
+                  }`}
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                  <input
+                    type="radio"
+                    name="decision"
+                    value="RECOMMEND"
+                    checked={reviewForm.decision === 'RECOMMEND'}
+                    onChange={() =>
+                      setReviewForm({ ...reviewForm, decision: 'RECOMMEND' })
+                    }
+                    className="sr-only"
+                  />
+                  <span>Recommend (HOD)</span>
+                </label>
+
+                <label
+                  htmlFor="on-duty-field-10"
+                  className={`flex cursor-pointer items-center justify-center rounded-lg border p-2 text-xs font-semibold ${
+                    reviewForm.decision === 'APPROVE'
+                      ? 'border-emerald-600 bg-positive-surface text-positive-ink'
+                      : 'border-border text-muted-foreground hover:bg-muted'
+                  }`}
                 >
-                  Submit Decision
-                </button>
+                  <input
+                    id="on-duty-field-9"
+                    type="radio"
+                    name="decision"
+                    value="APPROVE"
+                    checked={reviewForm.decision === 'APPROVE'}
+                    onChange={() =>
+                      setReviewForm({ ...reviewForm, decision: 'APPROVE' })
+                    }
+                    className="sr-only"
+                  />
+                  <span>Approve & Credit</span>
+                </label>
+
+                <label
+                  className={`flex cursor-pointer items-center justify-center rounded-lg border p-2 text-xs font-semibold ${
+                    reviewForm.decision === 'REJECT'
+                      ? 'border-rose-600 bg-negative-surface text-negative-ink'
+                      : 'border-border text-muted-foreground hover:bg-muted'
+                  }`}
+                >
+                  <input
+                    id="on-duty-field-10"
+                    type="radio"
+                    name="decision"
+                    value="REJECT"
+                    checked={reviewForm.decision === 'REJECT'}
+                    onChange={() =>
+                      setReviewForm({ ...reviewForm, decision: 'REJECT' })
+                    }
+                    className="sr-only"
+                  />
+                  <span>Reject</span>
+                </label>
               </div>
-            </form>
-          </div>
-        </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="on-duty-field-11"
+                className="text-xs font-medium text-foreground"
+              >
+                Reviewer Remarks / Condition Note
+              </label>
+              <textarea
+                id="on-duty-field-11"
+                rows={2}
+                placeholder="e.g. Syllabus status verified. Recommended for sanction."
+                value={reviewForm.note}
+                onChange={(e) =>
+                  setReviewForm({ ...reviewForm, note: e.target.value })
+                }
+                className="mt-1 w-full rounded-lg border border-border p-2 text-xs"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-border pt-3">
+              <button
+                type="button"
+                onClick={() => setShowReviewModal(false)}
+                className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={actionPending}
+                className="rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+              >
+                Submit Decision
+              </button>
+            </div>
+          </form>
+        </WorkflowDialog>
       )}
 
       {/* Modal 3: Upload Certificate */}
       {showCertModal && selectedRequest && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-bold text-slate-900">
-                Submit Attendance Proof Certificate
-              </h3>
-              <button
-                onClick={() => setShowCertModal(false)}
-                className="text-slate-400 hover:text-slate-600"
+        <WorkflowDialog
+          error={actionError}
+          busy={actionPending}
+          onDismiss={() => setShowCertModal(false)}
+          className="p-6 sm:max-w-md"
+        >
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <DialogTitle className="text-base font-bold">
+              Submit Attendance Proof Certificate
+            </DialogTitle>
+            <button
+              aria-label="Close"
+              onClick={() => setShowCertModal(false)}
+              className="text-muted-foreground hover:text-muted-foreground"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <form
+            aria-busy={actionPending}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runAction(() => handleSaveCert(event));
+            }}
+            className="mt-4 space-y-3"
+          >
+            <p className="text-xs text-muted-foreground">
+              Please provide the link to the official certificate of attendance
+              issued by the university evaluation center or host institution.
+            </p>
+            <div>
+              <label
+                htmlFor="on-duty-field-12"
+                className="text-xs font-medium text-foreground"
               >
-                <X className="h-5 w-5" />
-              </button>
+                Certificate Document URL *
+              </label>
+              <input
+                id="on-duty-field-12"
+                type="url"
+                required
+                placeholder="https://example.com/attendance-certificate.pdf"
+                value={certForm.attendanceCertificateUrl}
+                onChange={(e) =>
+                  setCertForm({
+                    ...certForm,
+                    attendanceCertificateUrl: e.target.value,
+                  })
+                }
+                className="mt-1 w-full rounded-lg border border-border p-2 text-xs"
+              />
             </div>
 
-            <form onSubmit={handleSaveCert} className="mt-4 space-y-3">
-              <p className="text-xs text-slate-600">
-                Please provide the link to the official certificate of
-                attendance issued by the university evaluation center or host
-                institution.
-              </p>
-              <div>
-                <label className="text-xs font-medium text-slate-700">
-                  Certificate Document URL *
-                </label>
-                <input
-                  type="url"
-                  required
-                  placeholder="https://example.com/attendance-certificate.pdf"
-                  value={certForm.attendanceCertificateUrl}
-                  onChange={(e) =>
-                    setCertForm({
-                      ...certForm,
-                      attendanceCertificateUrl: e.target.value,
-                    })
-                  }
-                  className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setShowCertModal(false)}
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                >
-                  Save Certificate
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="flex justify-end gap-2 border-t border-border pt-3">
+              <button
+                type="button"
+                onClick={() => setShowCertModal(false)}
+                className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={actionPending}
+                className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+              >
+                Save Certificate
+              </button>
+            </div>
+          </form>
+        </WorkflowDialog>
       )}
     </div>
   );

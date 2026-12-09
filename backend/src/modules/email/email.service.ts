@@ -1,5 +1,29 @@
 import { Resend } from 'resend';
 
+const entities: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (character) => entities[character]);
+
+function notificationUrl(
+  link: string | undefined,
+  appOrigin: string | undefined,
+) {
+  if (!link || !appOrigin) return;
+  const origin = URL.parse(appOrigin);
+  if (origin?.protocol !== 'https:' || origin.username || origin.password)
+    return;
+  const url = URL.parse(link, origin.origin);
+  if (url?.origin !== origin.origin || url.username || url.password) return;
+  return url.href;
+}
+
 export interface EmailMessage {
   to: string | string[];
   subject: string;
@@ -27,6 +51,7 @@ export interface EmailService {
 export function createEmailService(
   apiKey?: string,
   defaultFrom?: string,
+  appOrigin?: string,
 ): EmailService {
   const client = apiKey ? new Resend(apiKey) : null;
   const fromAddress = defaultFrom || 'CampusHR JCET <onboarding@resend.dev>';
@@ -149,10 +174,11 @@ Jain College of Engineering & Technology — CampusHR`;
       link?: string,
     ) {
       const subject = `CampusHR Alert: ${title}`;
-      const actionHtml = link
-        ? `<div style="margin: 24px 0;"><a href="${link}" style="background-color: #1d4ed8; color: #ffffff; padding: 10px 18px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 14px; display: inline-block;">Open in CampusHR</a></div>`
+      const action = notificationUrl(link, appOrigin);
+      const actionHtml = action
+        ? `<div style="margin: 24px 0;"><a href="${escapeHtml(action)}" style="background-color: #1d4ed8; color: #ffffff; padding: 10px 18px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 14px; display: inline-block;">Open in CampusHR</a></div>`
         : '';
-      const actionText = link ? `\n\nLink: ${link}` : '';
+      const actionText = action ? `\n\nLink: ${action}` : '';
 
       const html = `<!DOCTYPE html>
 <html>
@@ -172,10 +198,10 @@ Jain College of Engineering & Technology — CampusHR`;
   <div class="container">
     <div class="header">
       <div class="badge">CampusHR — Notification</div>
-      <h1 class="title">${title}</h1>
+      <h1 class="title">${escapeHtml(title)}</h1>
     </div>
     <div class="content">
-      ${body}
+      ${escapeHtml(body)}
     </div>
     ${actionHtml}
     <div class="footer">
