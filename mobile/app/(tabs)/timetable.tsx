@@ -631,16 +631,16 @@ export default function TimetableScreen() {
 const styles = StyleSheet.create({
   content: { gap: 16, paddingBottom: 40 },
   refreshButton: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     paddingHorizontal: 0,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 8,
   },
   navButton: {
-    width: 34,
-    height: 34,
+    width: 44,
+    height: 44,
     paddingHorizontal: 0,
     alignItems: 'center',
     justifyContent: 'center',
@@ -707,7 +707,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: '#F5F5F7',
     alignItems: 'center',
+    justifyContent: 'center',
     minWidth: 48,
+    minHeight: 44,
   },
   selectedDay: {
     backgroundColor: '#0F172A',
