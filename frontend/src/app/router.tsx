@@ -97,6 +97,10 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: '/helpdesk',
+        lazy: page(() => import('@/features/helpdesk/pages/HelpdeskPage')),
+      },
+      {
         path: '/settings',
         lazy: page(() => import('@/features/settings/pages/SettingsPage')),
       },

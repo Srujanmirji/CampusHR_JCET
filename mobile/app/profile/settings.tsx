@@ -175,9 +175,15 @@ export default function Settings() {
         </Text>
         <View style={styles.group}>
           <ProfileListRow
-            label="Help & support"
-            detail="JCET college office"
+            label="HR Helpdesk tickets"
+            detail="Raise and track support requests"
             icon="help"
+            onPress={() => router.push('/helpdesk')}
+          />
+          <ProfileListRow
+            label="College office contacts"
+            detail="Phone & email directory"
+            icon="phone"
             pressRef={supportRef}
             last
             onPress={() => setSupport(true)}

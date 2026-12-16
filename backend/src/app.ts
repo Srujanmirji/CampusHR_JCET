@@ -79,6 +79,9 @@ import { createOnDutyRouter } from './modules/on-duty/on-duty.routes.js';
 import { createAcademicRecordsRepository } from './modules/academic-records/academic-records.repository.js';
 import { createAcademicRecordsRouter } from './modules/academic-records/academic-records.routes.js';
 import { createAcademicRecordsService } from './modules/academic-records/academic-records.service.js';
+import { createHelpdeskRepository } from './modules/helpdesk/helpdesk.repository.js';
+import { createHelpdeskRouter } from './modules/helpdesk/helpdesk.routes.js';
+import { createHelpdeskService } from './modules/helpdesk/helpdesk.service.js';
 import { createAcademicCalendarRepository } from './modules/academic-calendar/academic-calendar.repository.js';
 import { createAcademicCalendarService } from './modules/academic-calendar/academic-calendar.service.js';
 import {
@@ -114,6 +117,7 @@ export const REGISTERED_SPA_ROUTES = new Set([
   '/onboarding',
   '/reports',
   '/notifications',
+  '/helpdesk',
   '/settings',
 ]);
 
@@ -410,6 +414,16 @@ export function createApp(
   app.use(
     '/api/v1/restricted-holidays',
     createRestrictedHolidaysRouter(auth, academicCalendarService),
+  );
+  app.use(
+    '/api/v1/helpdesk',
+    createHelpdeskRouter(
+      auth,
+      createHelpdeskService(
+        createHelpdeskRepository(prisma),
+        notifications.notifier,
+      ),
+    ),
   );
   if (env.NODE_ENV === 'production' && existsSync(webDir)) {
     app.use(express.static(webDir, { index: false, maxAge: '1h' }));

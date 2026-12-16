@@ -76,6 +76,9 @@ model User {
   passwordResets           PasswordResetChallenge[]
   sessions                 RefreshSession[]
   pushDevices              PushDevice[]
+  helpdeskTicketsCreated   HelpdeskTicket[]         @relation("HelpdeskTicketCreatedBy")
+  helpdeskTicketsAssigned  HelpdeskTicket[]         @relation("HelpdeskTicketAssignedTo")
+  helpdeskComments         HelpdeskComment[]        @relation("HelpdeskCommentAuthor")
 
   @@map("users")
 }
@@ -1307,4 +1310,79 @@ model Publication {
 
   @@index([employeeId])
   @@map("employee_publications")
+}
+
+// ----------------------------------------------------
+// Employee Helpdesk Module (Phase 6)
+// ----------------------------------------------------
+
+enum HelpdeskCategory {
+  HR
+  ATTENDANCE
+  IT
+  ID_CARD
+  DOCUMENT
+  OTHER
+
+  @@map("helpdesk_category")
+}
+
+enum HelpdeskPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+
+  @@map("helpdesk_priority")
+}
+
+enum HelpdeskStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+
+  @@map("helpdesk_status")
+}
+
+model HelpdeskTicket {
+  id             String            @id @default(uuid()) @db.Uuid
+  ticketNumber   String            @unique @map("ticket_number")
+  subject        String
+  description    String            @db.Text
+  category       HelpdeskCategory  @default(HR)
+  priority       HelpdeskPriority  @default(NORMAL)
+  status         HelpdeskStatus    @default(OPEN)
+  createdById    String            @map("created_by_id") @db.Uuid
+  createdBy      User              @relation("HelpdeskTicketCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  assignedToId   String?           @map("assigned_to_id") @db.Uuid
+  assignedTo     User?             @relation("HelpdeskTicketAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+  resolutionNote String?           @map("resolution_note") @db.Text
+  resolvedAt     DateTime?         @map("resolved_at")
+  closedAt       DateTime?         @map("closed_at")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+  comments       HelpdeskComment[]
+
+  @@index([createdById])
+  @@index([assignedToId])
+  @@index([status])
+  @@index([category])
+  @@index([createdAt])
+  @@map("helpdesk_tickets")
+}
+
+model HelpdeskComment {
+  id         String         @id @default(uuid()) @db.Uuid
+  ticketId   String         @map("ticket_id") @db.Uuid
+  ticket     HelpdeskTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId   String         @map("author_id") @db.Uuid
+  author     User           @relation("HelpdeskCommentAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  body       String         @db.Text
+  isInternal Boolean        @default(false) @map("is_internal")
+  createdAt  DateTime       @default(now()) @map("created_at")
+
+  @@index([ticketId])
+  @@index([authorId])
+  @@map("helpdesk_comments")
 }

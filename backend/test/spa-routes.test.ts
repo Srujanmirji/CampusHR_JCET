@@ -14,6 +14,7 @@ test('SPA fallback allows registered workspace routes and rejects unknown paths 
     '/employees',
     '/leave',
     '/reports',
+    '/helpdesk',
     '/settings',
   ]) {
     assert.equal(isRegisteredSpaRoute(route), true, `Expected ${route} to match`);
@@ -34,5 +35,5 @@ test('SPA fallback allows registered workspace routes and rejects unknown paths 
     );
   }
 
-  assert.equal(REGISTERED_SPA_ROUTES.size, 20);
+  assert.equal(REGISTERED_SPA_ROUTES.size, 21);
 });
