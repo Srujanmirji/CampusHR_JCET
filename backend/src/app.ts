@@ -16,6 +16,7 @@ import { createAuthService } from './modules/auth/auth.service.js';
 import { createAttendanceRepository } from './modules/attendance/attendance.repository.js';
 import { createAttendanceRouter } from './modules/attendance/attendance.routes.js';
 import { createAttendanceService } from './modules/attendance/attendance.service.js';
+import { createEsslAdmsRouter } from './modules/attendance/essl-adms.routes.js';
 import { createDepartmentRepository } from './modules/departments/department.repository.js';
 import {
   createDepartmentRouter,
@@ -234,16 +235,17 @@ export function createApp(
       prisma,
     ),
   );
+  const attendanceService = createAttendanceService(
+    createAttendanceRepository(prisma),
+    notifications.notifier,
+  );
   app.use(
     '/api/v1/attendance',
-    createAttendanceRouter(
-      auth,
-      createAttendanceService(
-        createAttendanceRepository(prisma),
-        notifications.notifier,
-      ),
-      env.BIOMETRIC_SYNC_SECRET,
-    ),
+    createAttendanceRouter(auth, attendanceService, env.BIOMETRIC_SYNC_SECRET),
+  );
+  app.use(
+    '/iclock',
+    createEsslAdmsRouter(attendanceService, prisma, env.ESSL_ALLOWED_SNS),
   );
   const documentsRepo = createDocumentsRepository(prisma);
   app.use(
