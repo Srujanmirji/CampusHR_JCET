@@ -944,6 +944,7 @@ export default function AttendanceTab() {
                       <Pressable
                         key={issue}
                         accessibilityRole="button"
+                        accessibilityLabel={`Issue: ${issue}`}
                         accessibilityState={{
                           selected: correctionIssue === issue,
                           disabled: !!pending || correctionBlocked,
@@ -1174,16 +1175,16 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   refreshButton: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     paddingHorizontal: 0,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 8,
   },
   monthNavButton: {
-    width: 34,
-    height: 34,
+    width: 44,
+    height: 44,
     paddingHorizontal: 0,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1376,6 +1377,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   option: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 8,

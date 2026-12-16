@@ -55,9 +55,9 @@ API owner: Zeeshan (Attendance).
 
 ## For every screen
 
-- [ ] Loading, empty and error states
-- [ ] 44pt tap targets, labels on every control, large text works
-- [ ] Status shown in words, not colour alone
+- [x] Loading, empty and error states
+- [x] 44pt tap targets, labels on every control, large text works
+- [x] Status shown in words, not colour alone
 
 ## Done means
 
