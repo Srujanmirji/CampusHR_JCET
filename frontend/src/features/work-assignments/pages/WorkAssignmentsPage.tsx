@@ -1,5 +1,11 @@
 import { usePendingAction } from '@/lib/usePendingAction';
+import { MetricCard } from '@/components/shared/MetricCard';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { PageTransition } from '@/components/shared/PageTransition';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { WorkflowDialog } from '@/components/shared/WorkflowDialog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { DialogTitle } from '@/components/ui/dialog';
 import { useState } from 'react';
 import {
@@ -8,14 +14,10 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import {
-  ClipboardCheck,
   Plus,
   Clock,
-  CheckCircle2,
-  AlertCircle,
   FileText,
   User,
-  ShieldAlert,
   Send,
   Eye,
   Check,
@@ -213,337 +215,293 @@ export default function WorkAssignmentsPage() {
   };
 
   return (
-    <div className="space-y-6 p-6">
-      {/* Top Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b pb-5">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg dark:bg-indigo-950/40 dark:text-indigo-400">
-              <ClipboardCheck className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                Official Work & Task Delegation
-              </h1>
-              <p className="text-sm text-muted-foreground dark:text-muted-foreground">
-                Institutional task assignments, real-time alerts, proof
-                submissions & HOD/Principal review
-              </p>
-            </div>
-          </div>
-        </div>
+    <PageTransition>
+      <div className="space-y-6">
+        <PageHeader
+          title="Official Work & Task Delegation"
+          description="Institutional task assignments, proof submissions, and HOD/Principal review."
+          action={
+            canAssign ? (
+              <Button onClick={() => setShowAssignModal(true)}>
+                <Plus className="size-4" />
+                Assign Work
+              </Button>
+            ) : undefined
+          }
+        />
 
-        <div className="flex items-center gap-2">
+        {/* Alerts */}
+        {actionSuccess && (
+          <div
+            role="status"
+            className="rounded-lg border bg-card p-3.5 text-sm text-foreground"
+          >
+            {actionSuccess}
+          </div>
+        )}
+        {actionError && (
+          <div
+            role="alert"
+            className="rounded-lg border border-destructive/40 bg-destructive/5 p-3.5 text-sm text-destructive"
+          >
+            {actionError}
+          </div>
+        )}
+
+        {/* Metrics Row */}
+        <section
+          aria-label="Work assignment summary"
+          className="grid grid-cols-2 gap-4 md:grid-cols-4"
+        >
+          <MetricCard
+            label="Assigned / New"
+            value={metrics?.assigned ?? '—'}
+            detail="Awaiting start"
+          />
+          <MetricCard
+            label="In Progress"
+            value={metrics?.inProgress ?? '—'}
+            detail="Currently being worked on"
+          />
+          <MetricCard
+            label="Submitted for Review"
+            value={metrics?.submitted ?? '—'}
+            detail="Ready for sign-off"
+          />
+          <MetricCard
+            label="Completed"
+            value={metrics?.completed ?? '—'}
+            detail="Approved & archived"
+          />
+        </section>
+
+        {/* View Switcher Tabs */}
+        <div className="flex border-b border-border">
+          <button
+            type="button"
+            onClick={() => setActiveView('assigned-to-me')}
+            className={`border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
+              activeView === 'assigned-to-me'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            My Assigned Work
+          </button>
+
           {canAssign && (
             <button
-              onClick={() => setShowAssignModal(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
+              type="button"
+              onClick={() => setActiveView('assigned-by-me')}
+              className={`border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
+                activeView === 'assigned-by-me'
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              }`}
             >
-              <Plus className="w-4 h-4" />
-              Assign Work
+              Work Delegated by Me
             </button>
           )}
         </div>
-      </div>
 
-      {/* Alerts */}
-      {actionSuccess && (
-        <div className="p-4 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-2 text-sm">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-          <span>{actionSuccess}</span>
-        </div>
-      )}
-      {actionError && (
-        <div className="p-4 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 flex items-center gap-2 text-sm">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-          <span>{actionError}</span>
-        </div>
-      )}
-
-      {/* Metrics Row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-slate-800 border rounded-xl p-4 shadow-sm">
-          <div className="text-xs font-semibold text-muted-foreground uppercase">
-            Assigned / New
-          </div>
-          <div className="text-2xl font-bold text-blue-600 mt-1">
-            {metrics?.assigned ?? '—'}
-          </div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            Awaiting start
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-800 border rounded-xl p-4 shadow-sm">
-          <div className="text-xs font-semibold text-muted-foreground uppercase">
-            In Progress
-          </div>
-          <div className="text-2xl font-bold text-amber-600 mt-1">
-            {metrics?.inProgress ?? '—'}
-          </div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            Currently being worked on
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-800 border rounded-xl p-4 shadow-sm">
-          <div className="text-xs font-semibold text-muted-foreground uppercase">
-            Submitted for Review
-          </div>
-          <div className="text-2xl font-bold text-purple-600 mt-1">
-            {metrics?.submitted ?? '—'}
-          </div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            Ready for sign-off
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-800 border rounded-xl p-4 shadow-sm">
-          <div className="text-xs font-semibold text-muted-foreground uppercase">
-            Completed
-          </div>
-          <div className="text-2xl font-bold text-emerald-600 mt-1">
-            {metrics?.completed ?? '—'}
-          </div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            Approved & archived
-          </div>
-        </div>
-      </div>
-
-      {/* View Switcher Tabs */}
-      <div className="flex border-b border-slate-200 dark:border-slate-700">
-        <button
-          onClick={() => setActiveView('assigned-to-me')}
-          className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
-            activeView === 'assigned-to-me'
-              ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-              : 'border-transparent text-muted-foreground hover:text-slate-700 dark:hover:text-slate-300'
-          }`}
-        >
-          My Assigned Work
-        </button>
-
-        {canAssign && (
-          <button
-            onClick={() => setActiveView('assigned-by-me')}
-            className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
-              activeView === 'assigned-by-me'
-                ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-                : 'border-transparent text-muted-foreground hover:text-slate-700 dark:hover:text-slate-300'
-            }`}
+        {work.isError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-2 text-sm text-destructive"
           >
-            Work Delegated by Me
-          </button>
-        )}
-      </div>
-
-      {work.isError && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
-          <p>
-            {work.data
-              ? 'Showing previously loaded assignments. Refresh failed.'
-              : 'Assignments could not be loaded.'}
-          </p>
-          <button
-            type="button"
-            className="min-h-11 underline"
-            onClick={() => void work.refetch()}
-          >
-            Retry assignments
-          </button>
-        </div>
-      )}
-      {/* Task Cards List */}
-      {work.isPending ? (
-        <div
-          role="status"
-          className="p-12 text-center text-muted-foreground text-sm"
-        >
-          Loading assigned tasks...
-        </div>
-      ) : !work.data ? null : assignments.length === 0 ? (
-        <div className="p-12 text-center border rounded-xl bg-white dark:bg-slate-800 text-muted-foreground">
-          <ClipboardCheck className="w-10 h-10 mx-auto text-slate-300 mb-2" />
-          <p className="text-base font-semibold text-slate-700 dark:text-slate-200">
-            No work assignments found
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            {activeView === 'assigned-to-me'
-              ? 'You have no pending tasks assigned at this moment.'
-              : 'You have not delegated any tasks yet. Click "Assign Work" above.'}
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {assignments.map((task) => (
-            <div
-              key={task.id}
-              className="bg-white dark:bg-slate-800 border rounded-xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+            <p>
+              {work.data
+                ? 'Showing previously loaded assignments. Refresh failed.'
+                : 'Assignments could not be loaded.'}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void work.refetch()}
             >
-              <div className="space-y-1.5 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                    {task.category.replace('_', ' ')}
-                  </span>
+              Retry assignments
+            </Button>
+          </div>
+        )}
+        {/* Task Cards List */}
+        {work.isPending ? (
+          <div
+            role="status"
+            className="p-12 text-center text-sm text-muted-foreground"
+          >
+            Loading assigned tasks...
+          </div>
+        ) : !work.data ? null : assignments.length === 0 ? (
+          <div className="rounded-xl border bg-card p-12 text-center text-muted-foreground">
+            <p className="text-base font-semibold text-foreground">
+              No work assignments found
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {activeView === 'assigned-to-me'
+                ? 'You have no pending tasks assigned at this moment.'
+                : 'You have not delegated any tasks yet. Click "Assign Work" above.'}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {assignments.map((task) => (
+              <div
+                key={task.id}
+                className="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 transition-colors hover:bg-muted/20 md:flex-row md:items-center"
+              >
+                <div className="flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="secondary" className="text-xs font-normal">
+                      {task.category.replace('_', ' ')}
+                    </Badge>
 
-                  {task.priority === 'URGENT' && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 rounded-full">
-                      <ShieldAlert className="w-3 h-3" /> Urgent
-                    </span>
-                  )}
-                  {task.priority === 'HIGH' && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full">
-                      High Priority
-                    </span>
-                  )}
-
-                  {task.status === 'ASSIGNED' && (
-                    <span className="text-[11px] font-medium text-blue-600 bg-blue-50 dark:bg-blue-950/40 px-2.5 py-0.5 rounded-full">
-                      Assigned
-                    </span>
-                  )}
-                  {task.status === 'IN_PROGRESS' && (
-                    <span className="text-[11px] font-medium text-amber-600 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-0.5 rounded-full">
-                      In Progress
-                    </span>
-                  )}
-                  {task.status === 'SUBMITTED' && (
-                    <span className="text-[11px] font-medium text-purple-600 bg-purple-50 dark:bg-purple-950/40 px-2.5 py-0.5 rounded-full">
-                      Submitted for Review
-                    </span>
-                  )}
-                  {task.status === 'COMPLETED' && (
-                    <span className="text-[11px] font-medium text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 rounded-full">
-                      Completed & Approved
-                    </span>
-                  )}
-                </div>
-
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  {task.title}
-                </h3>
-
-                <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
-                  {task.description}
-                </p>
-
-                <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground pt-1">
-                  <div className="flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                    <span>
-                      Due: {new Date(task.dueDate).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <User className="w-3.5 h-3.5 text-muted-foreground" />
-                    {activeView === 'assigned-by-me' ? (
-                      <span>
-                        Assigned to:{' '}
-                        <strong>
-                          {task.assignedTo?.firstName}{' '}
-                          {task.assignedTo?.lastName} (
-                          {task.assignedTo?.employeeCode})
-                        </strong>
-                      </span>
-                    ) : (
-                      <span>
-                        Assigned by:{' '}
-                        <strong>
-                          {task.assignedBy?.employee
-                            ? `${task.assignedBy.employee.firstName} ${task.assignedBy.employee.lastName}`
-                            : task.assignedBy?.email}
-                        </strong>
-                      </span>
+                    {task.priority === 'URGENT' && (
+                      <StatusBadge status="Overloaded" label="Urgent" />
                     )}
-                  </div>
-
-                  {task.attachmentUrl && (
-                    <a
-                      href={task.attachmentUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-indigo-600 hover:underline flex items-center gap-1 font-medium"
-                    >
-                      <FileText className="w-3.5 h-3.5" />
-                      Attachment
-                    </a>
-                  )}
-                </div>
-
-                {task.submissionNotes && (
-                  <div className="p-2.5 bg-slate-50 dark:bg-slate-900/40 border rounded text-xs mt-2 text-slate-700 dark:text-slate-300">
-                    <strong>Submission Note:</strong> {task.submissionNotes}
-                    {task.submissionAttachmentUrl && (
-                      <div className="mt-1">
-                        <a
-                          href={task.submissionAttachmentUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-indigo-600 hover:underline font-medium"
-                        >
-                          View Submitted Proof / Document ↗
-                        </a>
-                      </div>
+                    {task.priority === 'HIGH' && (
+                      <StatusBadge status="Pending" label="High Priority" />
                     )}
-                  </div>
-                )}
 
-                {task.reviewFeedback && (
-                  <div className="p-2.5 bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900 rounded text-xs mt-1 text-purple-900 dark:text-purple-200">
-                    <strong>Reviewer Feedback:</strong> {task.reviewFeedback}
-                  </div>
-                )}
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center gap-2 shrink-0">
-                {/* Faculty Actions */}
-                {activeView === 'assigned-to-me' && (
-                  <>
                     {task.status === 'ASSIGNED' && (
-                      <button
-                        onClick={() => handleStartWork(task.id)}
-                        className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-600 hover:bg-amber-700 text-white"
-                      >
-                        Start Work
-                      </button>
+                      <StatusBadge status="Normal" label="Assigned" />
                     )}
                     {task.status === 'IN_PROGRESS' && (
-                      <button
+                      <StatusBadge status="Pending" label="In Progress" />
+                    )}
+                    {task.status === 'SUBMITTED' && (
+                      <StatusBadge status="Pending" label="Submitted for Review" />
+                    )}
+                    {task.status === 'COMPLETED' && (
+                      <StatusBadge status="Approved" label="Completed" />
+                    )}
+                  </div>
+
+                  <h3 className="text-base font-semibold text-foreground">
+                    {task.title}
+                  </h3>
+
+                  <p className="line-clamp-2 text-xs text-muted-foreground">
+                    {task.description}
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-muted-foreground">
+                    <div className="flex items-center gap-1 tabular-nums">
+                      <Clock className="size-3.5" />
+                      <span>
+                        Due: {new Date(task.dueDate).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <User className="size-3.5" />
+                      {activeView === 'assigned-by-me' ? (
+                        <span>
+                          Assigned to:{' '}
+                          <strong className="text-foreground">
+                            {task.assignedTo?.firstName}{' '}
+                            {task.assignedTo?.lastName} (
+                            {task.assignedTo?.employeeCode})
+                          </strong>
+                        </span>
+                      ) : (
+                        <span>
+                          Assigned by:{' '}
+                          <strong className="text-foreground">
+                            {task.assignedBy?.employee
+                              ? `${task.assignedBy.employee.firstName} ${task.assignedBy.employee.lastName}`
+                              : task.assignedBy?.email}
+                          </strong>
+                        </span>
+                      )}
+                    </div>
+
+                    {task.attachmentUrl && (
+                      <a
+                        href={task.attachmentUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-1 font-medium text-primary hover:underline"
+                      >
+                        <FileText className="size-3.5" />
+                        Attachment
+                      </a>
+                    )}
+                  </div>
+
+                  {task.submissionNotes && (
+                    <div className="mt-2 rounded border bg-muted/30 p-2.5 text-xs text-foreground">
+                      <strong>Submission Note:</strong> {task.submissionNotes}
+                      {task.submissionAttachmentUrl && (
+                        <div className="mt-1">
+                          <a
+                            href={task.submissionAttachmentUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-medium text-primary hover:underline"
+                          >
+                            View Submitted Proof / Document ↗
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {task.reviewFeedback && (
+                    <div className="mt-1 rounded border bg-muted/40 p-2.5 text-xs text-foreground">
+                      <strong>Reviewer Feedback:</strong> {task.reviewFeedback}
+                    </div>
+                  )}
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex shrink-0 items-center gap-2">
+                  {/* Faculty Actions */}
+                  {activeView === 'assigned-to-me' && (
+                    <>
+                      {task.status === 'ASSIGNED' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleStartWork(task.id)}
+                        >
+                          Start Work
+                        </Button>
+                      )}
+                      {task.status === 'IN_PROGRESS' && (
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setSelectedTask(task);
+                            setShowSubmitModal(true);
+                          }}
+                        >
+                          <Send className="size-3.5" />
+                          Submit Work
+                        </Button>
+                      )}
+                    </>
+                  )}
+
+                  {/* Assigner Actions */}
+                  {activeView === 'assigned-by-me' &&
+                    task.status === 'SUBMITTED' && (
+                      <Button
+                        size="sm"
                         onClick={() => {
                           setSelectedTask(task);
-                          setShowSubmitModal(true);
+                          setShowReviewModal(true);
                         }}
-                        className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white inline-flex items-center gap-1"
                       >
-                        <Send className="w-3.5 h-3.5" />
-                        Submit Work
-                      </button>
+                        <Eye className="size-3.5" />
+                        Review Submission
+                      </Button>
                     )}
-                  </>
-                )}
-
-                {/* Assigner Actions */}
-                {activeView === 'assigned-by-me' &&
-                  task.status === 'SUBMITTED' && (
-                    <button
-                      onClick={() => {
-                        setSelectedTask(task);
-                        setShowReviewModal(true);
-                      }}
-                      className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-purple-600 hover:bg-purple-700 text-white inline-flex items-center gap-1"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      Review Submission
-                    </button>
-                  )}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
 
       {/* Assign Work Modal */}
       {showAssignModal && (
@@ -553,8 +511,7 @@ export default function WorkAssignmentsPage() {
           onDismiss={() => setShowAssignModal(false)}
           className="p-6 sm:max-w-xl"
         >
-          <DialogTitle className="text-lg font-bold flex items-center gap-2">
-            <ClipboardCheck className="w-5 h-5 text-indigo-600" />
+          <DialogTitle className="text-lg font-semibold">
             Delegate Work to Faculty
           </DialogTitle>
           {staff.isError && (
@@ -594,7 +551,7 @@ export default function WorkAssignmentsPage() {
                   setAssignForm({ ...assignForm, title: e.target.value })
                 }
                 required
-                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </div>
 
@@ -612,7 +569,7 @@ export default function WorkAssignmentsPage() {
                   onChange={(e) =>
                     setAssignForm({ ...assignForm, category: e.target.value })
                   }
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 >
                   {CATEGORIES.map((cat) => (
                     <option key={cat.key} value={cat.key}>
@@ -635,7 +592,7 @@ export default function WorkAssignmentsPage() {
                   onChange={(e) =>
                     setAssignForm({ ...assignForm, priority: e.target.value })
                   }
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 >
                   <option value="NORMAL">Normal</option>
                   <option value="HIGH">High Priority</option>
@@ -663,7 +620,7 @@ export default function WorkAssignmentsPage() {
                   })
                 }
                 required
-                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </div>
 
@@ -672,7 +629,7 @@ export default function WorkAssignmentsPage() {
                 Select Faculty Member(s)
               </legend>
               <div
-                className="max-h-40 overflow-y-auto border rounded-lg p-2 space-y-1 bg-slate-50 dark:bg-slate-900"
+                className="max-h-40 space-y-1 overflow-y-auto rounded-lg border bg-muted/30 p-2"
                 aria-busy={staff.isFetching}
               >
                 {staff.isPending && (
@@ -688,7 +645,7 @@ export default function WorkAssignmentsPage() {
                 {employees.map((emp) => (
                   <label
                     key={emp.id}
-                    className="flex items-center gap-2 p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-xs cursor-pointer"
+                    className="flex cursor-pointer items-center gap-2 rounded p-1.5 text-xs hover:bg-muted"
                   >
                     <input
                       type="checkbox"
@@ -755,7 +712,7 @@ export default function WorkAssignmentsPage() {
                   setAssignForm({ ...assignForm, dueDate: e.target.value })
                 }
                 required
-                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </div>
 
@@ -777,7 +734,7 @@ export default function WorkAssignmentsPage() {
                     attachmentUrl: e.target.value,
                   })
                 }
-                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </div>
 
@@ -785,14 +742,14 @@ export default function WorkAssignmentsPage() {
               <button
                 type="button"
                 onClick={() => setShowAssignModal(false)}
-                className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
+                className="rounded-md border border-border px-3.5 py-2 text-sm hover:bg-muted"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={actionPending}
-                className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
+                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
               >
                 Dispatch Work Assignment
               </button>
@@ -844,7 +801,7 @@ export default function WorkAssignmentsPage() {
                   })
                 }
                 required
-                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </div>
 
@@ -866,7 +823,7 @@ export default function WorkAssignmentsPage() {
                     submissionAttachmentUrl: e.target.value,
                   })
                 }
-                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </div>
 
@@ -874,14 +831,14 @@ export default function WorkAssignmentsPage() {
               <button
                 type="button"
                 onClick={() => setShowSubmitModal(false)}
-                className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
+                className="rounded-md border border-border px-3.5 py-2 text-sm hover:bg-muted"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={actionPending}
-                className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
+                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
               >
                 Submit for Approval
               </button>
@@ -908,7 +865,7 @@ export default function WorkAssignmentsPage() {
             {selectedTask.assignedTo?.lastName}
           </p>
 
-          <div className="mt-3 p-3 bg-slate-50 dark:bg-slate-900 rounded border text-xs text-slate-700 dark:text-slate-300">
+          <div className="mt-3 rounded border bg-muted/30 p-3 text-xs text-foreground">
             <strong>Submission Notes:</strong>
             <p className="mt-1">
               {selectedTask.submissionNotes || 'No notes provided.'}
@@ -942,7 +899,7 @@ export default function WorkAssignmentsPage() {
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, feedback: e.target.value })
               }
-              className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
             />
           </div>
 
@@ -950,35 +907,35 @@ export default function WorkAssignmentsPage() {
             <button
               type="button"
               onClick={() => setShowReviewModal(false)}
-              className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
+              className="rounded-md border border-border px-3.5 py-2 text-sm hover:bg-muted"
             >
               Close
             </button>
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={() =>
                 void runAction(() => handleReviewDecision('REQUEST_REVISION'))
               }
               disabled={actionPending}
-              className="px-3.5 py-2 text-sm font-medium rounded-lg border border-amber-300 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/40 inline-flex items-center gap-1"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="size-3.5" />
               Request Revision
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={() =>
                 void runAction(() => handleReviewDecision('APPROVE'))
               }
               disabled={actionPending}
-              className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center gap-1"
             >
-              <Check className="w-3.5 h-3.5" />
+              <Check className="size-3.5" />
               Approve & Complete
-            </button>
+            </Button>
           </div>
         </WorkflowDialog>
       )}
-    </div>
+      </div>
+    </PageTransition>
   );
 }

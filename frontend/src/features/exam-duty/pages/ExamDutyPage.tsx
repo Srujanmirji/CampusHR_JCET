@@ -1,20 +1,19 @@
 import { usePendingAction } from '@/lib/usePendingAction';
+import { MetricCard } from '@/components/shared/MetricCard';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { PageTransition } from '@/components/shared/PageTransition';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { WorkflowDialog } from '@/components/shared/WorkflowDialog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { DialogTitle } from '@/components/ui/dialog';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  GraduationCap,
-  CalendarCheck2,
-  Users,
-  Repeat2,
   Download,
   Plus,
   Sparkles,
-  AlertCircle,
   Clock,
-  CheckCircle2,
-  Building,
   Check,
   X,
 } from 'lucide-react';
@@ -221,317 +220,274 @@ export default function ExamDutyPage() {
   const displayDuties = activeTab === 'my-duties' ? myDuties : duties;
 
   return (
-    <div className="space-y-6 p-6">
-      {/* Top Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b pb-5">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg dark:bg-indigo-950/40 dark:text-indigo-400">
-              <GraduationCap className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                Exam Duty & Invigilation Allotment
-              </h1>
-              <p className="text-sm text-muted-foreground dark:text-muted-foreground">
-                VTU semester & internal examination duty scheduling, fair
-                auto-allotment & duty swaps
-              </p>
-            </div>
-          </div>
-        </div>
+    <PageTransition>
+      <div className="space-y-6">
+        <PageHeader
+          title="Exam Duty & Invigilation Allotment"
+          description="VTU semester and internal examination duty scheduling, fair auto-allotment, and duty swaps."
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              {sessions.length > 0 && (
+                <select
+                  aria-label="Exam session"
+                  value={selectedSessionId}
+                  onChange={(e) => setChosenSessionId(e.target.value)}
+                  className="h-9 rounded-md border border-input bg-background px-3 text-sm font-medium text-foreground"
+                >
+                  {sessions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.academicYear})
+                    </option>
+                  ))}
+                </select>
+              )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          {sessions.length > 0 && (
-            <select
-              value={selectedSessionId}
-              onChange={(e) => setChosenSessionId(e.target.value)}
-              className="text-sm border rounded-lg px-3 py-2 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 font-medium"
-            >
-              {sessions.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.academicYear})
-                </option>
-              ))}
-            </select>
-          )}
-
-          {canManage && (
-            <>
-              <button
-                onClick={() => setShowNewSessionModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
-              >
-                <Plus className="w-4 h-4" />
-                New Exam
-              </button>
-
-              <button
-                onClick={() => setShowAutoAllotModal(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
-              >
-                <Sparkles className="w-4 h-4" />
-                Fair Auto-Allot
-              </button>
-            </>
-          )}
-
-          <button
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
-          >
-            <Download className="w-4 h-4" />
-            Export CSV
-          </button>
-        </div>
-      </div>
-
-      {/* Alerts */}
-      {actionSuccess && (
-        <div className="p-4 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-2 text-sm">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-          <span>{actionSuccess}</span>
-        </div>
-      )}
-      {pageError && (
-        <div className="p-4 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 flex items-center gap-2 text-sm">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-          <span>{pageError}</span>
-        </div>
-      )}
-
-      {/* Metric Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-slate-800 border rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-            <span>Total Duties Allotted</span>
-            <Users className="w-4 h-4 text-indigo-500" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
-            {duties.length}
-          </div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            Current exam schedule
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-800 border rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-            <span>My Assigned Duties</span>
-            <CalendarCheck2 className="w-4 h-4 text-emerald-500" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-            {myDuties.length}
-          </div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            Duties requiring your attendance
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-800 border rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-            <span>Pending Swap Requests</span>
-            <Repeat2 className="w-4 h-4 text-amber-500" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-amber-600 dark:text-amber-400">
-            {duties.filter((d) => d.status === 'SWAP_REQUESTED').length}
-          </div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            Requires HOD / Admin approval
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-800 border rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-            <span>Examination Halls</span>
-            <Building className="w-4 h-4 text-sky-500" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
-            {new Set(duties.map((d) => d.roomId).filter(Boolean)).size}
-          </div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            Active rooms mapped
-          </div>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex border-b border-slate-200 dark:border-slate-700">
-        <button
-          onClick={() => setActiveTab('roster')}
-          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-            activeTab === 'roster'
-              ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-              : 'border-transparent text-muted-foreground hover:text-slate-700 dark:hover:text-slate-300'
-          }`}
-        >
-          Allotment Roster ({duties.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('my-duties')}
-          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-            activeTab === 'my-duties'
-              ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-              : 'border-transparent text-muted-foreground hover:text-slate-700 dark:hover:text-slate-300'
-          }`}
-        >
-          My Exam Duties ({myDuties.length})
-        </button>
-      </div>
-
-      {/* Table Section */}
-      <div className="bg-white dark:bg-slate-800 border rounded-xl shadow-sm overflow-hidden">
-        {loading ? (
-          <div className="p-8 text-center text-muted-foreground text-sm">
-            Loading examination duty roster...
-          </div>
-        ) : displayDuties.length === 0 ? (
-          <div className="p-12 text-center text-muted-foreground">
-            <GraduationCap className="w-10 h-10 mx-auto text-slate-300 mb-3" />
-            <p className="text-base font-semibold text-slate-700 dark:text-slate-200">
-              No exam duties found for this view
-            </p>
-            <p className="text-sm mt-1 text-muted-foreground">
-              {canManage
-                ? 'Click "Fair Auto-Allot" above to automatically distribute invigilation duties.'
-                : 'You have no exam duties scheduled in this session.'}
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  <th className="py-3 px-4">Date & Session</th>
-                  <th className="py-3 px-4">Room / Hall</th>
-                  <th className="py-3 px-4">Faculty Member</th>
-                  <th className="py-3 px-4">Department</th>
-                  <th className="py-3 px-4">Role</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {displayDuties.map((d) => (
-                  <tr
-                    key={d.id}
-                    className="hover:bg-slate-50/60 dark:hover:bg-slate-700/30 transition-colors"
+              {canManage && (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={() => setShowNewSessionModal(true)}
                   >
-                    <td className="py-3.5 px-4">
-                      <div className="font-medium text-slate-900 dark:text-white">
-                        {new Date(d.date).toLocaleDateString('en-IN', {
-                          weekday: 'short',
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
-                      </div>
-                      <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
-                        <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span>
-                          {d.sessionTime === 'MORNING'
-                            ? '09:30 AM – 12:30 PM'
-                            : '02:00 PM – 05:00 PM'}{' '}
-                          (Report by {d.reportingTime})
-                        </span>
-                      </div>
-                    </td>
+                    <Plus className="size-4" />
+                    New Exam
+                  </Button>
 
-                    <td className="py-3.5 px-4 font-medium text-slate-700 dark:text-slate-300">
-                      {d.room
-                        ? d.room.name
-                        : `Hall ${d.roomId ?? 'Unassigned'}`}
-                    </td>
+                  <Button onClick={() => setShowAutoAllotModal(true)}>
+                    <Sparkles className="size-4" />
+                    Fair Auto-Allot
+                  </Button>
+                </>
+              )}
 
-                    <td className="py-3.5 px-4">
-                      <div className="font-medium text-slate-900 dark:text-white">
-                        {d.faculty?.firstName} {d.faculty?.lastName}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {d.faculty?.employeeCode} ·{' '}
-                        {d.faculty?.designation?.name}
-                      </div>
-                    </td>
+              <Button variant="outline" onClick={handleExportCsv}>
+                <Download className="size-4" />
+                Export CSV
+              </Button>
+            </div>
+          }
+        />
 
-                    <td className="py-3.5 px-4 text-slate-600 dark:text-muted-foreground">
-                      {d.faculty?.department?.code ?? '—'}
-                    </td>
-
-                    <td className="py-3.5 px-4">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                        {d.role.replace('_', ' ')}
-                      </span>
-                    </td>
-
-                    <td className="py-3.5 px-4">
-                      {d.status === 'ASSIGNED' && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
-                          <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                          Assigned
-                        </span>
-                      )}
-                      {d.status === 'SWAP_REQUESTED' && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
-                          <Repeat2 className="w-3 h-3" />
-                          Swap Requested
-                        </span>
-                      )}
-                      {d.status === 'SWAPPED' && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300">
-                          <Check className="w-3 h-3" />
-                          Swapped
-                        </span>
-                      )}
-                      {d.status === 'CONFIRMED' && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                          Confirmed
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="py-3.5 px-4 text-right">
-                      {/* Action for faculty: Request Swap */}
-                      {d.facultyId === myEmployeeId &&
-                        d.status === 'ASSIGNED' && (
-                          <button
-                            onClick={() => {
-                              setSelectedDutyForSwap(d);
-                              setShowSwapModal(true);
-                            }}
-                            className="text-xs font-medium text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 hover:underline mr-2"
-                          >
-                            Request Swap
-                          </button>
-                        )}
-
-                      {/* Actions for HOD/Admin: Approve/Reject Swap */}
-                      {canManage && d.status === 'SWAP_REQUESTED' && (
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            onClick={() => handleDecideSwap(d.id, 'APPROVED')}
-                            className="p-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-400"
-                            title="Approve Swap"
-                          >
-                            <Check className="w-4 h-4" />
-                          </button>
-                          <button
-                            aria-label="Close"
-                            onClick={() => handleDecideSwap(d.id, 'REJECTED')}
-                            className="p-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-400"
-                            title="Reject Swap"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {/* Alerts */}
+        {actionSuccess && (
+          <div
+            role="status"
+            className="rounded-lg border bg-card p-3.5 text-sm text-foreground"
+          >
+            {actionSuccess}
           </div>
         )}
-      </div>
+        {pageError && (
+          <div
+            role="alert"
+            className="rounded-lg border border-destructive/40 bg-destructive/5 p-3.5 text-sm text-destructive"
+          >
+            {pageError}
+          </div>
+        )}
+
+        {/* Metric Cards */}
+        <section
+          aria-label="Exam duty summary"
+          className="grid grid-cols-1 gap-4 md:grid-cols-4"
+        >
+          <MetricCard
+            label="Total Duties Allotted"
+            value={duties.length}
+            detail="Current exam schedule"
+          />
+          <MetricCard
+            label="My Assigned Duties"
+            value={myDuties.length}
+            detail="Duties requiring your attendance"
+          />
+          <MetricCard
+            label="Pending Swap Requests"
+            value={duties.filter((d) => d.status === 'SWAP_REQUESTED').length}
+            detail="Requires HOD / Admin approval"
+          />
+          <MetricCard
+            label="Examination Halls"
+            value={new Set(duties.map((d) => d.roomId).filter(Boolean)).size}
+            detail="Active rooms mapped"
+          />
+        </section>
+
+        {/* Tabs */}
+        <div className="flex border-b border-border">
+          <button
+            type="button"
+            onClick={() => setActiveTab('roster')}
+            className={`border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+              activeTab === 'roster'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Allotment Roster ({duties.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('my-duties')}
+            className={`border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+              activeTab === 'my-duties'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            My Exam Duties ({myDuties.length})
+          </button>
+        </div>
+
+        {/* Table Section */}
+        <div className="overflow-hidden rounded-xl border bg-card">
+          {loading ? (
+            <div className="p-8 text-center text-sm text-muted-foreground">
+              Loading examination duty roster...
+            </div>
+          ) : displayDuties.length === 0 ? (
+            <div className="p-12 text-center text-muted-foreground">
+              <p className="text-base font-semibold text-foreground">
+                No exam duties found for this view
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {canManage
+                  ? 'Click "Fair Auto-Allot" above to automatically distribute invigilation duties.'
+                  : 'You have no exam duties scheduled in this session.'}
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b bg-muted/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <th className="px-4 py-3">Date & Session</th>
+                    <th className="px-4 py-3">Room / Hall</th>
+                    <th className="px-4 py-3">Faculty Member</th>
+                    <th className="px-4 py-3">Department</th>
+                    <th className="px-4 py-3">Role</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {displayDuties.map((d) => (
+                    <tr
+                      key={d.id}
+                      className="transition-colors hover:bg-muted/30"
+                    >
+                      <td className="px-4 py-3.5">
+                        <div className="font-medium tabular-nums text-foreground">
+                          {new Date(d.date).toLocaleDateString('en-IN', {
+                            weekday: 'short',
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
+                          <Clock className="size-3.5" />
+                          <span>
+                            {d.sessionTime === 'MORNING'
+                              ? '09:30 AM – 12:30 PM'
+                              : '02:00 PM – 05:00 PM'}{' '}
+                            (Report by {d.reportingTime})
+                          </span>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3.5 font-medium text-foreground">
+                        {d.room
+                          ? d.room.name
+                          : `Hall ${d.roomId ?? 'Unassigned'}`}
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        <div className="font-medium text-foreground">
+                          {d.faculty?.firstName} {d.faculty?.lastName}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          <span className="font-mono">
+                            {d.faculty?.employeeCode}
+                          </span>{' '}
+                          · {d.faculty?.designation?.name}
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3.5 text-muted-foreground">
+                        {d.faculty?.department?.code ?? '—'}
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        <Badge variant="secondary" className="text-xs font-normal">
+                          {d.role.replace('_', ' ')}
+                        </Badge>
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        {d.status === 'ASSIGNED' && (
+                          <StatusBadge status="Normal" label="Assigned" />
+                        )}
+                        {d.status === 'SWAP_REQUESTED' && (
+                          <StatusBadge status="Pending" label="Swap Requested" />
+                        )}
+                        {d.status === 'SWAPPED' && (
+                          <StatusBadge status="Approved" label="Swapped" />
+                        )}
+                        {d.status === 'CONFIRMED' && (
+                          <StatusBadge status="Active" label="Confirmed" />
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3.5 text-right">
+                        {/* Action for faculty: Request Swap */}
+                        {d.facultyId === myEmployeeId &&
+                          d.status === 'ASSIGNED' && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedDutyForSwap(d);
+                                setShowSwapModal(true);
+                              }}
+                            >
+                              Request Swap
+                            </Button>
+                          )}
+
+                        {/* Actions for HOD/Admin: Approve/Reject Swap */}
+                        {canManage && d.status === 'SWAP_REQUESTED' && (
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleDecideSwap(d.id, 'APPROVED')}
+                              title="Approve Swap"
+                            >
+                              <Check className="size-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              aria-label="Reject Swap"
+                              className="text-destructive hover:text-destructive"
+                              onClick={() => handleDecideSwap(d.id, 'REJECTED')}
+                              title="Reject Swap"
+                            >
+                              <X className="size-3.5" />
+                            </Button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
 
       {/* Auto-Allot Modal */}
       {showAutoAllotModal && (
@@ -574,7 +530,7 @@ export default function ExamDutyPage() {
                   setAutoAllotForm({ ...autoAllotForm, date: e.target.value })
                 }
                 required
-                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white border-slate-300 dark:border-slate-700"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </div>
 
@@ -595,7 +551,7 @@ export default function ExamDutyPage() {
                       sessionTime: e.target.value as ExamDuty['sessionTime'],
                     })
                   }
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white border-slate-300 dark:border-slate-700"
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 >
                   <option value="MORNING">Morning (09:30 AM)</option>
                   <option value="AFTERNOON">Afternoon (02:00 PM)</option>
@@ -619,7 +575,7 @@ export default function ExamDutyPage() {
                       reportingTime: e.target.value,
                     })
                   }
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white border-slate-300 dark:border-slate-700"
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 />
               </div>
             </div>
@@ -643,7 +599,7 @@ export default function ExamDutyPage() {
                   })
                 }
                 required
-                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white border-slate-300 dark:border-slate-700"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </div>
 
@@ -651,14 +607,14 @@ export default function ExamDutyPage() {
               <button
                 type="button"
                 onClick={() => setShowAutoAllotModal(false)}
-                className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
+                className="rounded-md border border-border px-3.5 py-2 text-sm hover:bg-muted"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={actionPending}
-                className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
+                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
               >
                 Run Allotment
               </button>
@@ -703,7 +659,7 @@ export default function ExamDutyPage() {
                   setNewSessionForm({ ...newSessionForm, name: e.target.value })
                 }
                 required
-                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </div>
 
@@ -727,7 +683,7 @@ export default function ExamDutyPage() {
                     })
                   }
                   required
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 />
               </div>
 
@@ -747,7 +703,7 @@ export default function ExamDutyPage() {
                       examType: e.target.value as ExamSession['examType'],
                     })
                   }
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 >
                   <option value="VTU_SEMESTER">VTU Semester</option>
                   <option value="INTERNAL_ASSESSMENT">
@@ -777,7 +733,7 @@ export default function ExamDutyPage() {
                     })
                   }
                   required
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 />
               </div>
 
@@ -799,7 +755,7 @@ export default function ExamDutyPage() {
                     })
                   }
                   required
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 />
               </div>
             </div>
@@ -808,14 +764,14 @@ export default function ExamDutyPage() {
               <button
                 type="button"
                 onClick={() => setShowNewSessionModal(false)}
-                className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
+                className="rounded-md border border-border px-3.5 py-2 text-sm hover:bg-muted"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={actionPending}
-                className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
+                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
               >
                 Create Schedule
               </button>
@@ -832,8 +788,7 @@ export default function ExamDutyPage() {
           onDismiss={() => setShowSwapModal(false)}
           className="p-6 sm:max-w-md"
         >
-          <DialogTitle className="text-lg font-bold flex items-center gap-2">
-            <Repeat2 className="w-5 h-5 text-indigo-600" />
+          <DialogTitle className="text-lg font-semibold">
             Request Invigilation Duty Swap
           </DialogTitle>
           <p className="text-xs text-muted-foreground mt-1">
@@ -869,7 +824,7 @@ export default function ExamDutyPage() {
                   })
                 }
                 required
-                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </div>
 
@@ -889,7 +844,7 @@ export default function ExamDutyPage() {
                   setSwapForm({ ...swapForm, reason: e.target.value })
                 }
                 required
-                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </div>
 
@@ -897,14 +852,14 @@ export default function ExamDutyPage() {
               <button
                 type="button"
                 onClick={() => setShowSwapModal(false)}
-                className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
+                className="rounded-md border border-border px-3.5 py-2 text-sm hover:bg-muted"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={actionPending}
-                className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
+                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
               >
                 Submit Swap Request
               </button>
@@ -912,6 +867,7 @@ export default function ExamDutyPage() {
           </form>
         </WorkflowDialog>
       )}
-    </div>
+      </div>
+    </PageTransition>
   );
 }

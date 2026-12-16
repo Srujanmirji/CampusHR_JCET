@@ -77,7 +77,7 @@ export function DocumentReviewDialog({
 
         <div className="space-y-4 py-2">
           {/* Document Summary Card */}
-          <div className="bg-slate-50 border rounded-lg p-3 text-sm space-y-1">
+          <div className="space-y-1 rounded-lg border bg-muted/30 p-3 text-sm">
             <p className="font-semibold text-foreground">{document.title}</p>
             <p className="text-xs text-muted-foreground">
               Type:{' '}
@@ -99,26 +99,26 @@ export function DocumentReviewDialog({
               <button
                 type="button"
                 onClick={() => setAction('VERIFIED')}
-                className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg border text-sm font-medium transition-all ${
+                className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
                   action === 'VERIFIED'
-                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-500/20'
-                    : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                    ? 'border-primary bg-primary/5 text-foreground'
+                    : 'border-border text-muted-foreground hover:bg-muted/40'
                 }`}
               >
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                <CheckCircle2 className="size-4" />
                 Verify & Approve
               </button>
 
               <button
                 type="button"
                 onClick={() => setAction('REJECTED')}
-                className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg border text-sm font-medium transition-all ${
+                className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
                   action === 'REJECTED'
-                    ? 'border-rose-600 bg-rose-50 text-rose-800 ring-2 ring-rose-500/20'
-                    : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                    ? 'border-destructive bg-destructive/5 text-destructive'
+                    : 'border-border text-muted-foreground hover:bg-muted/40'
                 }`}
               >
-                <XCircle className="h-4 w-4 text-rose-600" />
+                <XCircle className="size-4" />
                 Reject Submission
               </button>
             </div>
@@ -157,15 +157,11 @@ export function DocumentReviewDialog({
           </Button>
           <Button
             type="button"
+            variant={action === 'REJECTED' ? 'destructive' : 'default'}
             onClick={handleSubmit}
             disabled={
               reviewMutation.isPending ||
               (action === 'REJECTED' && !reviewNote.trim())
-            }
-            className={
-              action === 'VERIFIED'
-                ? 'bg-emerald-600 hover:bg-emerald-700'
-                : 'bg-rose-600 hover:bg-rose-700'
             }
           >
             {reviewMutation.isPending
