@@ -626,38 +626,6 @@ function LeaveAttachmentSection({ request }: { request: LeaveRequest }) {
   );
   const [open, setOpen] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [preview, setPreview] = useState<{ url: string; mime: string } | null>(
-    null,
-  );
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (!open || !hasStoredFile) return;
-    let active = true;
-    let objectUrl: string | undefined;
-    setPreview(null);
-    setError('');
-
-    void leaveAttachmentBlob(request.id)
-      .then((blob) => {
-        if (!active) return;
-        objectUrl = URL.createObjectURL(blob);
-        setPreview({ url: objectUrl, mime: blob.type });
-      })
-      .catch((err) => {
-        if (!active) return;
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Supporting attachment could not be loaded.',
-        );
-      });
-
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [open, hasStoredFile, request.id, retry]);
 
   const title = request.attachmentName || 'Supporting attachment';
 
@@ -698,33 +666,12 @@ function LeaveAttachmentSection({ request }: { request: LeaveRequest }) {
             <DialogHeader>
               <DialogTitle>{title}</DialogTitle>
             </DialogHeader>
-            {error ? (
-              <div role="alert" className="flex items-center gap-3 text-sm">
-                <span>{error}</span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setRetry((n) => n + 1)}
-                >
-                  Retry preview
-                </Button>
-              </div>
-            ) : !preview ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                Loading protected attachment…
-              </p>
-            ) : preview.mime === 'application/pdf' ? (
-              <iframe
+            {open && (
+              <LeaveAttachmentPreview
+                key={`${request.id}:${retry}`}
+                requestId={request.id}
                 title={title}
-                src={preview.url}
-                className="w-full min-h-96 rounded border"
-              />
-            ) : (
-              <img
-                src={preview.url}
-                alt={title}
-                className="w-full max-h-96 object-contain rounded border"
+                onRetry={() => setRetry((n) => n + 1)}
               />
             )}
             <p className="text-xs text-muted-foreground">
@@ -735,5 +682,79 @@ function LeaveAttachmentSection({ request }: { request: LeaveRequest }) {
         </Dialog>
       )}
     </section>
+  );
+}
+
+function LeaveAttachmentPreview({
+  requestId,
+  title,
+  onRetry,
+}: {
+  requestId: string;
+  title: string;
+  onRetry: () => void;
+}) {
+  const [preview, setPreview] = useState<{ url: string; mime: string } | null>(
+    null,
+  );
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | undefined;
+
+    void leaveAttachmentBlob(requestId)
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setPreview({ url: objectUrl, mime: blob.type });
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Supporting attachment could not be loaded.',
+        );
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [requestId]);
+
+  if (error) {
+    return (
+      <div role="alert" className="flex items-center gap-3 text-sm">
+        <span>{error}</span>
+        <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+          Retry preview
+        </Button>
+      </div>
+    );
+  }
+  if (!preview) {
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Loading protected attachment…
+      </p>
+    );
+  }
+  if (preview.mime === 'application/pdf') {
+    return (
+      <iframe
+        title={title}
+        src={preview.url}
+        className="w-full min-h-96 rounded border"
+      />
+    );
+  }
+  return (
+    <img
+      src={preview.url}
+      alt={title}
+      className="w-full max-h-96 object-contain rounded border"
+    />
   );
 }
