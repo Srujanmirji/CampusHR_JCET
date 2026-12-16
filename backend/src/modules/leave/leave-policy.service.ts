@@ -106,6 +106,7 @@ export interface LeavePolicyService {
     employeeId: string,
     leaveCode: string,
     policyYear?: string,
+    resolvedPolicy?: LeavePolicyRecord,
   ): Promise<ComputedLeaveBalance>;
   calculateAllBalances(
     access: Access,
@@ -459,19 +460,22 @@ export function createLeavePolicyService(
       employeeId: string,
       leaveCode: string,
       policyYear?: string,
+      resolvedPolicy?: LeavePolicyRecord,
     ): Promise<ComputedLeaveBalance> {
       const employee = await resolveEmployee(employeeId);
       const year = policyYear ?? String(new Date().getUTCFullYear());
       const numYear = parseInt(year.slice(0, 4), 10);
 
       // Find applicable policy
-      const policy = await policyRepo.findPolicyByCodeAndContext(
-        leaveCode.toUpperCase(),
-        year,
-        employee.designation.category,
-        employee.departmentId,
-        employee.policyGroupId,
-      );
+      const policy =
+        resolvedPolicy ??
+        (await policyRepo.findPolicyByCodeAndContext(
+          leaveCode.toUpperCase(),
+          year,
+          employee.designation.category,
+          employee.departmentId,
+          employee.policyGroupId,
+        ));
 
       if (!policy) {
         throw notFound(`No active leave policy found for ${leaveCode} in ${year}`);

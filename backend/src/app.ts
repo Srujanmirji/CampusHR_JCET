@@ -94,6 +94,37 @@ import {
 // cookie reaches /api/v1/auth without a shared custom domain (SETUP.md).
 const WEB_DIST = fileURLToPath(new URL('../../frontend/dist', import.meta.url));
 
+export const REGISTERED_SPA_ROUTES = new Set([
+  '/',
+  '/login',
+  '/dashboard',
+  '/employees',
+  '/departments',
+  '/attendance',
+  '/documents',
+  '/leave',
+  '/on-duty',
+  '/academic-calendar',
+  '/timetable',
+  '/workload',
+  '/substitution',
+  '/exam-duty',
+  '/circulars',
+  '/work-assignments',
+  '/onboarding',
+  '/reports',
+  '/notifications',
+  '/settings',
+]);
+
+export function isRegisteredSpaRoute(pathname: string): boolean {
+  const normalized =
+    pathname.length > 1 && pathname.endsWith('/')
+      ? pathname.slice(0, -1)
+      : pathname;
+  return REGISTERED_SPA_ROUTES.has(normalized);
+}
+
 export function createApp(
   env: Env,
   {
@@ -200,12 +231,13 @@ export function createApp(
       env.BIOMETRIC_SYNC_SECRET,
     ),
   );
+  const documentsRepo = createDocumentsRepository(prisma);
   app.use(
     '/api/v1/documents',
     createDocumentsRouter(
       auth,
       createDocumentsService(
-        createDocumentsRepository(prisma),
+        documentsRepo,
         notifications.notifier,
         prisma,
       ),
@@ -232,7 +264,10 @@ export function createApp(
 
   app.use(
     '/api/v1/leave',
-    createLeaveRouter(auth, leaveService),
+    createLeaveRouter(auth, leaveService, {
+      documentsRepo,
+      documentsDir: env.DOCUMENTS_DIR,
+    }),
   );
   app.use(
     '/api/v1/leave-policies',
@@ -378,10 +413,20 @@ export function createApp(
   );
   if (env.NODE_ENV === 'production' && existsSync(webDir)) {
     app.use(express.static(webDir, { index: false, maxAge: '1h' }));
-    // Every other page is the single-page app; it routes in the browser.
+    // Only registered SPA shell routes receive index.html (both GET and HEAD);
+    // unknown paths and missing static/discovery files fall through to 404.
     app.use((req, res, next) => {
-      if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();
-      res.set('Cache-Control', 'no-cache').sendFile(join(webDir, 'index.html'));
+      if (
+        (req.method !== 'GET' && req.method !== 'HEAD') ||
+        req.path.startsWith('/api/') ||
+        !isRegisteredSpaRoute(req.path)
+      ) {
+        return next();
+      }
+      res
+        .set('Cache-Control', 'no-cache')
+        .set('X-Robots-Tag', 'noindex, nofollow')
+        .sendFile(join(webDir, 'index.html'));
     });
   }
   app.use((_req, res) => {

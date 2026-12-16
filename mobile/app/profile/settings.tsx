@@ -1,5 +1,5 @@
 import { Alert } from '../../lib/dialogs';
-import React, { useRef, useState, useSyncExternalStore } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -15,25 +15,13 @@ import { ProfileListRow } from '../../components/profile/ProfileListRow';
 import { AccountSupportSheet } from '../../components/profile/AccountSupportSheet';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
-import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { usePush } from '../../lib/push-context';
 import { apiFetch } from '../../lib/session';
-import {
-  getAppearance,
-  setAppearance,
-  subscribeAppearance,
-  theme,
-  type AppearanceMode,
-} from '../../lib/theme';
+import { theme } from '../../lib/theme';
 
 export default function Settings() {
   const push = usePush(),
     router = useRouter();
-  const appearance = useSyncExternalStore(
-    subscribeAppearance,
-    getAppearance,
-    getAppearance,
-  );
   const [support, setSupport] = useState(false);
   const [pendingEnabled, setPendingEnabled] = useState<boolean | null>(null);
   const [notice, setNotice] = useState('');
@@ -167,23 +155,6 @@ export default function Settings() {
           App preferences
         </Text>
         <View style={styles.group}>
-          <View style={styles.appearanceBlock}>
-            <View style={styles.preferenceCopy}>
-              <Text style={styles.label}>Appearance</Text>
-              <Text style={styles.caption}>
-                iOS 18 {appearance === 'dark' ? 'Dark' : 'Light'} appearance
-              </Text>
-            </View>
-            <SegmentedControl<AppearanceMode>
-              label="Appearance mode"
-              value={appearance}
-              onChange={(mode) => setAppearance(mode)}
-              options={[
-                { value: 'light', label: 'Light' },
-                { value: 'dark', label: 'Dark' },
-              ]}
-            />
-          </View>
           <ProfileListRow
             label="Text size & reduced motion"
             detail="Follows your device settings"
@@ -247,13 +218,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.colors.border,
     ...theme.shadows.card,
-  },
-  appearanceBlock: {
-    paddingHorizontal: theme.spacing.section,
-    paddingVertical: theme.spacing.md,
-    gap: theme.spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border,
   },
   preferenceRow: {
     minHeight: theme.sizes.tapTarget,

@@ -292,3 +292,57 @@ test('CSV quotes delimiters and makes formula-looking employee text inert', asyn
   );
   assert.ok(result.csv?.includes('"CSE\rECE"'));
 });
+
+test('attendance report rejects date spans over 366 days and bounds omitted dates', async () => {
+  const { reportQuerySchema, MAX_REPORT_RANGE_DAYS, reportRangeDays } =
+    await import('../src/modules/reports/reports.schema.js');
+
+  const overLimit = reportQuerySchema.safeParse({
+    from: '2025-01-01',
+    to: '2026-01-02',
+  });
+  assert.equal(overLimit.success, false);
+  assert.match(
+    overLimit.error.issues[0]?.message ?? '',
+    new RegExp(`${MAX_REPORT_RANGE_DAYS} days`),
+  );
+
+  assert.equal(
+    reportQuerySchema.safeParse({
+      from: '2024-01-01',
+      to: '2024-12-31',
+    }).success,
+    true,
+  );
+
+  let capturedQuery: { from?: string; to?: string } | undefined;
+  const repo = createMockReportsRepository();
+  const original = repo.getAttendanceReport;
+  repo.getAttendanceReport = async (q) => {
+    capturedQuery = { from: q.from, to: q.to };
+    return original(q);
+  };
+
+  const service = createReportsService(repo);
+  const access: Access = {
+    scope: 'all',
+    userId: 'bounds-user',
+    employeeId: null,
+    departmentId: null,
+  };
+  await service.getAttendanceReport(access, { format: 'json' });
+  assert.ok(capturedQuery?.from);
+  assert.ok(capturedQuery?.to);
+  assert.equal(reportRangeDays(capturedQuery.from, capturedQuery.to), 90);
+
+  await assert.rejects(
+    async () => {
+      await service.getAttendanceReport(access, {
+        from: '2024-01-01',
+        to: '2025-06-01',
+        format: 'json',
+      });
+    },
+    (err: unknown) => err instanceof HttpError && err.status === 400,
+  );
+});

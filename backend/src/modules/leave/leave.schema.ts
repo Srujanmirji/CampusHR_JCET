@@ -72,7 +72,14 @@ export const leaveApplySchema = z
     referenceNumber: z.string().trim().max(100).optional(),
     // Supporting documents / medical certificates (SPL_ML, OOD, ODE)
     attachmentName: z.string().trim().max(255).optional(),
-    attachmentUrl: z.string().trim().optional(),
+    attachmentUrl: z
+      .string()
+      .trim()
+      .regex(
+        /^\/documents\/[0-9a-fA-F-]{36}\/content$/,
+        'Attachment must reference an uploaded CampusHR document.',
+      )
+      .optional(),
     // Eligible selection for Restricted Holiday (RH)
     restrictedHolidayId: z.string().trim().max(100).optional(),
     // Eligible selection for Vacation Leave (VL)

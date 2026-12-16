@@ -182,3 +182,69 @@ test('a recent reminder for one certificate does not suppress another with the s
   assert.equal(result.notifiedCount, 1);
   assert.deepEqual(reminders, ['doc-2']);
 });
+
+test('two concurrent expiry workers send each reminder only once and failed delivery stays retryable', async () => {
+  const sentLinks = new Set<string>();
+  const delivered: string[] = [];
+  let failOnce = true;
+
+  const prisma = {
+    document: {
+      async findMany() {
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        return [
+          {
+            id: 'doc-shared',
+            title: 'Certificate',
+            documentType: 'Degree',
+            employeeId: 'emp-shared',
+            expiryDate: new Date('2026-11-20T00:00:00Z'),
+            employee: {
+              firstName: 'Asha',
+              lastName: 'Rao',
+              employeeCode: 'JCET-001',
+            },
+          },
+        ];
+      },
+    },
+    notification: {
+      async findFirst({ where }: { where: { link?: string } }) {
+        return where.link && sentLinks.has(where.link)
+          ? { id: 'sent' }
+          : null;
+      },
+    },
+  } as unknown as PrismaClient;
+
+  const notifier: Notifier = {
+    async notifyEmployee(employeeId, note) {
+      if (failOnce) {
+        failOnce = false;
+        throw new Error('transient delivery failure');
+      }
+      delivered.push(employeeId);
+      if (note.link) sentLinks.add(note.link);
+    },
+    async notifyRole() {},
+  };
+
+  // First attempt fails transiently and releases the lock
+  await assert.rejects(() =>
+    checkDocumentExpirations(prisma, notifier, new Date('2026-11-04T00:00:00Z')),
+  );
+  assert.equal(delivered.length, 0);
+
+  // Two concurrent workers race on the retry — only one acquires the lock and delivers once
+  const [first, second] = await Promise.all([
+    checkDocumentExpirations(prisma, notifier, new Date('2026-11-04T00:00:00Z')),
+    checkDocumentExpirations(prisma, notifier, new Date('2026-11-04T00:00:00Z')),
+  ]);
+
+  assert.equal(first.notifiedCount + second.notifiedCount, 1);
+  assert.equal(
+    Boolean(first.skippedBecauseLocked) !== Boolean(second.skippedBecauseLocked),
+    true,
+  );
+  assert.deepEqual(delivered, ['emp-shared']);
+});

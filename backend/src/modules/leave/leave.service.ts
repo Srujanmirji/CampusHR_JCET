@@ -4,6 +4,7 @@ import type { Access } from '../auth/auth.service.js';
 import type { RoleName } from '../auth/permissions.js';
 import type { Notifier } from '../notifications/notifications.service.js';
 import type { AcademicCalendarService } from '../academic-calendar/academic-calendar.service.js';
+import type { LeavePolicyRecord } from './leave-policy.repository.js';
 import {
   toPolicySnapshot,
   type LeavePolicyService,
@@ -312,9 +313,7 @@ export function createLeaveService(
       if (days === 0) throw invalid('Those dates are all Sundays or non-working days.');
 
       // Policy checks
-      let resolvedPolicyId: string | null = null;
-      let resolvedPolicyVersion: number | null = null;
-      let resolvedPolicySnapshot: Record<string, unknown> | null = null;
+      let resolvedPolicy: LeavePolicyRecord | undefined;
       let coverageRequired = input.coverageRequired ?? category === 'TEACHING';
 
       if (policyService) {
@@ -335,11 +334,7 @@ export function createLeaveService(
             );
           }
 
-          resolvedPolicyId = policy.id;
-          resolvedPolicyVersion = policy.version;
-          resolvedPolicySnapshot = toPolicySnapshot(
-            policy as Parameters<typeof toPolicySnapshot>[0],
-          );
+          resolvedPolicy = policy;
           if (!policy.active) {
             throw invalid(`${policy.name} is currently inactive for your role.`);
           }
@@ -412,17 +407,18 @@ export function createLeaveService(
         }
       }
 
-      let basePolicyBalance: Awaited<
-        ReturnType<NonNullable<typeof policyService>['calculateEmployeeBalance']>
-      > | null = null;
-      if (policyService && resolvedPolicyId) {
-        basePolicyBalance = await policyService.calculateEmployeeBalance(
-          access,
-          employee.id,
-          type.code,
-          String(year),
-        );
-      }
+      // Read the entitlement before opening the transaction. Recount requests
+      // inside it so concurrent submissions are checked against current usage.
+      const policyBalance =
+        policyService && resolvedPolicy
+          ? await policyService.calculateEmployeeBalance(
+              access,
+              employee.id,
+              type.code,
+              String(year),
+              resolvedPolicy,
+            )
+          : null;
 
       try {
         const created = await repo.submit(
@@ -430,9 +426,9 @@ export function createLeaveService(
             employeeId: employee.id,
             departmentId: employee.departmentId,
             leaveTypeId: type.id,
-            policyId: resolvedPolicyId,
-            policyVersion: resolvedPolicyVersion,
-            policySnapshot: resolvedPolicySnapshot,
+            policyId: resolvedPolicy?.id ?? null,
+            policyVersion: resolvedPolicy?.version ?? null,
+            policySnapshot: resolvedPolicy ? toPolicySnapshot(resolvedPolicy) : null,
             startDate: start,
             endDate: end,
             halfDay: input.halfDay,
@@ -469,40 +465,35 @@ export function createLeaveService(
                 `You already have leave from ${isoDate(overlap.startDate)} to ${isoDate(overlap.endDate)}.`,
               );
             }
-            if (basePolicyBalance) {
-              let used = 0;
-              let pending = 0;
-              for (const t of taken) {
-                if (t.startDate.getUTCFullYear() === year && t.leaveTypeId === type.id) {
-                  if (t.status === 'APPROVED') used += t.days;
-                  else if (t.status === 'PENDING') pending += t.days;
-                }
-              }
-              const remaining =
-                basePolicyBalance.entitled !== null
-                  ? basePolicyBalance.entitled - used - pending
-                  : null;
-              if (remaining !== null && days > remaining) {
-                throw new HttpError(
-                  400,
-                  'INSUFFICIENT_BALANCE',
-                  `Only ${formatDays(remaining)} of ${type.name} left in ${year}; this request needs ${formatDays(days)}.`,
-                );
-              }
+            let remaining: number | null;
+            if (resolvedPolicy && policyBalance) {
+              const totals =
+                resolvedPolicy.leaveTypeId === null
+                  ? null
+                  : daysByYear(taken, resolvedPolicy.leaveTypeId);
+              const used = totals?.approved.get(year) ?? 0;
+              const pending = resolvedPolicy.reservePendingBalance
+                ? (totals?.pending.get(year) ?? 0)
+                : 0;
+              remaining =
+                policyBalance.entitled === null
+                  ? null
+                  : policyBalance.entitled - used - pending;
             } else {
-              const balance = yearBalance(
+              remaining = yearBalance(
                 type,
                 daysByYear(taken, type.id),
                 year,
                 employee.joiningDate.getUTCFullYear(),
+              ).remaining;
+            }
+
+            if (remaining !== null && days > remaining) {
+              throw new HttpError(
+                400,
+                'INSUFFICIENT_BALANCE',
+                `Only ${formatDays(remaining)} of ${type.name} left in ${year}; this request needs ${formatDays(days)}.`,
               );
-              if (balance.remaining !== null && days > balance.remaining) {
-                throw new HttpError(
-                  400,
-                  'INSUFFICIENT_BALANCE',
-                  `Only ${formatDays(balance.remaining)} of ${type.name} left in ${year}; this request needs ${formatDays(days)}.`,
-                );
-              }
             }
           },
           { actorUserId: access.userId, action: 'leave.apply', ip },
