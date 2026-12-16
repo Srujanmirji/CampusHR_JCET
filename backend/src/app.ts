@@ -103,6 +103,8 @@ const WEB_DIST = fileURLToPath(new URL('../../frontend/dist', import.meta.url));
 export const REGISTERED_SPA_ROUTES = new Set([
   '/',
   '/login',
+  '/forgot-password',
+  '/reset-password',
   '/dashboard',
   '/employees',
   '/departments',

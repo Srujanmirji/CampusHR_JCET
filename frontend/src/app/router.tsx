@@ -15,6 +15,14 @@ export const router = createBrowserRouter([
     Component: LoginPage,
   },
   {
+    path: '/forgot-password',
+    element: <Navigate to="/reset-password" replace />,
+  },
+  {
+    path: '/reset-password',
+    lazy: page(() => import('@/features/auth/pages/ResetPasswordPage')),
+  },
+  {
     lazy: page(() => import('@/layouts/AppShell')),
     children: [
       {

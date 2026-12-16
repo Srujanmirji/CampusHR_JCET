@@ -155,6 +155,9 @@ export function createPasswordResetService(
         },
         { timeout: 20000, maxWait: 10000 },
       );
+      if (process.env.NODE_ENV !== 'test') {
+        void deliverResetMail(prisma, env).catch(() => {});
+      }
       return {
         challengeId: id,
         expiresIn: 600,

@@ -10,6 +10,8 @@ test('SPA fallback allows registered workspace routes and rejects unknown paths 
     '/',
     '/login',
     '/login/',
+    '/forgot-password',
+    '/reset-password',
     '/dashboard',
     '/employees',
     '/leave',
@@ -37,5 +39,5 @@ test('SPA fallback allows registered workspace routes and rejects unknown paths 
     );
   }
 
-  assert.equal(REGISTERED_SPA_ROUTES.size, 23);
+  assert.equal(REGISTERED_SPA_ROUTES.size, 25);
 });
