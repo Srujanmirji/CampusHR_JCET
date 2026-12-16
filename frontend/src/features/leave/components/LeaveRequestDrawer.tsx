@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -18,6 +18,12 @@ import { toast } from 'sonner';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
 import {
   Sheet,
@@ -34,9 +40,11 @@ import { ApiError } from '@/services/api';
 import {
   decideLeave,
   getRequest,
+  leaveAttachmentBlob,
   listBalances,
   listRequests,
   LEAVE_STATUS_LABEL,
+  STORED_LEAVE_ATTACHMENT_RE,
   type LeaveRequest,
 } from '../api/leave';
 import {
@@ -317,28 +325,7 @@ function RequestDetails({
 
       {/* Supporting Document / Attachment */}
       {(request.attachmentName || request.attachmentUrl) && (
-        <section
-          aria-label="Supporting Documents"
-          className="flex flex-col gap-2 rounded-xl border p-3.5 bg-muted/20"
-        >
-          <div className="flex items-center justify-between text-xs font-semibold">
-            <span className="flex items-center gap-1.5">
-              <Paperclip className="size-3.5" />
-              Supporting Attachment
-            </span>
-            <span className="text-[11px] text-muted-foreground">
-              File unavailable
-            </span>
-          </div>
-          <div className="flex items-center justify-between rounded-lg border bg-background p-2.5 text-xs">
-            <div className="flex items-center gap-2 truncate">
-              <FileText className="size-4 text-primary shrink-0" />
-              <span className="truncate font-medium">
-                {request.attachmentName || 'Attachment recorded'}
-              </span>
-            </div>
-          </div>
-        </section>
+        <LeaveAttachmentSection request={request} />
       )}
 
       {/* Leave Balance Snapshot */}
@@ -629,5 +616,124 @@ function RequestDetails({
         </div>
       )}
     </div>
+  );
+}
+
+function LeaveAttachmentSection({ request }: { request: LeaveRequest }) {
+  const hasStoredFile = Boolean(
+    request.attachmentUrl &&
+      STORED_LEAVE_ATTACHMENT_RE.test(request.attachmentUrl),
+  );
+  const [open, setOpen] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [preview, setPreview] = useState<{ url: string; mime: string } | null>(
+    null,
+  );
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!open || !hasStoredFile) return;
+    let active = true;
+    let objectUrl: string | undefined;
+    setPreview(null);
+    setError('');
+
+    void leaveAttachmentBlob(request.id)
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setPreview({ url: objectUrl, mime: blob.type });
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Supporting attachment could not be loaded.',
+        );
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [open, hasStoredFile, request.id, retry]);
+
+  const title = request.attachmentName || 'Supporting attachment';
+
+  return (
+    <section
+      aria-label="Supporting Documents"
+      className="flex flex-col gap-2 rounded-xl border p-3.5 bg-muted/20"
+    >
+      <div className="flex items-center justify-between text-xs font-semibold">
+        <span className="flex items-center gap-1.5">
+          <Paperclip className="size-3.5" />
+          Supporting Attachment
+        </span>
+        <span className="text-[11px] text-muted-foreground">
+          {hasStoredFile ? 'Stored attachment' : 'File unavailable'}
+        </span>
+      </div>
+      <div className="flex items-center justify-between gap-2 rounded-lg border bg-background p-2.5 text-xs">
+        <div className="flex items-center gap-2 truncate">
+          <FileText className="size-4 text-primary shrink-0" />
+          <span className="truncate font-medium">{title}</span>
+        </div>
+        {hasStoredFile && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setOpen(true)}
+          >
+            View
+          </Button>
+        )}
+      </div>
+
+      {hasStoredFile && (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{title}</DialogTitle>
+            </DialogHeader>
+            {error ? (
+              <div role="alert" className="flex items-center gap-3 text-sm">
+                <span>{error}</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setRetry((n) => n + 1)}
+                >
+                  Retry preview
+                </Button>
+              </div>
+            ) : !preview ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                Loading protected attachment…
+              </p>
+            ) : preview.mime === 'application/pdf' ? (
+              <iframe
+                title={title}
+                src={preview.url}
+                className="w-full min-h-96 rounded border"
+              />
+            ) : (
+              <img
+                src={preview.url}
+                alt={title}
+                className="w-full max-h-96 object-contain rounded border"
+              />
+            )}
+            <p className="text-xs text-muted-foreground">
+              Access is scoped to your leave review permissions. Close this
+              window to release the preview.
+            </p>
+          </DialogContent>
+        </Dialog>
+      )}
+    </section>
   );
 }

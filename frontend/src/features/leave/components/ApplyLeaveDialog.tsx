@@ -32,7 +32,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { useSession } from '@/features/auth/hooks/useSession';
 import { listEntries, type Day } from '@/features/timetable/api/timetable';
 import { ApiError } from '@/services/api';
-import { applyLeave, type Balance, type LeaveType } from '../api/leave';
+import {
+  applyLeave,
+  uploadLeaveAttachment,
+  type Balance,
+  type LeaveType,
+} from '../api/leave';
 import {
   formatDays,
   formatLeaveDate,
@@ -77,6 +82,7 @@ export function ApplyLeaveDialog({
   const [end, setEnd] = useState('');
   const [sessionChoice, setSessionChoice] = useState<Session>('FULL');
   const [reason, setReason] = useState('');
+  const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
   const [problem, setProblem] = useState('');
 
   // Dynamic Official Duty Fields (OOD / ODE)
@@ -178,8 +184,14 @@ export function ApplyLeaveDialog({
     : affectedClasses.length > 0;
 
   const apply = useMutation({
-    mutationFn: () =>
-      applyLeave({
+    mutationFn: async () => {
+      let attachment:
+        | { attachmentName: string; attachmentUrl: string }
+        | undefined;
+      if (attachmentFile) {
+        attachment = await uploadLeaveAttachment(attachmentFile);
+      }
+      return applyLeave({
         leaveTypeId: Number(typeId),
         startDate: start,
         endDate: end,
@@ -189,6 +201,8 @@ export function ApplyLeaveDialog({
         organisation: isOfficialDuty ? organisation : undefined,
         location: isOfficialDuty ? location : undefined,
         referenceNumber: isOfficialDuty ? referenceNumber : undefined,
+        attachmentName: attachment?.attachmentName,
+        attachmentUrl: attachment?.attachmentUrl,
         restrictedHolidayId: isRestrictedHoliday
           ? restrictedHolidayId
           : undefined,
@@ -198,7 +212,8 @@ export function ApplyLeaveDialog({
           isNonTeaching && coverageRequired
             ? (session.user.role ?? 'Staff')
             : undefined,
-      }),
+      });
+    },
     onSuccess: (saved) => {
       void queryClient.invalidateQueries({ queryKey: ['leave'] });
       toast.success(
@@ -597,6 +612,37 @@ export function ApplyLeaveDialog({
               onChange={(event) => setReason(event.target.value)}
               rows={2}
             />
+          </Field>
+
+          {/* Supporting Evidence Attachment */}
+          <Field>
+            <FieldLabel htmlFor="leave-attachment">
+              Supporting Document{' '}
+              {type?.attachmentRequired || isMedical
+                ? '(Recommended / Required by Policy)'
+                : '(Optional)'}
+            </FieldLabel>
+            <Input
+              id="leave-attachment"
+              type="file"
+              accept=".pdf,image/png,image/jpeg,image/webp"
+              onChange={(event) => {
+                const selected = event.target.files?.[0] ?? null;
+                if (selected && selected.size > 10 * 1024 * 1024) {
+                  setProblem('Supporting document must be 10 MB or smaller.');
+                  setAttachmentFile(null);
+                  event.target.value = '';
+                  return;
+                }
+                setProblem('');
+                setAttachmentFile(selected);
+              }}
+            />
+            <FieldDescription>
+              {attachmentFile
+                ? `Selected: ${attachmentFile.name} — will upload securely when you submit.`
+                : 'PDF, PNG, JPEG, or WebP up to 10 MB (stored privately for authorized reviewers).'}
+            </FieldDescription>
           </Field>
 
           {/* Academic / Operational Impact Preview */}

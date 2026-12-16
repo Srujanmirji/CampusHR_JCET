@@ -399,44 +399,87 @@ export function createReportsRepository(
           status: 'ACTIVE',
           ...(departmentId ? { departmentId } : {}),
         },
-        include: {
-          department: true,
-          designation: true,
-          attendance: {
-            where: Object.keys(dateFilter).length
-              ? { date: dateFilter }
-              : undefined,
-          },
+        select: {
+          id: true,
+          employeeCode: true,
+          firstName: true,
+          lastName: true,
+          department: { select: { code: true } },
+          designation: { select: { name: true } },
         },
         orderBy: [{ department: { name: 'asc' } }, { employeeCode: 'asc' }],
       });
 
+      const employeeIds = employees.map((emp) => emp.id);
+      const grouped =
+        employeeIds.length > 0
+          ? await prisma.attendance.groupBy({
+              by: ['employeeId', 'status'],
+              where: {
+                employeeId: { in: employeeIds },
+                ...(Object.keys(dateFilter).length
+                  ? { date: dateFilter }
+                  : {}),
+              },
+              _count: { _all: true },
+            })
+          : [];
+
+      const countsByEmployee = new Map<
+        string,
+        {
+          present: number;
+          late: number;
+          halfDay: number;
+          absent: number;
+          onLeave: number;
+          totalRecorded: number;
+        }
+      >();
+
+      for (const row of grouped) {
+        let bucket = countsByEmployee.get(row.employeeId);
+        if (!bucket) {
+          bucket = {
+            present: 0,
+            late: 0,
+            halfDay: 0,
+            absent: 0,
+            onLeave: 0,
+            totalRecorded: 0,
+          };
+          countsByEmployee.set(row.employeeId, bucket);
+        }
+        const count = row._count._all;
+        if (row.status === 'PRESENT') bucket.present += count;
+        else if (row.status === 'LATE') bucket.late += count;
+        else if (row.status === 'HALF_DAY') bucket.halfDay += count;
+        else if (row.status === 'ABSENT') bucket.absent += count;
+        else if (row.status === 'ON_LEAVE') bucket.onLeave += count;
+        bucket.totalRecorded += count;
+      }
+
       let totalRateSum = 0;
       let employeesRecorded = 0;
       const records = employees.map((emp) => {
-        let present = 0;
-        let late = 0;
-        let halfDay = 0;
-        let absent = 0;
-        let onLeave = 0;
+        const counts = countsByEmployee.get(emp.id) ?? {
+          present: 0,
+          late: 0,
+          halfDay: 0,
+          absent: 0,
+          onLeave: 0,
+          totalRecorded: 0,
+        };
 
-        for (const a of emp.attendance) {
-          if (a.status === 'PRESENT') present++;
-          else if (a.status === 'LATE') late++;
-          else if (a.status === 'HALF_DAY') halfDay++;
-          else if (a.status === 'ABSENT') absent++;
-          else if (a.status === 'ON_LEAVE') onLeave++;
-        }
-
-        const totalRecorded = emp.attendance.length;
         // Count half day as 0.5, present and late as 1.0
-        const effectivePresent = present + late + halfDay * 0.5;
+        const effectivePresent =
+          counts.present + counts.late + counts.halfDay * 0.5;
         const attendanceRate =
-          totalRecorded > 0
-            ? Math.round((effectivePresent / totalRecorded) * 1000) / 10
+          counts.totalRecorded > 0
+            ? Math.round((effectivePresent / counts.totalRecorded) * 1000) / 10
             : 0;
 
-        if (totalRecorded > 0) {
+        if (counts.totalRecorded > 0) {
           totalRateSum += attendanceRate;
           employeesRecorded++;
         }
@@ -447,12 +490,12 @@ export function createReportsRepository(
           name: `${emp.firstName} ${emp.lastName}`.trim(),
           department: emp.department.code,
           designation: emp.designation.name,
-          present,
-          late,
-          halfDay,
-          absent,
-          onLeave,
-          totalRecorded,
+          present: counts.present,
+          late: counts.late,
+          halfDay: counts.halfDay,
+          absent: counts.absent,
+          onLeave: counts.onLeave,
+          totalRecorded: counts.totalRecorded,
           attendanceRate,
         };
       });

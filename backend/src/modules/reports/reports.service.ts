@@ -1,7 +1,61 @@
 import { HttpError } from '../../common/http-error.js';
 import type { Access } from '../auth/auth.service.js';
 import type { ReportsRepository } from './reports.repository.js';
-import type { ReportQuery } from './reports.schema.js';
+import {
+  MAX_REPORT_RANGE_DAYS,
+  reportRangeDays,
+  type ReportQuery,
+} from './reports.schema.js';
+
+const DEFAULT_ATTENDANCE_REPORT_DAYS = 90;
+const DAY_MS = 86_400_000;
+
+function formatUtcDate(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function shiftUtcDate(isoDate: string, deltaDays: number): string {
+  return formatUtcDate(new Date(Date.parse(`${isoDate}T00:00:00.000Z`) + deltaDays * DAY_MS));
+}
+
+function resolveBoundedAttendanceRange(
+  from?: string,
+  to?: string,
+): { from: string; to: string } {
+  const today = formatUtcDate(new Date());
+  if (!from && !to) {
+    return {
+      from: shiftUtcDate(today, -(DEFAULT_ATTENDANCE_REPORT_DAYS - 1)),
+      to: today,
+    };
+  }
+  if (from && !to) {
+    const maxEnd = shiftUtcDate(from, MAX_REPORT_RANGE_DAYS - 1);
+    const boundedTo = today >= from && today <= maxEnd ? today : maxEnd;
+    return { from, to: boundedTo };
+  }
+  if (!from && to) {
+    return {
+      from: shiftUtcDate(to, -(DEFAULT_ATTENDANCE_REPORT_DAYS - 1)),
+      to,
+    };
+  }
+  if (from! > to!) {
+    throw new HttpError(
+      400,
+      'VALIDATION_ERROR',
+      'To date must be on or after from date.',
+    );
+  }
+  if (reportRangeDays(from!, to!) > MAX_REPORT_RANGE_DAYS) {
+    throw new HttpError(
+      400,
+      'VALIDATION_ERROR',
+      `Date range cannot exceed ${MAX_REPORT_RANGE_DAYS} days.`,
+    );
+  }
+  return { from: from!, to: to! };
+}
 
 export interface ReportsService {
   getExecutiveSummary(
@@ -94,9 +148,10 @@ export function createReportsService(repo: ReportsRepository): ReportsService {
 
     async getAttendanceReport(access, query) {
       const deptId = resolveScopeDepartment(access, query.departmentId);
+      const { from, to } = resolveBoundedAttendanceRange(query.from, query.to);
       const data = await repo.getAttendanceReport({
-        from: query.from,
-        to: query.to,
+        from,
+        to,
         departmentId: deptId,
       });
 

@@ -1,9 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { HttpError } from '../../common/http-error.js';
 import { parse } from '../../common/validate.js';
 import { requirePermission } from '../../middleware/auth.js';
 import type { Access, AuthService } from '../auth/auth.service.js';
+import { documentFormat, MAX_DOCUMENT_BYTES } from '../documents/documents.files.js';
+import type { DocumentsRepository } from '../documents/documents.repository.js';
 import {
   approveSchema,
   balanceQuerySchema,
@@ -32,13 +36,25 @@ const typeId = (req: Request) => {
   return id.data;
 };
 
+const LEAVE_ATTACHMENT_PATTERN = /^\/documents\/([0-9a-fA-F-]{36})\/content$/;
+
 // Thin handlers: validation here, rules in the service.
-export function createLeaveRouter(auth: AuthService, leave: LeaveService) {
+export function createLeaveRouter(
+  auth: AuthService,
+  leave: LeaveService,
+  options?: {
+    documentsRepo?: DocumentsRepository;
+    documentsDir?: string;
+  },
+) {
   const canRead = requirePermission(auth, 'leave.read');
   const canApply = requirePermission(auth, 'leave.apply');
   const canCancel = requirePermission(auth, 'leave.cancel');
   const canApprove = requirePermission(auth, 'leave.approve');
   const canManageTypes = requirePermission(auth, 'leave_type.manage');
+  const uploadDir =
+    options?.documentsDir ??
+    path.resolve(process.cwd(), 'uploads', 'documents');
   return Router()
     .get('/types', ...canRead, async (_req, res) => {
       res.json({ data: await leave.types() });
@@ -71,6 +87,51 @@ export function createLeaveRouter(auth: AuthService, leave: LeaveService) {
     })
     .get('/requests/:id', ...canRead, async (req, res) => {
       res.json({ data: await leave.get(access(res), requestId(req)) });
+    })
+    .get('/requests/:id/attachment', ...canRead, async (req, res) => {
+      const request = await leave.get(access(res), requestId(req));
+      const match = request.attachmentUrl?.match(LEAVE_ATTACHMENT_PATTERN);
+      if (!match || !options?.documentsRepo) {
+        throw new HttpError(404, 'NOT_FOUND', 'Attachment not available.');
+      }
+      const doc = await options.documentsRepo.findById(match[1]!);
+      if (!doc || doc.employeeId !== request.employee.id) {
+        throw new HttpError(404, 'NOT_FOUND', 'Attachment not available.');
+      }
+      const name = path.basename(doc.fileUrl);
+      if (doc.fileUrl !== `/uploads/documents/${name}`) {
+        throw new HttpError(404, 'NOT_FOUND', 'Attachment file not found.');
+      }
+      const filePath = path.join(uploadDir, name);
+      if (!fs.existsSync(filePath)) {
+        throw new HttpError(404, 'NOT_FOUND', 'Attachment file not found.');
+      }
+      const stat = await fs.promises.lstat(filePath);
+      if (!stat.isFile() || stat.size > MAX_DOCUMENT_BYTES) {
+        throw new HttpError(
+          400,
+          'INVALID_FILE_TYPE',
+          'Attachment is unavailable for preview.',
+        );
+      }
+      const format = documentFormat(filePath);
+      res.set({
+        'Cache-Control': 'private, no-store, max-age=0',
+        Pragma: 'no-cache',
+        'Content-Type': format.mime,
+        'Content-Disposition': `inline; filename="leave-attachment.${format.ext}"`,
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.sendFile(
+        filePath,
+        { cacheControl: false, lastModified: false, acceptRanges: false },
+        (error) => {
+          if (error) {
+            if (!res.headersSent) res.status(404).end();
+            else res.destroy();
+          }
+        },
+      );
     })
     .patch('/requests/:id/approve', ...canApprove, async (req, res) => {
       const { note } = parse(approveSchema, req.body ?? {});
