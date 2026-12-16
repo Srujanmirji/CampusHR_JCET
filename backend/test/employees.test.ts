@@ -5,9 +5,11 @@ import {
   ownUpdateSchema,
 } from '../src/modules/employees/employee.schema.js';
 import {
+  createEmployeeService,
   employeeScope,
   nextEmployeeCode,
 } from '../src/modules/employees/employee.service.js';
+import type { EmployeeRepository } from '../src/modules/employees/employee.repository.js';
 
 const actor = { employeeId: 'e1', departmentId: 3 };
 
@@ -60,4 +62,60 @@ test('input is normalised and own updates are contact-only', () => {
     true,
   );
   assert.equal(ownUpdateSchema.safeParse({ firstName: 'X' }).success, false);
+  assert.equal(ownUpdateSchema.safeParse({ biometricPin: '104' }).success, false);
+});
+
+test('biometricPin is validated, normalized, and checked for conflicts', async () => {
+  const base = {
+    employeeCode: 'JCET-CSE-050',
+    firstName: 'Ravi',
+    lastName: 'Desai',
+    email: 'ravi.desai@jcethbl.edu.in',
+    departmentId: 1,
+    designationId: 2,
+    employmentType: 'PERMANENT' as const,
+    joiningDate: '2025-08-01',
+  };
+
+  assert.equal(
+    employeeCreateSchema.parse({ ...base, biometricPin: ' 104 ' }).biometricPin,
+    '104',
+  );
+  assert.equal(
+    employeeCreateSchema.parse({ ...base, biometricPin: '' }).biometricPin,
+    null,
+  );
+  assert.equal(
+    employeeCreateSchema.safeParse({ ...base, biometricPin: 'bad pin!' })
+      .success,
+    false,
+  );
+
+  const fakeRepo = {
+    findDepartment: async () => ({ id: 1, code: 'CSE' }),
+    findDesignation: async () => ({ id: 2 }),
+    findConflict: async () => ({
+      email: 'other@jcethbl.edu.in',
+      employeeCode: 'JCET-CSE-001',
+      biometricPin: '104',
+    }),
+  } as unknown as EmployeeRepository;
+
+  const service = createEmployeeService(fakeRepo);
+  await assert.rejects(
+    () =>
+      service.create(
+        {
+          userId: 'u1',
+          role: 'HR Admin',
+          scope: 'all',
+          employeeId: null,
+          departmentId: null,
+        },
+        { ...base, biometricPin: '104' },
+      ),
+    (err: unknown) =>
+      err instanceof Error &&
+      err.message === 'Another employee already uses this biometric PIN.',
+  );
 });

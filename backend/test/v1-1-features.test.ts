@@ -41,7 +41,11 @@ test('employee bulk import validates dry-run rows, skips duplicates, and commits
     employee: {
       async findMany() {
         return [
-          { employeeCode: 'JCET-CSE-001', email: 'existing@jcethbl.edu.in' },
+          {
+            employeeCode: 'JCET-CSE-001',
+            email: 'existing@jcethbl.edu.in',
+            biometricPin: '101',
+          },
         ];
       },
       create(args: { data: Record<string, unknown> }) {
@@ -64,9 +68,20 @@ test('employee bulk import validates dry-run rows, skips duplicates, and commits
   const rows = [
     {
       employeeCode: 'JCET-CSE-101',
+      biometricPin: '105',
       firstName: 'Asha',
       lastName: 'Kulkarni',
       email: 'asha@jcethbl.edu.in',
+      departmentCode: 'CSE',
+      designationName: 'Assistant Professor',
+      joiningDate: '2026-08-01',
+    },
+    {
+      employeeCode: 'JCET-CSE-102',
+      biometricPin: '101',
+      firstName: 'PinDup',
+      lastName: 'User',
+      email: 'pindup@jcethbl.edu.in',
       departmentCode: 'CSE',
       designationName: 'Assistant Professor',
       joiningDate: '2026-08-01',
@@ -111,13 +126,14 @@ test('employee bulk import validates dry-run rows, skips duplicates, and commits
   assert.equal(statusCode, 200);
   const dryData = (jsonBody as { data: Record<string, unknown> }).data;
   assert.equal(dryData.validOrCreatedCount, 1);
-  assert.equal(dryData.skippedCount, 1);
+  assert.equal(dryData.skippedCount, 2);
   assert.equal(dryData.errorCount, 1);
   assert.equal(created.length, 0);
 
-  // Commit writes only the 1 valid row
+  // Commit writes only the 1 valid row with its biometricPin
   await handler({ body: { dryRun: false, rows }, ip: '127.0.0.1' } as Request, makeRes());
   assert.equal(statusCode, 201);
   assert.equal(created.length, 1);
   assert.equal(created[0]?.employeeCode, 'JCET-CSE-101');
+  assert.equal(created[0]?.biometricPin, '105');
 });

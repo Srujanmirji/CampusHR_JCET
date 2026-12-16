@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, RefreshCw } from 'lucide-react';
 import { listDepartments } from '@/features/departments/api/departments';
+import { listHelpdeskTickets } from '@/features/helpdesk/api/helpdesk';
 import { useReportsSummary } from '@/features/reports/api/reports';
 import { useCan } from '@/features/auth/hooks/useCan';
 import { useLeaveWaiting } from '@/features/leave/hooks/useLeaveWaiting';
@@ -41,6 +42,11 @@ export default function DashboardPage() {
     queryKey: ['departments'],
     queryFn: listDepartments,
     enabled: isOverview && can('department.read'),
+  });
+  const openTickets = useQuery({
+    queryKey: ['helpdesk', 'tickets', { status: 'OPEN' }],
+    queryFn: () => listHelpdeskTickets({ status: 'OPEN' }),
+    enabled: isOverview && can('helpdesk.manage'),
   });
   const [refreshing, setRefreshing] = useState(false);
   const summary = campus.data;
@@ -197,6 +203,17 @@ export default function DashboardPage() {
                   : 'Open the employee directory',
                 href: '/employees',
                 permission: 'employee.read',
+              },
+              {
+                label: 'Open helpdesk tickets',
+                detail: queueDetail(
+                  openTickets.data?.data.length,
+                  openTickets.isPending,
+                  openTickets.isError,
+                  'awaiting HR response',
+                ),
+                href: '/helpdesk',
+                permission: 'helpdesk.manage',
               },
               {
                 label: 'Institutional documents',

@@ -8,6 +8,8 @@ import {
   Repeat2,
   ChartColumn,
   Files,
+  LifeBuoy,
+  Award,
   Send,
   ArrowUpRight,
 } from 'lucide-react';
@@ -73,6 +75,18 @@ const actions = [
     icon: ChartColumn,
     path: '/reports',
     permission: 'report.read',
+  },
+  {
+    label: 'NAAC / NBA Reports',
+    icon: Award,
+    path: '/accreditation',
+    permission: 'report.read',
+  },
+  {
+    label: 'HR Helpdesk',
+    icon: LifeBuoy,
+    path: '/helpdesk',
+    permission: 'helpdesk.create',
   },
   {
     label: 'Send Notification',
