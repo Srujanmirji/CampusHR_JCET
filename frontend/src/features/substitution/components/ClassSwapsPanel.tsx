@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftRight, Check, LoaderCircle, Plus, X } from 'lucide-react';
+import { Check, LoaderCircle, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { Badge } from '@/components/ui/badge';
+import { SectionHeader } from '@/components/shared/PageHeader';
+import { StatusBadge, type Status } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -54,12 +56,20 @@ interface SwapItem {
 }
 
 const SWAP_STATUS_LABEL = {
-  PENDING_PEER: 'Awaiting Colleague',
+  PENDING_PEER: 'Awaiting colleague',
   PENDING_HOD: 'Awaiting HOD',
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
   CANCELLED: 'Cancelled',
 } as const;
+
+const SWAP_STATUS_TONE: Record<SwapItem['status'], Status> = {
+  PENDING_PEER: 'Pending',
+  PENDING_HOD: 'Pending',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+  CANCELLED: 'Cancelled',
+};
 
 export function ClassSwapsPanel({ canReview }: { canReview: boolean }) {
   const queryClient = useQueryClient();
@@ -172,47 +182,42 @@ export function ClassSwapsPanel({ canReview }: { canReview: boolean }) {
   const swaps = swapsQuery.data ?? [];
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <ArrowLeftRight className="size-4 text-primary" />
-            Mutual Class Swaps
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            Propose a mutual slot swap with a department colleague (Colleague
-            confirmation → HOD approval).
-          </p>
-        </div>
-        {myEmployeeId && (
-          <Button type="button" size="sm" onClick={() => setOpen(true)}>
-            <Plus className="size-4" />
-            Propose Swap
-          </Button>
-        )}
-      </div>
+    <section className="flex flex-col gap-3">
+      <SectionHeader
+        title="Mutual class swaps"
+        description="Exchange scheduled slots with a department colleague (colleague confirmation, then HOD approval)."
+        action={
+          myEmployeeId ? (
+            <Button type="button" size="sm" onClick={() => setOpen(true)}>
+              <Plus />
+              Propose swap
+            </Button>
+          ) : undefined
+        }
+      />
 
       {swapsQuery.isLoading ? (
         <Skeleton className="h-24 w-full rounded-lg" />
       ) : swaps.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
-          No mutual class swap requests yet.
-        </p>
+        <Card className="p-4 text-sm text-muted-foreground">
+          No mutual class swap requests recorded.
+        </Card>
       ) : (
-        <div className="flex flex-col divide-y rounded-lg border">
+        <Card className="divide-y overflow-hidden py-0">
           {swaps.map((s) => {
             const isPeer = s.peerEmployeeId === myEmployeeId;
             const isRequester = s.requesterEmployeeId === myEmployeeId;
             return (
               <div
                 key={s.id}
-                className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="text-xs">
+                <div className="text-sm">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="secondary">
-                      {SWAP_STATUS_LABEL[s.status]}
-                    </Badge>
+                    <StatusBadge
+                      status={SWAP_STATUS_TONE[s.status]}
+                      label={SWAP_STATUS_LABEL[s.status]}
+                    />
                     <span className="font-medium text-foreground">
                       {s.requesterEmployee.firstName}{' '}
                       {s.requesterEmployee.lastName} ({s.requesterEntry.subject.code}
@@ -221,7 +226,9 @@ export function ClassSwapsPanel({ canReview }: { canReview: boolean }) {
                       {s.peerEntry.subject.code}, {s.peerDate.slice(0, 10)})
                     </span>
                   </div>
-                  <p className="mt-1 text-muted-foreground">{s.reason}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {s.reason}
+                  </p>
                 </div>
                 <div className="flex flex-wrap gap-2 shrink-0">
                   {isPeer && s.status === 'PENDING_PEER' && (
@@ -283,7 +290,7 @@ export function ClassSwapsPanel({ canReview }: { canReview: boolean }) {
               </div>
             );
           })}
-        </div>
+        </Card>
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
