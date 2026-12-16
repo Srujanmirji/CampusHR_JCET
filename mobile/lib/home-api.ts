@@ -190,7 +190,8 @@ export type NotificationRoute =
   | '/leave/coverage'
   | `/leave/${string}`
   | '/calendar'
-  | '/circulars';
+  | '/circulars'
+  | '/helpdesk';
 
 export const UUID_PARAM_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -300,6 +301,9 @@ export function homeNotificationRoute(
   }
   if (path === '/circulars') {
     return canReadHome(user, 'circular.read') ? '/circulars' : null;
+  }
+  if (path === '/helpdesk') {
+    return canReadHome(user, 'helpdesk.create') ? '/helpdesk' : null;
   }
   return null;
 }

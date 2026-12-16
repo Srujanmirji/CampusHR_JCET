@@ -16,6 +16,7 @@ import {
   ClipboardList,
   UserPlus,
   Briefcase,
+  LifeBuoy,
 } from 'lucide-react';
 
 // `permission` (product/USER_ROLES.md) decides who sees each page; the
@@ -139,6 +140,13 @@ export const navigation: {
     group: 'Administration',
   },
   {
+    path: '/helpdesk',
+    permission: 'helpdesk.create',
+    label: 'HR Helpdesk',
+    icon: LifeBuoy,
+    group: 'Administration',
+  },
+  {
     path: '/academic-calendar',
     permission: 'academic_calendar.read',
     label: 'Academic Calendar',
@@ -242,6 +250,13 @@ export const facultyNavigation: {
     permission: 'notification.read',
     label: 'Notifications',
     icon: Bell,
+    group: 'Communication',
+  },
+  {
+    path: '/helpdesk',
+    permission: 'helpdesk.create',
+    label: 'HR Helpdesk',
+    icon: LifeBuoy,
     group: 'Communication',
   },
 ];
@@ -357,6 +372,13 @@ export const hodNavigation: {
     icon: Bell,
     group: 'Administration',
   },
+  {
+    path: '/helpdesk',
+    permission: 'helpdesk.create',
+    label: 'HR Helpdesk',
+    icon: LifeBuoy,
+    group: 'Administration',
+  },
 ];
 
 export const principalNavigation: {
@@ -463,6 +485,13 @@ export const principalNavigation: {
     icon: Bell,
     group: 'Executive & Reports',
   },
+  {
+    path: '/helpdesk',
+    permission: 'helpdesk.create',
+    label: 'HR Helpdesk',
+    icon: LifeBuoy,
+    group: 'Executive & Reports',
+  },
 ];
 
 export const nonTeachingNavigation: {
@@ -525,6 +554,13 @@ export const nonTeachingNavigation: {
     permission: 'notification.read',
     label: 'Campus Notices',
     icon: Bell,
+    group: 'Communication',
+  },
+  {
+    path: '/helpdesk',
+    permission: 'helpdesk.create',
+    label: 'HR Helpdesk',
+    icon: LifeBuoy,
     group: 'Communication',
   },
 ];

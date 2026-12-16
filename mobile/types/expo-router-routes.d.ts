@@ -30,6 +30,7 @@ declare module 'expo-router' {
       | '/documents'
       | '/documents/index'
       | '/exam-duty'
+      | '/helpdesk'
       | '/leave/coverage'
       | '/leave/[id]'
       | `/leave/${string}`

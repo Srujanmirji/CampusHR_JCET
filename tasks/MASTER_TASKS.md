@@ -42,6 +42,6 @@
 ## Phase 6 — Advanced
 
 - [ ] Recruitment
-- [ ] Helpdesk
+- [x] Helpdesk
 - [ ] NAAC/NBA reports
 - [ ] AI assistant
