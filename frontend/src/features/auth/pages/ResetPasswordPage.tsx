@@ -108,9 +108,13 @@ export default function ResetPasswordPage() {
     <main className="min-h-dvh flex items-center justify-center bg-background p-4">
       <div className="w-full max-w-md rounded-2xl border bg-card p-6 shadow-sm flex flex-col gap-5">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 font-semibold text-primary">
-            <ShieldCheck className="size-5" />
-            <span>CampusHR</span>
+          <div className="login-brand text-lg">
+            <span className="brand-symbol size-9" aria-hidden="true">
+              <ShieldCheck />
+            </span>
+            <span>
+              Campus<span className="brand-hr">HR</span>
+            </span>
           </div>
           <Link
             to="/login"
