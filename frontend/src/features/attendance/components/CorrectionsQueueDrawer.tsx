@@ -104,10 +104,7 @@ export function CorrectionsQueueDrawer({
           <SheetTitle className="flex items-center gap-2">
             <span>Attendance Corrections Queue</span>
             {pendingItems.length > 0 && (
-              <Badge
-                variant="secondary"
-                className="bg-amber-500/15 text-amber-600"
-              >
+              <Badge variant="secondary" className="tabular-nums">
                 {pendingItems.length} Pending
               </Badge>
             )}
@@ -124,11 +121,8 @@ export function CorrectionsQueueDrawer({
           </div>
         ) : pendingItems.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 mb-3">
-              <Check className="h-6 w-6" />
-            </div>
-            <h4 className="font-semibold text-foreground">All Caught Up!</h4>
-            <p className="text-sm text-muted-foreground max-w-[280px] mt-1">
+            <h4 className="font-semibold text-foreground">All caught up</h4>
+            <p className="mt-1 max-w-[280px] text-sm text-muted-foreground">
               There are no pending attendance correction requests waiting for
               your approval.
             </p>
@@ -222,7 +216,7 @@ export function CorrectionsQueueDrawer({
                     </Button>
                     <Button
                       size="sm"
-                      className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                      className="h-8 text-xs"
                       disabled={reviewMutation.isPending}
                       onClick={() => handleReview(item.id, 'APPROVED')}
                     >

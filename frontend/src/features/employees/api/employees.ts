@@ -17,6 +17,7 @@ export const STAFF_CATEGORIES = {
 const employeeSchema = z.object({
   id: z.string(),
   employeeCode: z.string(),
+  biometricPin: z.string().nullable().optional(),
   firstName: z.string(),
   lastName: z.string(),
   email: z.string(),
@@ -61,6 +62,7 @@ export interface EmployeeFilters {
 
 export interface EmployeeInput {
   employeeCode: string;
+  biometricPin?: string | null;
   firstName: string;
   lastName: string;
   email: string;

@@ -6,6 +6,7 @@ import type { Access } from '../auth/auth.service.js';
 
 const bulkRowSchema = z.object({
   employeeCode: z.string().trim().min(2).max(40),
+  biometricPin: z.string().trim().max(32).optional(),
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
   email: z.string().trim().email().max(160),
@@ -41,7 +42,9 @@ export function createEmployeeBulkImportHandler(prisma: PrismaClient) {
     const [departments, designations, existingEmployees] = await Promise.all([
       prisma.department.findMany({ select: { id: true, code: true, name: true } }),
       prisma.designation.findMany({ select: { id: true, name: true } }),
-      prisma.employee.findMany({ select: { employeeCode: true, email: true } }),
+      prisma.employee.findMany({
+        select: { employeeCode: true, email: true, biometricPin: true },
+      }),
     ]);
 
     const deptByCode = new Map(
@@ -56,13 +59,20 @@ export function createEmployeeBulkImportHandler(prisma: PrismaClient) {
     const existingEmails = new Set(
       existingEmployees.map((e) => e.email.toLowerCase()),
     );
+    const existingPins = new Set(
+      existingEmployees
+        .map((e) => e.biometricPin?.trim())
+        .filter((p): p is string => Boolean(p)),
+    );
 
     const seenCodes = new Set<string>();
     const seenEmails = new Set<string>();
+    const seenPins = new Set<string>();
     const results: BulkImportRowResult[] = [];
     const toCreate: Array<{
       rowNumber: number;
       employeeCode: string;
+      biometricPin: string | null;
       firstName: string;
       lastName: string;
       email: string;
@@ -97,19 +107,21 @@ export function createEmployeeBulkImportHandler(prisma: PrismaClient) {
       const row = parsed.data;
       const codeKey = row.employeeCode.toUpperCase();
       const emailKey = row.email.toLowerCase();
+      const pinValue = row.biometricPin?.trim() || null;
 
       if (
         existingCodes.has(codeKey) ||
         existingEmails.has(emailKey) ||
         seenCodes.has(codeKey) ||
-        seenEmails.has(emailKey)
+        seenEmails.has(emailKey) ||
+        (pinValue && (existingPins.has(pinValue) || seenPins.has(pinValue)))
       ) {
         results.push({
           rowNumber,
           employeeCode: row.employeeCode,
           email: row.email,
           status: 'SKIPPED_DUPLICATE',
-          message: 'Employee code or email already exists.',
+          message: 'Employee code, email, or biometric PIN already exists.',
         });
         continue;
       }
@@ -140,9 +152,11 @@ export function createEmployeeBulkImportHandler(prisma: PrismaClient) {
 
       seenCodes.add(codeKey);
       seenEmails.add(emailKey);
+      if (pinValue) seenPins.add(pinValue);
       toCreate.push({
         rowNumber,
         employeeCode: row.employeeCode,
+        biometricPin: pinValue,
         firstName: row.firstName,
         lastName: row.lastName,
         email: emailKey,
@@ -169,6 +183,7 @@ export function createEmployeeBulkImportHandler(prisma: PrismaClient) {
           prisma.employee.create({
             data: {
               employeeCode: item.employeeCode,
+              biometricPin: item.biometricPin,
               firstName: item.firstName,
               lastName: item.lastName,
               email: item.email,

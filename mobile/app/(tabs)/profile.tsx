@@ -183,6 +183,12 @@ export default function ProfileTab() {
             onPress={() => router.push('/exam-duty')}
           />
           <ProfileListRow
+            label="Mutual class swaps"
+            detail="Propose, accept & track faculty timetable swaps"
+            icon="timetable"
+            onPress={() => router.push('/class-swaps')}
+          />
+          <ProfileListRow
             label="Official On-Duty & Valuation"
             detail="OD applications, VTU duties & attendance certificates"
             icon="workload"
@@ -248,6 +254,12 @@ export default function ProfileTab() {
             label="Settings & notifications"
             icon="settings"
             onPress={() => router.push('/profile/settings')}
+          />
+          <ProfileListRow
+            label="HR & IT Helpdesk"
+            detail="Raise and track payroll, leave & IT tickets"
+            icon="help"
+            onPress={() => router.push('/helpdesk')}
           />
           <ProfileListRow
             label="Help & support"

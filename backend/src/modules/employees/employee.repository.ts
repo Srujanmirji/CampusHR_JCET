@@ -4,6 +4,7 @@ import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
 export const employeeSelect = {
   id: true,
   employeeCode: true,
+  biometricPin: true,
   firstName: true,
   lastName: true,
   email: true,
@@ -51,19 +52,28 @@ export function createEmployeeRepository(prisma: PrismaClient) {
       return prisma.employee.findFirst({ where, select: employeeSelect });
     },
 
-    /** An existing employee using this email or code, other than `exceptId`. */
+    /** An existing employee using this email, code, or biometric PIN, other than `exceptId`. */
     findConflict(
-      { email, employeeCode }: { email?: string; employeeCode?: string },
+      {
+        email,
+        employeeCode,
+        biometricPin,
+      }: {
+        email?: string;
+        employeeCode?: string;
+        biometricPin?: string | null;
+      },
       exceptId?: string,
     ) {
       const or = [
         ...(email ? [{ email }] : []),
         ...(employeeCode ? [{ employeeCode }] : []),
+        ...(biometricPin ? [{ biometricPin }] : []),
       ];
       if (or.length === 0) return Promise.resolve(null);
       return prisma.employee.findFirst({
         where: { OR: or, ...(exceptId ? { NOT: { id: exceptId } } : {}) },
-        select: { email: true, employeeCode: true },
+        select: { email: true, employeeCode: true, biometricPin: true },
       });
     },
 
