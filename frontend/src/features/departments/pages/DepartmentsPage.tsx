@@ -33,6 +33,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useCan } from '@/features/auth/hooks/useCan';
 import { listEmployees } from '@/features/employees/api/employees';
 import { ApiError } from '@/services/api';
+import { ActingHodPanel } from '../components/ActingHodPanel';
 import {
   createDepartment,
   listDepartments,
@@ -400,6 +401,7 @@ export default function DepartmentsPage() {
           </div>
         )}
       </div>
+      <ActingHodPanel departments={departments.data ?? []} />
       <AddDepartmentDialog open={adding} onOpenChange={setAdding} />
       {editing && (
         <EditDepartmentDialog

@@ -52,6 +52,8 @@ import { createReportsService } from './modules/reports/reports.service.js';
 import { createSubstitutionRepository } from './modules/substitution/substitution.repository.js';
 import { createSubstitutionRouter } from './modules/substitution/substitution.routes.js';
 import { createSubstitutionService } from './modules/substitution/substitution.service.js';
+import { createSubstitutionV2Router } from './modules/substitution/substitution-v2.routes.js';
+import { createActingHodRouter } from './modules/departments/acting-hod.routes.js';
 import { createTimetableRepository } from './modules/timetable/timetable.repository.js';
 import { createTimetableRouter } from './modules/timetable/timetable.routes.js';
 import { createTimetableService } from './modules/timetable/timetable.service.js';
@@ -321,6 +323,14 @@ export function createApp(
         academicCalendarService,
       ),
     ),
+  );
+  app.use(
+    '/api/v1/substitution',
+    createSubstitutionV2Router(auth, prisma, notifications.notifier),
+  );
+  app.use(
+    '/api/v1/acting-hod',
+    createActingHodRouter(auth, prisma, notifications.notifier),
   );
   app.use(
     '/api/v1/timetable',

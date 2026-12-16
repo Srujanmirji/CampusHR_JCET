@@ -39,6 +39,8 @@ import {
 } from '../components/AffectedClassCard';
 import { CoverageDialog } from '../components/CoverageDialog';
 import { MyCoverClasses } from '../components/MyCoverClasses';
+import { SubstitutionFairnessPanel } from '../components/SubstitutionFairnessPanel';
+import { ClassSwapsPanel } from '../components/ClassSwapsPanel';
 
 export default function SubstitutionPage() {
   const scopeOf = useScope();
@@ -79,9 +81,12 @@ export default function SubstitutionPage() {
       <PageTransition>
         <PageHeader
           title="Smart faculty substitution"
-          description="Classes you cover while a colleague is on leave."
+          description="Classes you cover while a colleague is on leave, and mutual class swaps."
         />
-        <MyCoverClasses />
+        <div className="flex flex-col gap-6">
+          <MyCoverClasses />
+          <ClassSwapsPanel canReview={false} />
+        </div>
       </PageTransition>
     );
   }
@@ -333,6 +338,10 @@ export default function SubstitutionPage() {
           }}
         />
       )}
+      <div className="mt-8 flex flex-col gap-6">
+        <SubstitutionFairnessPanel />
+        <ClassSwapsPanel canReview={canAssign} />
+      </div>
     </PageTransition>
   );
 }
