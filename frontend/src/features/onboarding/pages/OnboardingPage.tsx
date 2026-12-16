@@ -1,5 +1,8 @@
 import { usePendingAction } from '@/lib/usePendingAction';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { PageTransition } from '@/components/shared/PageTransition';
 import { WorkflowDialog } from '@/components/shared/WorkflowDialog';
+import { Button } from '@/components/ui/button';
 import { DialogTitle } from '@/components/ui/dialog';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -371,36 +374,20 @@ ${institution.authorizedSignatory}
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="rounded-lg bg-primary p-2 text-primary-foreground shadow-sm">
-              <UserPlus className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-                Employee Onboarding & Appointment Letters
-              </h1>
-              <p className="text-xs text-muted-foreground sm:text-sm">
-                Recruit pipeline, official appointment letters, document
-                verification, and faculty code allocation.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {canManage && (
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-teal-500/20 active:bg-primary/80"
-          >
-            <UserPlus className="h-4 w-4" />
-            <span>Add Selected Candidate</span>
-          </button>
-        )}
-      </div>
+    <PageTransition>
+      <div className="space-y-6">
+        <PageHeader
+          title="Employee Onboarding & Appointment Letters"
+          description="Recruit pipeline, official appointment letters, document verification, and faculty code allocation."
+          action={
+            canManage ? (
+              <Button onClick={() => setShowAddModal(true)}>
+                <UserPlus className="size-4" />
+                Add Selected Candidate
+              </Button>
+            ) : undefined
+          }
+        />
 
       {/* Notifications */}
       {actionSuccess && (
@@ -1505,7 +1492,7 @@ ${institution.authorizedSignatory}
               <button
                 type="submit"
                 disabled={actionPending}
-                className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                className="rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
               >
                 Confirm & Allocate Code
               </button>
@@ -1513,6 +1500,7 @@ ${institution.authorizedSignatory}
           </form>
         </WorkflowDialog>
       )}
-    </div>
+      </div>
+    </PageTransition>
   );
 }

@@ -1,5 +1,8 @@
 import { usePendingAction } from '@/lib/usePendingAction';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { PageTransition } from '@/components/shared/PageTransition';
 import { WorkflowDialog } from '@/components/shared/WorkflowDialog';
+import { Button } from '@/components/ui/button';
 import { DialogTitle } from '@/components/ui/dialog';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -297,34 +300,20 @@ export default function OnDutyPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-primary p-2.5 text-primary-foreground shadow-sm">
-            <Briefcase className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-              Official On-Duty (OD) & Valuation Management
-            </h1>
-            <p className="text-xs text-muted-foreground sm:text-sm">
-              VTU Central Valuation, External Lab Examiner duties, Conferences &
-              automated attendance credits.
-            </p>
-          </div>
-        </div>
-
-        {canApply && (
-          <button
-            onClick={() => setShowApplyModal(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 active:bg-indigo-800"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Apply for On-Duty</span>
-          </button>
-        )}
-      </div>
+    <PageTransition>
+      <div className="space-y-6">
+        <PageHeader
+          title="Official On-Duty (OD) & Valuation Management"
+          description="VTU Central Valuation, External Lab Examiner duties, conferences, and automated attendance credits."
+          action={
+            canApply ? (
+              <Button onClick={() => setShowApplyModal(true)}>
+                <Plus className="size-4" />
+                Apply for On-Duty
+              </Button>
+            ) : undefined
+          }
+        />
 
       {/* Notifications */}
       {actionSuccess && (
@@ -1163,7 +1152,7 @@ export default function OnDutyPage() {
               <button
                 type="submit"
                 disabled={actionPending}
-                className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                className="rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
               >
                 Save Certificate
               </button>
@@ -1171,6 +1160,7 @@ export default function OnDutyPage() {
           </form>
         </WorkflowDialog>
       )}
-    </div>
+      </div>
+    </PageTransition>
   );
 }

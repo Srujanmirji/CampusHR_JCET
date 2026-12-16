@@ -608,7 +608,7 @@ export default function CircularsPage() {
                   setCreateForm({ ...createForm, title: e.target.value })
                 }
                 required
-                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </div>
 
@@ -626,7 +626,7 @@ export default function CircularsPage() {
                   onChange={(e) =>
                     setCreateForm({ ...createForm, category: e.target.value })
                   }
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 >
                   <option value="ADMINISTRATIVE">Administrative</option>
                   <option value="ACADEMIC">Academic</option>
@@ -651,7 +651,7 @@ export default function CircularsPage() {
                   onChange={(e) =>
                     setCreateForm({ ...createForm, priority: e.target.value })
                   }
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 >
                   <option value="NORMAL">Normal</option>
                   <option value="HIGH">High Priority</option>
@@ -676,7 +676,7 @@ export default function CircularsPage() {
                     targetAudience: e.target.value,
                   })
                 }
-                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               >
                 <option value="ALL">
                   All College (Teaching & Non-Teaching)
@@ -711,7 +711,7 @@ export default function CircularsPage() {
                     })
                   }
                   required
-                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 />
               </div>
             )}
@@ -732,7 +732,7 @@ export default function CircularsPage() {
                   setCreateForm({ ...createForm, content: e.target.value })
                 }
                 required
-                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </div>
 
@@ -754,7 +754,7 @@ export default function CircularsPage() {
                     attachmentUrl: e.target.value,
                   })
                 }
-                className="mt-1 w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
               />
             </div>
 

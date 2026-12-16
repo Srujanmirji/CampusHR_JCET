@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { usePendingAction } from '@/lib/usePendingAction';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { PageTransition } from '@/components/shared/PageTransition';
 import { WorkflowDialog } from '@/components/shared/WorkflowDialog';
+import { Button } from '@/components/ui/button';
 import { DialogTitle } from '@/components/ui/dialog';
 import React, { useState, useMemo } from 'react';
 import {
-  CalendarDays,
   Plus,
   ChevronLeft,
   ChevronRight,
@@ -426,39 +428,29 @@ export default function AcademicCalendarPage() {
   ];
 
   return (
-    <div className="min-w-0 space-y-6 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-border pb-5">
-        <div>
-          <div className="flex items-center gap-2">
-            <CalendarDays className="w-7 h-7 text-interactive" />
-            <h1 className="workspace-title">Academic Calendar</h1>
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Manage academic years, semesters, holidays and institutional working
-            days.
-          </p>
-        </div>
-
-        {canManage && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setShowAddSingleModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-primary-foreground bg-primary hover:bg-primary/90 rounded-lg shadow-sm transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              Add Event / Holiday
-            </button>
-            <button
-              onClick={() => setShowAddRangeModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-foreground bg-card border border-input hover:bg-muted rounded-lg shadow-sm transition-colors"
-            >
-              <CalendarRange className="w-4 h-4 text-muted-foreground" />
-              Date-Range Entry
-            </button>
-          </div>
-        )}
-      </div>
+    <PageTransition>
+      <div className="min-w-0 space-y-6">
+        <PageHeader
+          title="Academic Calendar"
+          description="Manage academic years, semesters, holidays, and institutional working days."
+          action={
+            canManage ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button onClick={() => setShowAddSingleModal(true)}>
+                  <Plus className="size-4" />
+                  Add Event / Holiday
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => setShowAddRangeModal(true)}
+                >
+                  <CalendarRange className="size-4" />
+                  Date-Range Entry
+                </Button>
+              </div>
+            ) : undefined
+          }
+        />
 
       {loading && <p role="status">Loading calendar overview…</p>}
       {calendarError && (
@@ -2072,6 +2064,7 @@ export default function AcademicCalendarPage() {
           )}
         </WorkflowDialog>
       )}
-    </div>
+      </div>
+    </PageTransition>
   );
 }
