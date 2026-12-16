@@ -97,7 +97,9 @@ export function createEmployeeService(repo: EmployeeRepository) {
         'ALREADY_EXISTS',
         conflict.email === input.email
           ? 'Another employee already uses this email.'
-          : 'This employee ID is already taken.',
+          : conflict.biometricPin && conflict.biometricPin === input.biometricPin
+            ? 'Another employee already uses this biometric PIN.'
+            : 'This employee ID is already taken.',
       );
     }
   }
@@ -121,7 +123,13 @@ export function createEmployeeService(repo: EmployeeRepository) {
           query.search
             ? {
                 OR: (
-                  ['firstName', 'lastName', 'email', 'employeeCode'] as const
+                  [
+                    'firstName',
+                    'lastName',
+                    'email',
+                    'employeeCode',
+                    'biometricPin',
+                  ] as const
                 ).map((field) => ({
                   [field]: { contains: query.search, mode: 'insensitive' },
                 })),

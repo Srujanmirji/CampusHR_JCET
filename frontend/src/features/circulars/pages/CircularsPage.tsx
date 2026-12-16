@@ -1,18 +1,19 @@
 import { usePendingAction } from '@/lib/usePendingAction';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { PageTransition } from '@/components/shared/PageTransition';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { WorkflowDialog } from '@/components/shared/WorkflowDialog';
+import { Badge } from '@/components/ui/badge';
 import { DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   FileText,
   Search,
   Plus,
-  CheckCircle2,
   Download,
-  ShieldAlert,
-  Users,
   Calendar,
-  AlertCircle,
   Eye,
   Check,
 } from 'lucide-react';
@@ -212,199 +213,165 @@ export default function CircularsPage() {
   };
 
   return (
-    <div className="space-y-6 p-6">
-      {/* Top Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b pb-5">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-blue-50 text-blue-600 rounded-lg dark:bg-blue-950/40 dark:text-blue-400">
-              <FileText className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-                Digital Circulars & Institutional Notice Board
-                {totalCount > 0 && (
-                  <span className="text-xs font-normal px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                    {totalCount} notices
-                  </span>
-                )}
-              </h1>
-              <p className="text-sm text-muted-foreground dark:text-muted-foreground">
-                Official JCET administrative circulars, VTU notifications &
-                verifiable read compliance
-              </p>
-            </div>
+    <PageTransition>
+      <div className="space-y-6">
+        <PageHeader
+          title="Digital Circulars & Notice Board"
+          description="Official JCET administrative circulars, VTU notifications, and read receipt compliance."
+          action={
+            canManage ? (
+              <Button onClick={() => setShowCreateModal(true)}>
+                <Plus className="size-4" />
+                Publish Circular
+              </Button>
+            ) : undefined
+          }
+        />
+
+        {/* Alerts */}
+        {actionSuccess && (
+          <div
+            role="status"
+            className="rounded-lg border bg-card p-3.5 text-sm text-foreground"
+          >
+            {actionSuccess}
+          </div>
+        )}
+        {actionError && (
+          <div
+            role="alert"
+            className="rounded-lg border border-destructive/40 bg-destructive/5 p-3.5 text-sm text-destructive"
+          >
+            {actionError}
+          </div>
+        )}
+
+        {/* Filter and Search Bar */}
+        <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+          <div className="flex flex-wrap gap-1.5">
+            {CATEGORIES.map((cat) => (
+              <Button
+                key={cat.key}
+                type="button"
+                size="sm"
+                variant={selectedCategory === cat.key ? 'default' : 'outline'}
+                aria-pressed={selectedCategory === cat.key}
+                onClick={() => {
+                  setSelectedCategory(cat.key);
+                  setPage(1);
+                }}
+              >
+                {cat.label}
+              </Button>
+            ))}
+          </div>
+
+          <div className="relative min-w-[240px]">
+            <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
+            <Input
+              type="text"
+              aria-label="Search circulars"
+              placeholder="Search circulars..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              className="pl-9"
+            />
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {canManage && (
-            <button
-              onClick={() => setShowCreateModal(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
-            >
-              <Plus className="w-4 h-4" />
-              Publish Circular
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Alerts */}
-      {actionSuccess && (
-        <div className="p-4 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-2 text-sm">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-          <span>{actionSuccess}</span>
-        </div>
-      )}
-      {actionError && (
-        <div className="p-4 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 flex items-center gap-2 text-sm">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-          <span>{actionError}</span>
-        </div>
-      )}
-
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat.key}
-              aria-pressed={selectedCategory === cat.key}
-              onClick={() => {
-                setSelectedCategory(cat.key);
-                setPage(1);
-              }}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                selectedCategory === cat.key
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-              }`}
-            >
-              {cat.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative min-w-[240px]">
-          <Search className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground" />
-          <input
-            type="text"
-            aria-label="Search circulars"
-            placeholder="Search circulars..."
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPage(1);
-            }}
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-          />
-        </div>
-      </div>
-
-      {/* Circular Cards Grid */}
-      {searching || circularList.isPending ? (
-        <div
-          role="status"
-          className="p-12 text-center text-muted-foreground text-sm"
-        >
-          Loading institutional notices and circulars...
-        </div>
-      ) : circularList.isError ? (
-        <div className="p-12 text-center">
-          <p role="alert" className="text-sm text-destructive">
-            Could not load institutional notices.
-          </p>
-          <Button
-            variant="outline"
-            className="mt-2"
-            onClick={() => void circularList.refetch()}
+        {/* Circular Cards Grid */}
+        {searching || circularList.isPending ? (
+          <div
+            role="status"
+            className="p-12 text-center text-sm text-muted-foreground"
           >
-            Retry
-          </Button>
-        </div>
-      ) : circulars.length === 0 ? (
-        <div className="p-12 text-center border rounded-xl bg-white dark:bg-slate-800 text-muted-foreground">
-          <FileText className="w-10 h-10 mx-auto text-slate-300 mb-2" />
-          <p className="text-base font-semibold text-slate-700 dark:text-slate-200">
-            No circulars found
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            Check back later for new college announcements or clear filters.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {circulars.map((circ) => (
-            <article
-              key={circ.id}
-              className="relative bg-white dark:bg-slate-800 border rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between group"
+            Loading institutional notices and circulars...
+          </div>
+        ) : circularList.isError ? (
+          <div className="p-12 text-center">
+            <p role="alert" className="text-sm text-destructive">
+              Could not load institutional notices.
+            </p>
+            <Button
+              variant="outline"
+              className="mt-2"
+              onClick={() => void circularList.refetch()}
             >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                    {circ.circularNumber}
-                  </span>
+              Retry
+            </Button>
+          </div>
+        ) : circulars.length === 0 ? (
+          <div className="rounded-xl border bg-card p-12 text-center text-muted-foreground">
+            <p className="text-base font-semibold text-foreground">
+              No circulars found
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Check back later for new college announcements or clear filters.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {circulars.map((circ) => (
+              <article
+                key={circ.id}
+                className="group relative flex flex-col justify-between rounded-xl border bg-card p-5 transition-colors hover:bg-muted/20"
+              >
+                <div>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="rounded bg-muted px-2 py-0.5 font-mono text-xs font-medium text-muted-foreground">
+                      {circ.circularNumber}
+                    </span>
 
-                  <div className="flex items-center gap-1.5">
-                    {circ.priority === 'URGENT' && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50 dark:text-rose-300 dark:bg-rose-950/40 px-2 py-0.5 rounded-full">
-                        <ShieldAlert className="w-3 h-3" aria-hidden="true" />
-                        Urgent
-                      </span>
-                    )}
-                    {circ.hasRead ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-800 bg-emerald-50 dark:text-emerald-300 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">
-                        <Check className="w-3 h-3" aria-hidden="true" />
-                        Read
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-800 bg-amber-50 dark:text-amber-300 dark:bg-amber-950/40 px-2 py-0.5 rounded-full">
-                        <span
-                          className="w-1.5 h-1.5 rounded-full bg-amber-500"
-                          aria-hidden="true"
-                        />
-                        Unread
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {circ.priority === 'URGENT' && (
+                        <StatusBadge status="Overloaded" label="Urgent" />
+                      )}
+                      {circ.hasRead ? (
+                        <StatusBadge status="Approved" label="Read" />
+                      ) : (
+                        <StatusBadge status="Pending" label="Unread" />
+                      )}
+                    </div>
                   </div>
+
+                  <h3 className="font-semibold text-foreground transition-colors group-hover:text-primary">
+                    <button
+                      type="button"
+                      className="line-clamp-2 cursor-pointer text-left after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
+                      onClick={() => void handleOpenCircular(circ)}
+                    >
+                      {circ.title}
+                    </button>
+                  </h3>
+
+                  <p className="mt-2 line-clamp-3 text-xs text-muted-foreground">
+                    {circ.content}
+                  </p>
                 </div>
 
-                <h3 className="font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-300 transition-colors">
-                  <button
-                    type="button"
-                    className="text-left line-clamp-2 cursor-pointer after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
-                    onClick={() => void handleOpenCircular(circ)}
-                  >
-                    {circ.title}
-                  </button>
-                </h3>
+                <div className="mt-4 flex items-center justify-between border-t pt-3 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-1 tabular-nums">
+                    <Calendar className="size-3.5" />
+                    <span>
+                      {new Date(circ.publishedAt).toLocaleDateString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </span>
+                  </div>
 
-                <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-2 line-clamp-3">
-                  {circ.content}
-                </p>
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between text-xs text-muted-foreground">
-                <div className="flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5" />
-                  <span>
-                    {new Date(circ.publishedAt).toLocaleDateString('en-IN', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric',
-                    })}
-                  </span>
+                  <Badge variant="secondary" className="text-[11px] font-normal">
+                    {circ.category.replace('_', ' ')}
+                  </Badge>
                 </div>
-
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300">
-                  {circ.category.replace('_', ' ')}
-                </span>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
+              </article>
+            ))}
+          </div>
+        )}
       {!searching && circularList.isSuccess && (page > 1 || totalPages > 1) && (
         <nav
           aria-label="Circular archive pages"
@@ -445,34 +412,32 @@ export default function CircularsPage() {
           {/* Modal Header */}
           <div className="p-6 border-b flex items-start justify-between">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline" className="font-mono text-xs">
                   {selectedCircular.circularNumber}
-                </span>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                </Badge>
+                <Badge variant="secondary" className="text-xs font-normal">
                   {selectedCircular.category}
-                </span>
+                </Badge>
                 {selectedCircular.targetAudience !== 'ALL' && (
-                  <span className="text-xs font-medium px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
+                  <Badge variant="outline" className="text-xs font-normal">
                     Audience:{' '}
                     {selectedCircular.targetAudience.replace('_', ' ')}
-                  </span>
+                  </Badge>
                 )}
               </div>
-              <DialogTitle className="text-xl font-bold mt-2">
+              <DialogTitle className="mt-2 text-xl font-semibold">
                 {selectedCircular.title}
               </DialogTitle>
-              <div className="text-xs text-muted-foreground mt-1 flex items-center gap-3">
-                <span>
+              <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
+                <span className="tabular-nums">
                   Published on{' '}
                   {new Date(selectedCircular.publishedAt).toLocaleString(
                     'en-IN',
                   )}
                 </span>
                 {selectedCircular.hasRead && (
-                  <span className="text-emerald-600 font-medium flex items-center gap-1">
-                    <Check className="w-3.5 h-3.5" /> Read Receipt Acknowledged
-                  </span>
+                  <StatusBadge status="Approved" label="Acknowledged" />
                 )}
               </div>
             </div>
@@ -492,10 +457,10 @@ export default function CircularsPage() {
             </div>
 
             {selectedCircular.attachmentUrl && (
-              <div className="p-3 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 rounded-lg flex items-center justify-between">
+              <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
                 <div className="flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-blue-600" />
-                  <span className="text-xs font-medium text-blue-900 dark:text-blue-200">
+                  <FileText className="size-4 text-muted-foreground" />
+                  <span className="text-xs font-medium text-foreground">
                     {selectedCircular.attachmentName ||
                       'Official Attached Document'}
                   </span>
@@ -504,52 +469,53 @@ export default function CircularsPage() {
                   href={selectedCircular.attachmentUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-xs font-semibold text-blue-600 hover:underline inline-flex items-center gap-1"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                 >
-                  <Download className="w-3.5 h-3.5" /> View / Download
+                  <Download className="size-3.5" /> View / Download
                 </a>
               </div>
             )}
 
             {/* Compliance Section for Admins / HODs */}
             {canManage && (
-              <div className="pt-4 border-t">
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <Users className="w-4 h-4 text-indigo-500" />
+              <div className="border-t pt-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Read Receipt Compliance Register
                   </span>
                   {!complianceData && (
-                    <button
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => handleLoadCompliance(selectedCircular.id)}
                       disabled={loadingCompliance}
-                      className="text-xs font-medium text-indigo-600 hover:underline inline-flex items-center gap-1"
                     >
-                      <Eye className="w-3.5 h-3.5" />
+                      <Eye className="size-3.5" />
                       {loadingCompliance
                         ? 'Loading...'
                         : 'Check Reader Compliance'}
-                    </button>
+                    </Button>
                   )}
                 </div>
 
                 {complianceData && (
-                  <div className="space-y-3 bg-slate-50 dark:bg-slate-900/40 p-4 rounded-lg border">
-                    <div className="flex items-center justify-between text-xs">
+                  <div className="space-y-3 rounded-lg border bg-muted/30 p-4">
+                    <div className="flex items-center justify-between text-xs tabular-nums">
                       <span>
                         <strong>{complianceData.readCount}</strong> of{' '}
                         <strong>{complianceData.eligibleCount}</strong> staff
                         acknowledged
                       </span>
-                      <span className="font-bold text-indigo-600">
+                      <span className="font-semibold text-foreground">
                         {complianceData.compliancePercentage}% Compliance
                       </span>
                     </div>
 
                     {/* Progress bar */}
-                    <div className="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                       <div
-                        className="bg-indigo-600 h-2 rounded-full transition-all"
+                        className="h-2 rounded-full bg-primary transition-all"
                         style={{
                           width: `${complianceData.compliancePercentage}%`,
                         }}
@@ -561,15 +527,16 @@ export default function CircularsPage() {
                         Audited read receipt timestamps with client IP
                         verification
                       </span>
-                      <button
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
                         onClick={() =>
                           handleExportComplianceCsv(selectedCircular.id)
                         }
-                        className="text-xs font-semibold text-slate-700 dark:text-slate-200 hover:underline inline-flex items-center gap-1"
                       >
-                        <Download className="w-3.5 h-3.5" /> Export Compliance
-                        CSV
-                      </button>
+                        <Download className="size-3.5" /> Export Compliance CSV
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -578,26 +545,27 @@ export default function CircularsPage() {
           </div>
 
           {/* Modal Footer */}
-          <div className="p-4 border-t flex items-center justify-between bg-slate-50 dark:bg-slate-900/40">
+          <div className="flex items-center justify-between border-t bg-muted/20 p-4">
             <span className="text-xs text-muted-foreground">
-              Official Document · JCET Academic ERP
+              Official Document · JCET Hubballi
             </span>
 
             <div className="flex items-center gap-2">
-              <button
+              <Button
+                type="button"
+                variant="outline"
                 onClick={() => setSelectedCircular(null)}
-                className="px-4 py-2 text-sm rounded-lg border hover:bg-slate-100 dark:hover:bg-slate-700"
               >
                 Close
-              </button>
+              </Button>
               {!selectedCircular.hasRead && (
-                <button
+                <Button
+                  type="button"
                   onClick={() => handleAcknowledge(selectedCircular.id)}
-                  className="px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 hover:bg-blue-700 text-white inline-flex items-center gap-1.5"
                 >
-                  <Check className="w-4 h-4" />
+                  <Check className="size-4" />
                   Acknowledge Notice
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -612,8 +580,7 @@ export default function CircularsPage() {
           onDismiss={() => setShowCreateModal(false)}
           className="p-6 sm:max-w-lg"
         >
-          <DialogTitle className="text-lg font-bold flex items-center gap-2">
-            <FileText className="w-5 h-5 text-blue-600" />
+          <DialogTitle className="text-lg font-semibold">
             Publish Official Circular
           </DialogTitle>
 
@@ -791,25 +758,22 @@ export default function CircularsPage() {
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t">
-              <button
+            <div className="flex justify-end gap-2 border-t pt-3">
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => setShowCreateModal(false)}
-                className="px-3.5 py-2 text-sm rounded-lg border hover:bg-slate-50 dark:hover:bg-slate-700"
               >
                 Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={actionPending}
-                className="px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 hover:bg-blue-700 text-white"
-              >
+              </Button>
+              <Button type="submit" disabled={actionPending}>
                 Publish Notice
-              </button>
+              </Button>
             </div>
           </form>
         </WorkflowDialog>
       )}
-    </div>
+      </div>
+    </PageTransition>
   );
 }

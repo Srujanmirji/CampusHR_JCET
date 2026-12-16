@@ -1,5 +1,5 @@
 import { AlertTriangle, ArrowRight } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
@@ -23,23 +23,21 @@ export function CandidateCard({
       reason?.toLowerCase().includes('hour') ||
       (maxHours !== null && hoursAfter > maxHours));
 
-  const status = best
+  const badgeStatus = best
+    ? ('Available' as const)
+    : eligible
+      ? ('Available' as const)
+      : isAtCapacity
+        ? ('At Capacity' as const)
+        : ('Rejected' as const);
+
+  const badgeLabel = best
     ? 'Recommended'
     : eligible
       ? 'Available'
       : isAtCapacity
         ? 'At capacity'
         : 'Unavailable';
-
-  const statusBadgeClass = {
-    Recommended:
-      'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300',
-    Available:
-      'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300',
-    'At capacity':
-      'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300',
-    Unavailable: 'border-destructive/40 bg-destructive/10 text-destructive',
-  }[status];
 
   return (
     <Card
@@ -60,12 +58,7 @@ export function CandidateCard({
               {faculty.designation} · {faculty.department.code}
             </p>
           </div>
-          <Badge
-            variant="outline"
-            className={cn('font-semibold', statusBadgeClass)}
-          >
-            {status}
-          </Badge>
+          <StatusBadge status={badgeStatus} label={badgeLabel} />
         </div>
 
         <div className="flex flex-col gap-1.5 border-y py-2 text-xs text-muted-foreground">

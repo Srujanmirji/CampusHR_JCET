@@ -61,6 +61,13 @@ const formSchema = z.object({
       /^[A-Za-z0-9][A-Za-z0-9-]{1,30}$/,
       'Use letters, digits and hyphens.',
     ),
+  biometricPin: z
+    .string()
+    .trim()
+    .regex(
+      /^([A-Za-z0-9_-]{1,32})?$/,
+      'Use letters, digits, underscores, or hyphens.',
+    ),
   designationId: z.string().min(1, 'Choose a designation.'),
   employmentType: z.enum(
     ['PERMANENT', 'CONTRACT', 'PROBATIONARY', 'VISITING'],
@@ -85,6 +92,7 @@ function toValues(employee?: Employee): FormValues {
     phone: employee?.phone ?? '',
     departmentId: employee ? String(employee.department.id) : '',
     employeeCode: employee?.employeeCode ?? '',
+    biometricPin: employee?.biometricPin ?? '',
     designationId: employee ? String(employee.designation.id) : '',
     employmentType: employee?.employmentType ?? ('' as 'PERMANENT'),
     joiningDate: employee?.joiningDate ?? '',
@@ -164,6 +172,7 @@ export function EmployeeFormSheet({
         phone: blank(values.phone),
         departmentId: Number(values.departmentId),
         employeeCode: values.employeeCode,
+        biometricPin: blank(values.biometricPin),
         designationId: Number(values.designationId),
         employmentType: values.employmentType,
         joiningDate: values.joiningDate,
@@ -318,6 +327,24 @@ export function EmployeeFormSheet({
                 </FieldDescription>
               )}
               {fieldError('employeeCode')}
+            </Field>
+            <Field data-invalid={Boolean(errors.biometricPin)}>
+              <FieldLabel htmlFor="biometricPin">
+                Biometric machine PIN (optional)
+              </FieldLabel>
+              <Input
+                id="biometricPin"
+                autoComplete="off"
+                placeholder="e.g. 104"
+                className="font-mono"
+                {...described('biometricPin')}
+                {...register('biometricPin')}
+              />
+              <FieldDescription>
+                User ID enrolled on the campus eSSL terminal. Leave blank if
+                identical to the Employee ID.
+              </FieldDescription>
+              {fieldError('biometricPin')}
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field data-invalid={Boolean(errors.designationId)}>

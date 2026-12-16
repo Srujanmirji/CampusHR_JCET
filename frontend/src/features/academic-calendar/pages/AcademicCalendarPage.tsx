@@ -913,7 +913,7 @@ export default function AcademicCalendarPage() {
               {canManage && (
                 <button
                   onClick={() => setShowAddRhModal(true)}
-                  className="px-3 py-1.5 text-xs font-medium text-white bg-amber-600 hover:bg-amber-700 rounded-lg transition-colors inline-flex items-center gap-1"
+                  className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add Restricted Holiday
                 </button>
@@ -1990,7 +1990,7 @@ export default function AcademicCalendarPage() {
               <button
                 type="submit"
                 disabled={actionPending}
-                className="px-4 py-1.5 text-xs font-medium text-white bg-amber-600 hover:bg-amber-700 rounded-lg shadow-sm"
+                className="rounded-lg bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
               >
                 Save Restricted Holiday
               </button>

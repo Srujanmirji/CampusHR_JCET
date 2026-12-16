@@ -31,9 +31,9 @@ interface BulkResult {
 }
 
 const SAMPLE_CSV = [
-  'employeeCode,firstName,lastName,email,phone,departmentCode,designationName,employmentType,joiningDate,highestQualification',
-  'JCET-CSE-101,Asha,Kulkarni,asha.kulkarni@jcethbl.edu.in,9845012345,CSE,Assistant Professor,PERMANENT,2026-08-01,M.Tech',
-  'JCET-ECE-102,Raghavendra,Patil,raghavendra.patil@jcethbl.edu.in,9845098765,ECE,Associate Professor,PERMANENT,2026-08-01,Ph.D',
+  'employeeCode,biometricPin,firstName,lastName,email,phone,departmentCode,designationName,employmentType,joiningDate,highestQualification',
+  'JCET-CSE-101,101,Asha,Kulkarni,asha.kulkarni@jcethbl.edu.in,9845012345,CSE,Assistant Professor,PERMANENT,2026-08-01,M.Tech',
+  'JCET-ECE-102,102,Raghavendra,Patil,raghavendra.patil@jcethbl.edu.in,9845098765,ECE,Associate Professor,PERMANENT,2026-08-01,Ph.D',
 ].join('\n');
 
 function parseCsvText(text: string): Record<string, string>[] {

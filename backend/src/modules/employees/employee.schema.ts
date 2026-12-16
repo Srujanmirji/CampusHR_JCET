@@ -23,8 +23,17 @@ const phoneSchema = z
   .nullable()
   .optional();
 
+const biometricPinSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9_-]{1,32}$/, 'Use letters, digits, underscores, or hyphens.')
+  .or(z.literal('').transform(() => null))
+  .nullable()
+  .optional();
+
 export const employeeCreateSchema = z.object({
   employeeCode: employeeCodeSchema,
+  biometricPin: biometricPinSchema,
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
   email: z

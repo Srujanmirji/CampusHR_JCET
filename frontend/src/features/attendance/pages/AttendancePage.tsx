@@ -210,9 +210,8 @@ export default function AttendancePage() {
               <Button
                 variant="outline"
                 onClick={() => setBiometricModalOpen(true)}
-                className="border-emerald-600/30 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
               >
-                <Fingerprint className="mr-2 h-4 w-4 text-emerald-600" />
+                <Fingerprint className="mr-2 h-4 w-4" />
                 Biometric Sync
               </Button>
             )}
@@ -227,7 +226,7 @@ export default function AttendancePage() {
                 {pendingCount > 0 && (
                   <Badge
                     variant="secondary"
-                    className="ml-2 bg-amber-400 text-black px-1.5 py-0 text-xs"
+                    className="ml-2 px-1.5 py-0 text-xs tabular-nums"
                   >
                     {pendingCount}
                   </Badge>

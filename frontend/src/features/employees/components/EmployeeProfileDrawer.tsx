@@ -250,6 +250,11 @@ export function EmployeeProfileDrawer({
               <Detail label="Employee ID">
                 <span className="font-mono">{employee.employeeCode}</span>
               </Detail>
+              <Detail label="Biometric PIN">
+                {employee.biometricPin ? (
+                  <span className="font-mono">{employee.biometricPin}</span>
+                ) : null}
+              </Detail>
               <Detail label="Department">{employee.department.name}</Detail>
               <Detail label="Designation">{employee.designation.name}</Detail>
               <Detail label="Staff category">

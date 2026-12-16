@@ -9,17 +9,13 @@ import {
 } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import {
   Fingerprint,
-  Radio,
   UploadCloud,
-  CheckCircle2,
   RefreshCw,
-  Server,
-  FileSpreadsheet,
   Copy,
   Check,
 } from 'lucide-react';
@@ -152,13 +148,11 @@ export function BiometricSyncModal({
     },
   });
 
-  const handleCopyWebhook = () => {
-    navigator.clipboard.writeText(
-      `${window.location.origin}/api/v1/attendance/biometric/sync`,
-    );
+  const handleCopyAdmsHost = () => {
+    navigator.clipboard.writeText(window.location.host);
     setCopiedKey(true);
     setTimeout(() => setCopiedKey(false), 2000);
-    toast.success('Machine webhook URL copied to clipboard.');
+    toast.success('eSSL ADMS server host copied to clipboard.');
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -184,70 +178,66 @@ export function BiometricSyncModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50">
-              <Fingerprint className="h-5 w-5" />
-            </div>
-            <div>
-              <DialogTitle>Biometric Machine Sync & Devices</DialogTitle>
-              <DialogDescription>
-                Live campus biometric terminal monitoring, push webhook
-                listener, and attendance log ingestion.
-              </DialogDescription>
-            </div>
-          </div>
+          <DialogTitle>Biometric Machine Sync & Devices</DialogTitle>
+          <DialogDescription>
+            Live campus eSSL biometric terminal status, ADMS cloud push
+            configuration, and manual log file import.
+          </DialogDescription>
         </DialogHeader>
 
         {/* Sync Summary Banner */}
-        <div className="grid grid-cols-3 gap-3 p-3 bg-muted/40 rounded-lg border text-sm">
+        <div className="grid grid-cols-3 gap-3 rounded-lg border bg-muted/30 p-3 text-sm">
           <div>
-            <span className="text-xs text-muted-foreground block">
-              Biometric Check-ins Today
+            <span className="block text-xs text-muted-foreground">
+              Biometric check-ins today
             </span>
-            <span className="text-xl font-bold text-foreground">
-              {statsLoading ? '...' : (stats?.todayBiometricCount ?? 0)}
+            <span className="text-xl font-semibold tabular-nums text-foreground">
+              {statsLoading ? '—' : (stats?.todayBiometricCount ?? 0)}
             </span>
           </div>
           <div>
-            <span className="text-xs text-muted-foreground block">
-              Active Terminals
+            <span className="block text-xs text-muted-foreground">
+              Active terminals
             </span>
-            <span className="text-xl font-bold text-emerald-600 flex items-center gap-1.5">
-              <Radio className="h-3.5 w-3.5 animate-pulse text-emerald-500" />
-              {statsLoading ? '...' : `${stats?.activeDevicesCount ?? 5}/5`}
+            <span className="text-xl font-semibold tabular-nums text-foreground">
+              {statsLoading ? '—' : `${stats?.activeDevicesCount ?? 5}/5`}
             </span>
           </div>
           <div>
-            <span className="text-xs text-muted-foreground block">
-              Last Sync Time
+            <span className="block text-xs text-muted-foreground">
+              Last sync
             </span>
-            <span className="text-xs font-medium text-foreground">
+            <span className="text-sm font-medium tabular-nums text-foreground">
               {stats?.lastSyncTime
                 ? new Date(stats.lastSyncTime).toLocaleTimeString([], {
                     hour: '2-digit',
                     minute: '2-digit',
                   })
-                : 'Active Today'}
+                : 'Active today'}
             </span>
           </div>
         </div>
 
         {/* Sync Result Feedback Banner */}
         {syncResult && (
-          <div className="p-3 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-lg text-sm">
-            <div className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300">
-              <CheckCircle2 className="h-4 w-4" />
-              Sync Operation Complete
+          <div className="rounded-lg border bg-card p-3 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium text-foreground">
+                Sync complete
+              </span>
+              <StatusBadge status="Active" label="Synced" />
             </div>
-            <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1">
+            <p className="mt-1 text-xs text-muted-foreground">
               Processed{' '}
-              {'syncedCount' in syncResult
-                ? syncResult.syncedCount
-                : syncResult.importedCount}{' '}
-              punches/records.
+              <span className="font-medium tabular-nums text-foreground">
+                {'syncedCount' in syncResult
+                  ? syncResult.syncedCount
+                  : syncResult.importedCount}
+              </span>{' '}
+              record(s).
               {syncResult.unmatchedCount > 0 && (
-                <span className="text-amber-600 dark:text-amber-400 ml-1">
-                  ({syncResult.unmatchedCount} unmatched employee codes:{' '}
+                <span className="ml-1 text-destructive">
+                  ({syncResult.unmatchedCount} unmatched codes:{' '}
                   {syncResult.unmatchedCodes.join(', ')})
                 </span>
               )}
@@ -261,23 +251,18 @@ export function BiometricSyncModal({
           onValueChange={(v) => setActiveTab(v as 'terminals' | 'import')}
         >
           <TabsList className="grid grid-cols-2">
-            <TabsTrigger
-              value="terminals"
-              className="flex items-center gap-1.5"
-            >
-              <Server className="h-4 w-4" />
+            <TabsTrigger value="terminals">
               Campus Terminals ({devices?.length || 5})
             </TabsTrigger>
-            <TabsTrigger value="import" className="flex items-center gap-1.5">
-              <FileSpreadsheet className="h-4 w-4" />
+            <TabsTrigger value="import">
               Log File Import (eSSL / ZKTeco)
             </TabsTrigger>
           </TabsList>
 
           {/* TAB 1: TERMINALS & LIVE SYNC */}
           <TabsContent value="terminals" className="space-y-4 pt-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">
                 Registered physical attendance machines at JCET campus
               </span>
               <div className="flex items-center gap-2">
@@ -290,19 +275,18 @@ export function BiometricSyncModal({
                   }}
                   disabled={devicesLoading}
                 >
-                  <RefreshCw className="h-3.5 w-3.5 mr-1" />
+                  <RefreshCw className="size-3.5" />
                   Refresh
                 </Button>
                 <Button
                   size="sm"
                   onClick={() => syncMutation.mutate()}
                   disabled={syncMutation.isPending}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
                 >
                   {syncMutation.isPending ? (
-                    <RefreshCw className="h-3.5 w-3.5 mr-1 animate-spin" />
+                    <RefreshCw className="size-3.5 animate-spin" />
                   ) : (
-                    <Fingerprint className="h-3.5 w-3.5 mr-1" />
+                    <Fingerprint className="size-3.5" />
                   )}
                   Test Terminal Sync
                 </Button>
@@ -314,61 +298,57 @@ export function BiometricSyncModal({
               {devices?.map((dev) => (
                 <div
                   key={dev.id}
-                  className="p-3 border rounded-lg bg-card/60 hover:bg-accent/40 transition-colors"
+                  className="rounded-lg border bg-card p-3 transition-colors hover:bg-muted/30"
                 >
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="font-semibold text-sm text-foreground flex items-center gap-1.5">
+                      <div className="text-sm font-medium text-foreground">
                         {dev.name}
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border-emerald-200"
-                        >
-                          <Radio className="h-2 w-2 mr-1 animate-pulse text-emerald-500" />
-                          ONLINE
-                        </Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         {dev.location}
                       </p>
                     </div>
+                    <StatusBadge status="Active" label="Online" />
                   </div>
-                  <div className="mt-2.5 pt-2 border-t flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span>IP: {dev.ipAddress}</span>
-                    <span>Model: {dev.model}</span>
+                  <div className="mt-2.5 flex items-center justify-between border-t pt-2 text-[11px] text-muted-foreground">
+                    <span className="font-mono">IP: {dev.ipAddress}</span>
+                    <span>{dev.model}</span>
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* Hardware Webhook Instructions */}
-            <div className="p-3.5 rounded-lg border bg-muted/30 space-y-2 text-xs">
-              <div className="flex items-center justify-between">
+            {/* eSSL ADMS Cloud Push Instructions */}
+            <div className="space-y-2 rounded-lg border bg-muted/30 p-3.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-foreground">
-                  Machine Sync Webhook Configuration (IT Admin)
+                  eSSL ADMS Direct Push (Cloud Server Settings)
                 </span>
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={handleCopyWebhook}
+                  onClick={handleCopyAdmsHost}
                   className="h-7 text-xs"
                 >
                   {copiedKey ? (
-                    <Check className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                    <Check className="size-3.5" />
                   ) : (
-                    <Copy className="h-3.5 w-3.5 mr-1" />
+                    <Copy className="size-3.5" />
                   )}
-                  Copy Endpoint
+                  Copy Host
                 </Button>
               </div>
-              <p className="text-muted-foreground leading-relaxed">
-                Configure your campus eSSL eTimeTrackLite Sync Agent or ZKTeco
-                Push SDK to forward punches to:
+              <p className="leading-relaxed text-muted-foreground">
+                On the eSSL machine (Comm → Cloud Server Settings), enable
+                Domain Name and point it directly to this CampusHR server. Map
+                each staff member’s machine User ID in their employee profile
+                under Biometric PIN.
               </p>
-              <div className="font-mono bg-background p-2 rounded border text-[11px] overflow-x-auto text-foreground">
-                POST /api/v1/attendance/biometric/sync
+              <div className="overflow-x-auto rounded border bg-background p-2 font-mono text-[11px] text-foreground">
+                Server Address: {window.location.host}
                 <br />
-                Header: x-biometric-key: jcet-biometric-terminal-secret-2026
+                Server Port: 443 (HTTPS) · Endpoint: /iclock/cdata
               </div>
             </div>
           </TabsContent>
