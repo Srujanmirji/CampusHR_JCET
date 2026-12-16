@@ -573,12 +573,20 @@ export default function TimetableScreen() {
                         : 'Institutional holidays, exams and academic events.'}
                   </Text>
                 </View>
-                <Button
-                  variant="outline"
-                  onPress={() => router.push('/calendar')}
-                >
-                  Full Calendar
-                </Button>
+                <View style={{ flexDirection: 'row', gap: theme.spacing.xs }}>
+                  <Button
+                    variant="outline"
+                    onPress={() => router.push('/class-swaps')}
+                  >
+                    Class Swaps
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onPress={() => router.push('/calendar')}
+                  >
+                    Full Calendar
+                  </Button>
+                </View>
               </View>
               {calendarOverview.isPending ? (
                 <Skeleton label="Loading academic calendar" />

@@ -24,6 +24,11 @@ import { Button } from '../ui/Button';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { useRouter } from 'expo-router';
 import { Input } from '../ui/Input';
+import { discardDocument, pickDocument } from '../../lib/document-picker';
+import {
+  uploadOwnDocument,
+  type SelectedDocument,
+} from '../../lib/documents-api';
 import {
   JCET_RESTRICTED_HOLIDAYS,
   JCET_VACATION_PERIODS,
@@ -121,6 +126,32 @@ export function LeaveApplyModal({
   const [location, setLocation] = useState('');
   const [referenceNumber, setReferenceNumber] = useState('');
   const [attachmentName, setAttachmentName] = useState('');
+  const [attachmentFile, setAttachmentFile] = useState<SelectedDocument | null>(
+    null,
+  );
+
+  async function handlePickAttachment() {
+    setError('');
+    try {
+      const picked = await pickDocument();
+      if (!picked) return;
+      if (attachmentFile) await discardDocument(attachmentFile);
+      setAttachmentFile(picked);
+      setAttachmentName(picked.name);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not select supporting document.',
+      );
+    }
+  }
+
+  async function handleClearAttachment() {
+    if (attachmentFile) await discardDocument(attachmentFile);
+    setAttachmentFile(null);
+    setAttachmentName('');
+  }
 
   // Restricted Holiday and Vacation selections
   const [restrictedHolidayId, setRestrictedHolidayId] = useState('');
@@ -293,8 +324,32 @@ export function LeaveApplyModal({
     busy.current = true;
     setLoading(true);
     try {
-      const result = await applyForLeave(token, value.data, currentUser);
+      let submitPayload = value.data;
+      if (attachmentFile) {
+        const uploaded = await uploadOwnDocument(
+          getSession().user,
+          token,
+          {
+            title: `Leave Evidence — ${attachmentFile.name.slice(0, 120)}`,
+            documentType: isMedical
+              ? 'Medical Certificate'
+              : 'Leave Supporting Evidence',
+            category: 'OTHER',
+            expiryDate: '',
+          },
+          attachmentFile,
+          Platform.OS !== 'web',
+          new AbortController().signal,
+        );
+        submitPayload = {
+          ...value.data,
+          attachmentName: uploaded.fileName,
+          attachmentUrl: `/documents/${uploaded.id}/content`,
+        };
+      }
+      const result = await applyForLeave(token, submitPayload, currentUser);
       committedFeedback();
+      if (attachmentFile) await discardDocument(attachmentFile);
       // Reset form
       setReason('');
       setIsHalfDay(false);
@@ -303,6 +358,7 @@ export function LeaveApplyModal({
       setLocation('');
       setReferenceNumber('');
       setAttachmentName('');
+      setAttachmentFile(null);
       setRestrictedHolidayId('');
       setVacationPeriodId('');
       onSuccess(result, 'submitted');
@@ -775,16 +831,19 @@ export function LeaveApplyModal({
                     <Button
                       variant="outline"
                       disabled={working}
-                      onPress={() => {
-                        setAttachmentName(
-                          code === 'OOD'
-                            ? 'VTU_Official_Duty_Order.pdf'
-                            : 'VTU_Exam_Duty_Order.pdf',
-                        );
-                      }}
+                      onPress={() => void handlePickAttachment()}
                     >
                       {attachmentName ? 'Change' : 'Attach order'}
                     </Button>
+                    {!!attachmentName && (
+                      <Button
+                        variant="text"
+                        disabled={working}
+                        onPress={() => void handleClearAttachment()}
+                      >
+                        Remove
+                      </Button>
+                    )}
                   </View>
                 </View>
               )}
@@ -809,12 +868,19 @@ export function LeaveApplyModal({
                     <Button
                       variant="outline"
                       disabled={working}
-                      onPress={() => {
-                        setAttachmentName('Medical_Certificate_Hospital.pdf');
-                      }}
+                      onPress={() => void handlePickAttachment()}
                     >
                       {attachmentName ? 'Change' : 'Attach certificate'}
                     </Button>
+                    {!!attachmentName && (
+                      <Button
+                        variant="text"
+                        disabled={working}
+                        onPress={() => void handleClearAttachment()}
+                      >
+                        Remove
+                      </Button>
+                    )}
                   </View>
                 </View>
               )}

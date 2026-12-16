@@ -27,6 +27,7 @@ declare module 'expo-router' {
       | '/workload'
       | '/calendar'
       | '/circulars'
+      | '/class-swaps'
       | '/documents'
       | '/documents/index'
       | '/exam-duty'
