@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -84,7 +85,12 @@ export default function LoginScreen() {
   }
 
   return (
-    <ScreenContainer contentContainerStyle={styles.content}>
+    <ScreenContainer
+      contentContainerStyle={[
+        styles.content,
+        Platform.OS === 'android' && styles.compactContent,
+      ]}
+    >
       <View style={styles.identity}>
         <Image
           source={logo}
@@ -101,7 +107,13 @@ export default function LoginScreen() {
           <Text style={styles.institution}>Hubballi</Text>
         </View>
       </View>
-      <View style={[styles.campusFrame, { width: mediaWidth }]}>
+      <View
+        style={[
+          styles.campusFrame,
+          Platform.OS === 'android' && styles.compactCampus,
+          { width: mediaWidth },
+        ]}
+      >
         <Image
           source={campus}
           style={styles.campus}
@@ -278,6 +290,7 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing.xl,
     gap: theme.spacing.lg,
   },
+  compactContent: { gap: 12 },
   identity: {
     flexDirection: 'row',
     gap: theme.spacing.md,
@@ -302,6 +315,7 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.caption,
     color: theme.colors.mutedForeground,
   },
+  compactCampus: { height: 88 },
   campusFrame: {
     height: theme.sizes.avatarLarge * 2,
     borderRadius: theme.radius.card,

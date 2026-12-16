@@ -12,7 +12,6 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import { Icon } from './Icon';
 import { theme } from '../../lib/theme';
 
 interface InputProps {
@@ -133,7 +132,7 @@ export function Input({
             ]}
             hitSlop={8}
           >
-            <Icon name={showPassword ? 'eyeOff' : 'eye'} />
+            <Text style={styles.eyeText}>{showPassword ? 'Hide' : 'Show'}</Text>
           </Pressable>
         )}
       </View>

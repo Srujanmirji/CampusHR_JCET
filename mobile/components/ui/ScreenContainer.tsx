@@ -1,5 +1,6 @@
-import React, { useSyncExternalStore } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   type RefreshControlProps,
@@ -16,6 +17,27 @@ import {
   subscribeAppearance,
   theme,
 } from '../../lib/theme';
+
+/**
+ * Keyboard height on Android. Edge-to-edge Android no longer resizes the
+ * window for the keyboard, and KeyboardAvoidingView's frame maths leaves the
+ * content behind it, so the container pads itself by the keyboard's height.
+ */
+function useAndroidKeyboardHeight() {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const show = Keyboard.addListener('keyboardDidShow', (event) =>
+      setHeight(event.endCoordinates.height),
+    );
+    const hide = Keyboard.addListener('keyboardDidHide', () => setHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return height;
+}
 
 interface ScreenContainerProps {
   testID?: string;
@@ -35,6 +57,7 @@ export function ScreenContainer({
   refreshControl,
 }: ScreenContainerProps) {
   useSyncExternalStore(subscribeAppearance, getAppearance, getAppearance);
+  const keyboardHeight = useAndroidKeyboardHeight();
   const path = usePathname();
   const tabRoot = [
     '/',
@@ -72,11 +95,12 @@ export function ScreenContainer({
         tabRoot ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']
       }
     >
-      {/* Edge-to-edge Android no longer resizes the window for the keyboard
-          (adjustResize is ignored), so pad on both platforms. */}
+      {/* iOS: KeyboardAvoidingView pads for the keyboard. Android: padded by
+          useAndroidKeyboardHeight (edge-to-edge ignores adjustResize). */}
       <KeyboardAvoidingView
-        style={styles.keyboardView}
-        behavior={Platform.OS === 'web' ? undefined : 'padding'}
+        style={[styles.keyboardView, { paddingBottom: keyboardHeight }]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        enabled={Platform.OS === 'ios'}
       >
         {tabRoot && <Topbar />}
         {innerContent}
