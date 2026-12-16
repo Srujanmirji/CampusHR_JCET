@@ -37,6 +37,7 @@ import { useLeaveWaiting } from '@/features/leave/hooks/useLeaveWaiting';
 import { fetchOnDutyRequests } from '@/features/on-duty/api/onDuty';
 import { listWorkload } from '@/features/workload/api/workload';
 import { listDepartments } from '@/features/departments/api/departments';
+import { listHelpdeskTickets } from '@/features/helpdesk/api/helpdesk';
 
 export function PrincipalDashboard() {
   const navigate = useNavigate();
@@ -72,6 +73,11 @@ export function PrincipalDashboard() {
     queryKey: ['workload', 'department'],
     queryFn: () => listWorkload(),
     enabled: can('workload.read'),
+  });
+  const openTicketsQuery = useQuery({
+    queryKey: ['helpdesk', 'tickets', { status: 'OPEN' }],
+    queryFn: () => listHelpdeskTickets({ status: 'OPEN' }),
+    enabled: can('helpdesk.manage'),
   });
   const teachingStaff = summary?.headcount.teaching ?? 0;
   const nonTeachingStaff = summary?.headcount.nonTeaching ?? 0;
@@ -152,6 +158,17 @@ export function PrincipalDashboard() {
                   : 'No upcoming events listed',
             href: '/academic-calendar',
             permission: 'academic_calendar.read',
+          },
+          {
+            label: 'Open helpdesk tickets',
+            detail: queueDetail(
+              openTicketsQuery.data?.data.length,
+              openTicketsQuery.isPending,
+              openTicketsQuery.isError,
+              'open staff requests',
+            ),
+            href: '/helpdesk',
+            permission: 'helpdesk.manage',
           },
           {
             label: 'Operational reports',

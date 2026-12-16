@@ -47,6 +47,7 @@ import {
 import { listEntries, listPeriods } from '@/features/timetable/api/timetable';
 import { leaveDates } from '@/features/leave/utils/leave';
 import { fetchWorkAssignments } from '@/features/work-assignments/api/workAssignments';
+import { apiRequest } from '@/services/api';
 
 import { TodayAtJcet } from './TodayAtJcet';
 import { queueDetail } from './queueDetail';
@@ -119,6 +120,21 @@ export function HodDashboard() {
     queryFn: () => fetchWorkAssignments({ status: 'SUBMITTED' }),
   });
   const pendingSubmissions = workAssignmentsQuery.data?.data ?? [];
+
+  // 8. Mutual Class Swaps awaiting HOD approval
+  const classSwapsQuery = useQuery({
+    queryKey: ['substitution', 'swaps'],
+    queryFn: async () => {
+      const res = (await apiRequest('/substitution/swaps')) as {
+        data: Array<{ id: string; status: string }>;
+      };
+      return res.data;
+    },
+    enabled: can('substitution.read'),
+  });
+  const pendingHodSwapsCount = (classSwapsQuery.data ?? []).filter(
+    (swap) => swap.status === 'PENDING_HOD',
+  ).length;
 
   // HOD display name
   const matchingFaculty = workloadList.find(
@@ -275,6 +291,17 @@ export function HodDashboard() {
                   : 'No attendance recorded today',
             href: '/attendance',
             permission: 'attendance.read',
+          },
+          {
+            label: 'Pending class swaps',
+            detail: queueDetail(
+              classSwapsQuery.data ? pendingHodSwapsCount : undefined,
+              classSwapsQuery.isPending,
+              classSwapsQuery.isError,
+              'awaiting HOD approval',
+            ),
+            href: '/substitution',
+            permission: 'substitution.read',
           },
           {
             label: 'Department workload',
