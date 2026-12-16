@@ -79,6 +79,8 @@ model User {
   helpdeskTicketsCreated   HelpdeskTicket[]         @relation("HelpdeskTicketCreatedBy")
   helpdeskTicketsAssigned  HelpdeskTicket[]         @relation("HelpdeskTicketAssignedTo")
   helpdeskComments         HelpdeskComment[]        @relation("HelpdeskCommentAuthor")
+  actingHodDelegationsMade ActingHodDelegation[]    @relation("ActingHodDelegationCreator")
+  classSwapsReviewed       ClassSwapRequest[]       @relation("ClassSwapHodReviewer")
 
   @@map("users")
 }
@@ -144,6 +146,8 @@ model Department {
   onboardingCandidates OnboardingCandidate[]
   calendarDays         CalendarDay[]         @relation("DepartmentCalendarDays")
   leavePolicies        LeavePolicy[]         @relation("DepartmentLeavePolicies")
+  actingHodDelegations ActingHodDelegation[]
+  classSwapRequests    ClassSwapRequest[]
   createdAt            DateTime              @default(now()) @map("created_at")
   updatedAt            DateTime              @updatedAt @map("updated_at")
 
@@ -200,6 +204,10 @@ model Employee {
   balanceAdjustments    LeaveBalanceAdjustment[] @relation("EmployeeBalanceAdjustments")
   qualifications        EmployeeQualification[]
   publications          Publication[]
+  hodDelegationsGiven   ActingHodDelegation[]    @relation("ActingHodSource")
+  hodDelegationsReceived ActingHodDelegation[]   @relation("ActingHodDelegate")
+  classSwapsRequested   ClassSwapRequest[]       @relation("ClassSwapRequester")
+  classSwapsPeer        ClassSwapRequest[]       @relation("ClassSwapPeer")
   policyGroupId         String?                  @map("policy_group_id") @db.Uuid
   policyGroup           EmployeePolicyGroup?     @relation("EmployeeToPolicyGroup", fields: [policyGroupId], references: [id], onDelete: SetNull)
 
@@ -307,8 +315,10 @@ model TimetableEntry {
   day           Weekday
   startPeriod   Int            @map("start_period")
   endPeriod     Int            @map("end_period")
-  substitutions Substitution[]
-  createdAt     DateTime       @default(now()) @map("created_at")
+  substitutions     Substitution[]
+  swapAsRequester   ClassSwapRequest[] @relation("ClassSwapRequesterEntry")
+  swapAsPeer        ClassSwapRequest[] @relation("ClassSwapPeerEntry")
+  createdAt         DateTime           @default(now()) @map("created_at")
   updatedAt     DateTime       @updatedAt @map("updated_at")
 
   @@index([departmentId, semester, section, day])
@@ -1398,4 +1408,80 @@ model InstitutionConfig {
   updatedAt   DateTime @updatedAt @map("updated_at")
 
   @@map("institution_config")
+}
+
+// ----------------------------------------------------
+// Acting HOD Delegation & Mutual Class Swaps
+// ----------------------------------------------------
+
+enum DelegationStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+
+  @@map("delegation_status")
+}
+
+model ActingHodDelegation {
+  id               String           @id @default(uuid()) @db.Uuid
+  departmentId     Int              @map("department_id")
+  department       Department       @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  hodEmployeeId    String           @map("hod_employee_id") @db.Uuid
+  hodEmployee      Employee         @relation("ActingHodSource", fields: [hodEmployeeId], references: [id], onDelete: Restrict)
+  actingEmployeeId String           @map("acting_employee_id") @db.Uuid
+  actingEmployee   Employee         @relation("ActingHodDelegate", fields: [actingEmployeeId], references: [id], onDelete: Restrict)
+  startDate        DateTime         @map("start_date") @db.Date
+  endDate          DateTime         @map("end_date") @db.Date
+  reason           String?          @db.Text
+  status           DelegationStatus @default(ACTIVE)
+  createdById      String           @map("created_by_id") @db.Uuid
+  createdBy        User             @relation("ActingHodDelegationCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  revokedAt        DateTime?        @map("revoked_at")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  @@index([departmentId, status])
+  @@index([actingEmployeeId, status])
+  @@map("acting_hod_delegations")
+}
+
+enum ClassSwapStatus {
+  PENDING_PEER
+  PENDING_HOD
+  APPROVED
+  REJECTED
+  CANCELLED
+
+  @@map("class_swap_status")
+}
+
+model ClassSwapRequest {
+  id                  String          @id @default(uuid()) @db.Uuid
+  departmentId        Int             @map("department_id")
+  department          Department      @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  requesterEmployeeId String          @map("requester_employee_id") @db.Uuid
+  requesterEmployee   Employee        @relation("ClassSwapRequester", fields: [requesterEmployeeId], references: [id], onDelete: Restrict)
+  peerEmployeeId      String          @map("peer_employee_id") @db.Uuid
+  peerEmployee        Employee        @relation("ClassSwapPeer", fields: [peerEmployeeId], references: [id], onDelete: Restrict)
+  requesterEntryId    String          @map("requester_entry_id") @db.Uuid
+  requesterEntry      TimetableEntry  @relation("ClassSwapRequesterEntry", fields: [requesterEntryId], references: [id], onDelete: Cascade)
+  peerEntryId         String          @map("peer_entry_id") @db.Uuid
+  peerEntry           TimetableEntry  @relation("ClassSwapPeerEntry", fields: [peerEntryId], references: [id], onDelete: Cascade)
+  requesterDate       DateTime        @map("requester_date") @db.Date
+  peerDate            DateTime        @map("peer_date") @db.Date
+  reason              String          @db.Text
+  status              ClassSwapStatus @default(PENDING_PEER)
+  peerNote            String?         @map("peer_note")
+  hodNote             String?         @map("hod_note")
+  peerRespondedAt     DateTime?       @map("peer_responded_at")
+  hodReviewedAt       DateTime?       @map("hod_reviewed_at")
+  hodReviewedById     String?         @map("hod_reviewed_by_id") @db.Uuid
+  hodReviewedBy       User?           @relation("ClassSwapHodReviewer", fields: [hodReviewedById], references: [id], onDelete: SetNull)
+  createdAt           DateTime        @default(now()) @map("created_at")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+
+  @@index([departmentId, status])
+  @@index([requesterEmployeeId])
+  @@index([peerEmployeeId])
+  @@map("class_swap_requests")
 }
