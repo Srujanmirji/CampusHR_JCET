@@ -55,6 +55,9 @@ export const envSchema = z
     EXPO_PROJECT_ID: z.uuid().optional(),
     EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
     BIOMETRIC_SYNC_SECRET: z.string().min(8).optional(),
+    // Comma-separated allowlist of eSSL/ZKTeco ADMS device serial numbers (SN).
+    // Leave unset to keep /iclock/* disabled.
+    ESSL_ALLOWED_SNS: z.string().trim().optional(),
   })
   .transform((env) => ({
     ...env,

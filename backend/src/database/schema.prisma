@@ -171,6 +171,8 @@ model Employee {
   id                    String                   @id @default(uuid()) @db.Uuid
   // College employee ID, stored uppercase, e.g. JCET-CSE-021.
   employeeCode          String                   @unique @map("employee_code")
+  // Optional numeric/custom PIN enrolled on eSSL/ZKTeco biometric terminals.
+  biometricPin          String?                  @unique @map("biometric_pin")
   firstName             String                   @map("first_name")
   lastName              String                   @map("last_name")
   // Stored lowercase.
