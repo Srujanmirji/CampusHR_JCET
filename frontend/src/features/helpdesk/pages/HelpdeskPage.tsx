@@ -1,10 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  CheckCircle2,
-  Clock,
   LoaderCircle,
-  Lock,
   MessageSquare,
   Plus,
   Search,
@@ -12,9 +9,13 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { MetricCard } from '@/components/shared/MetricCard';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { PageTransition } from '@/components/shared/PageTransition';
+import { StatusBadge, type Status } from '@/components/shared/StatusBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -58,20 +59,11 @@ import {
   type HelpdeskTicket,
 } from '../api/helpdesk';
 
-const STATUS_BADGE_CLASS: Record<HelpdeskStatus, string> = {
-  OPEN: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
-  IN_PROGRESS:
-    'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-  RESOLVED:
-    'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
-  CLOSED: 'bg-muted text-muted-foreground',
-};
-
-const PRIORITY_BADGE_CLASS: Record<HelpdeskPriority, string> = {
-  LOW: 'bg-muted text-muted-foreground',
-  NORMAL: 'bg-secondary text-secondary-foreground',
-  HIGH: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300',
-  URGENT: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
+const STATUS_TONE: Record<HelpdeskStatus, Status> = {
+  OPEN: 'Pending',
+  IN_PROGRESS: 'Near Limit',
+  RESOLVED: 'Approved',
+  CLOSED: 'Inactive',
 };
 
 function formatDateTime(iso: string) {
@@ -119,58 +111,49 @@ export default function HelpdeskPage() {
   const tickets = query.data?.data ?? [];
 
   return (
-    <div className="flex flex-col gap-6">
+    <PageTransition>
       <PageHeader
         title="HR Helpdesk"
         description={
           canManage
-            ? 'Track, assign, and resolve employee HR, attendance, IT, ID card, and document requests.'
-            : 'Raise support requests to the JCET HR office and follow updates on your tickets.'
+            ? 'Track and resolve employee HR, attendance, IT, ID card, and document requests.'
+            : 'Raise support requests to the JCET office and follow ticket updates.'
         }
         action={
           <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="size-4" />
-            New Ticket
+            <Plus />
+            New ticket
           </Button>
         }
       />
 
-      {/* Summary KPIs */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border bg-card p-4">
-          <div className="text-xs font-medium text-muted-foreground">Open</div>
-          <div className="mt-1 text-2xl font-semibold text-foreground">
-            {summary?.open ?? '—'}
-          </div>
-        </div>
-        <div className="rounded-xl border bg-card p-4">
-          <div className="text-xs font-medium text-muted-foreground">
-            In Progress
-          </div>
-          <div className="mt-1 text-2xl font-semibold text-foreground">
-            {summary?.inProgress ?? '—'}
-          </div>
-        </div>
-        <div className="rounded-xl border bg-card p-4">
-          <div className="text-xs font-medium text-muted-foreground">
-            Resolved
-          </div>
-          <div className="mt-1 text-2xl font-semibold text-foreground">
-            {summary?.resolved ?? '—'}
-          </div>
-        </div>
-        <div className="rounded-xl border bg-card p-4">
-          <div className="text-xs font-medium text-muted-foreground">
-            Total Tickets
-          </div>
-          <div className="mt-1 text-2xl font-semibold text-foreground">
-            {summary?.total ?? '—'}
-          </div>
-        </div>
-      </div>
+      <section
+        aria-label="Helpdesk summary"
+        className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <MetricCard
+          label="Open"
+          value={summary?.open ?? '—'}
+          detail="Awaiting first response"
+        />
+        <MetricCard
+          label="In progress"
+          value={summary?.inProgress ?? '—'}
+          detail="Being worked on by HR"
+        />
+        <MetricCard
+          label="Resolved"
+          value={summary?.resolved ?? '—'}
+          detail="Completed requests"
+        />
+        <MetricCard
+          label="Total tickets"
+          value={summary?.total ?? '—'}
+          detail={canManage ? 'Across institution' : 'Your submissions'}
+        />
+      </section>
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-52">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -257,16 +240,11 @@ export default function HelpdeskPage() {
                   <span className="font-mono text-xs text-muted-foreground">
                     {ticket.ticketNumber}
                   </span>
-                  <Badge
-                    variant="secondary"
-                    className={STATUS_BADGE_CLASS[ticket.status]}
-                  >
-                    {HELPDESK_STATUS_LABEL[ticket.status]}
-                  </Badge>
-                  <Badge
-                    variant="secondary"
-                    className={PRIORITY_BADGE_CLASS[ticket.priority]}
-                  >
+                  <StatusBadge
+                    status={STATUS_TONE[ticket.status]}
+                    label={HELPDESK_STATUS_LABEL[ticket.status]}
+                  />
+                  <Badge variant="outline">
                     {HELPDESK_PRIORITY_LABEL[ticket.priority]}
                   </Badge>
                   <span className="text-xs text-muted-foreground">
@@ -306,7 +284,7 @@ export default function HelpdeskPage() {
         canManage={canManage}
         onClose={() => setSelectedId(null)}
       />
-    </div>
+    </PageTransition>
   );
 }
 
@@ -570,13 +548,11 @@ function TicketDetailBody({
   return (
     <div className="mt-4 flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="secondary" className={STATUS_BADGE_CLASS[ticket.status]}>
-          {HELPDESK_STATUS_LABEL[ticket.status]}
-        </Badge>
-        <Badge
-          variant="secondary"
-          className={PRIORITY_BADGE_CLASS[ticket.priority]}
-        >
+        <StatusBadge
+          status={STATUS_TONE[ticket.status]}
+          label={HELPDESK_STATUS_LABEL[ticket.status]}
+        />
+        <Badge variant="outline">
           {HELPDESK_PRIORITY_LABEL[ticket.priority]}
         </Badge>
         <Badge variant="outline">
@@ -584,15 +560,12 @@ function TicketDetailBody({
         </Badge>
       </div>
 
-      <div className="rounded-xl border bg-muted/20 p-4 text-sm">
+      <div className="rounded-lg border bg-muted/20 p-4 text-sm">
         <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
           <span>
             Raised by <strong className="text-foreground">{ticket.createdBy.name}</strong>
           </span>
-          <span className="inline-flex items-center gap-1">
-            <Clock className="size-3" />
-            {formatDateTime(ticket.createdAt)}
-          </span>
+          <span>{formatDateTime(ticket.createdAt)}</span>
         </div>
         <p className="whitespace-pre-wrap text-foreground">
           {ticket.description}
@@ -600,12 +573,11 @@ function TicketDetailBody({
       </div>
 
       {ticket.resolutionNote && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm dark:border-emerald-900 dark:bg-emerald-950/30">
-          <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-            <CheckCircle2 className="size-4" />
-            Resolution
-          </div>
-          <p className="whitespace-pre-wrap text-foreground">
+        <div className="rounded-lg border bg-muted/30 p-4 text-sm">
+          <p className="mb-1 text-xs font-semibold text-foreground">
+            Resolution note
+          </p>
+          <p className="whitespace-pre-wrap text-muted-foreground">
             {ticket.resolutionNote}
           </p>
         </div>
@@ -697,9 +669,7 @@ function TicketDetailBody({
               <div
                 key={comment.id}
                 className={`rounded-lg border p-3 text-sm ${
-                  comment.isInternal
-                    ? 'border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/30'
-                    : 'bg-background'
+                  comment.isInternal ? 'bg-muted/40' : 'bg-background'
                 }`}
               >
                 <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
@@ -708,10 +678,9 @@ function TicketDetailBody({
                   </span>
                   <div className="flex items-center gap-2">
                     {comment.isInternal && (
-                      <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
-                        <Lock className="size-3" />
+                      <Badge variant="outline" className="text-[11px]">
                         Internal
-                      </span>
+                      </Badge>
                     )}
                     <span>{formatDateTime(comment.createdAt)}</span>
                   </div>
@@ -742,11 +711,10 @@ function TicketDetailBody({
             />
             <div className="flex items-center justify-between">
               {canManage ? (
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <input
-                    type="checkbox"
+                <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                  <Checkbox
                     checked={isInternal}
-                    onChange={(e) => setIsInternal(e.target.checked)}
+                    onCheckedChange={(checked) => setIsInternal(Boolean(checked))}
                   />
                   Internal HR note (hidden from requester)
                 </label>

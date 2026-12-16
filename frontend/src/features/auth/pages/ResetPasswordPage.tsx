@@ -135,15 +135,15 @@ export default function ResetPasswordPage() {
             Checking password reset availability…
           </p>
         ) : enabled === false ? (
-          <div className="rounded-xl border bg-muted/40 p-4 text-sm text-muted-foreground">
-            Email password reset is currently unavailable on this server. Please
-            contact the JCET college office (`0836-2002117` /
-            `contactus@jcethbl.edu.in`) for account recovery.
+          <div className="rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
+            Email password reset is currently unavailable on this server.
+            Contact the JCET college office at 0836-2002117 or
+            contactus@jcethbl.edu.in for account recovery.
           </div>
         ) : step === 'done' ? (
           <div className="flex flex-col gap-4">
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200 flex items-start gap-2.5">
-              <CheckCircle2 className="size-5 shrink-0 mt-0.5" />
+            <div className="rounded-lg border bg-muted/30 p-4 text-sm text-foreground flex items-start gap-2.5">
+              <CheckCircle2 className="size-5 shrink-0 mt-0.5 text-primary" />
               <div>
                 <p className="font-semibold">Password updated</p>
                 <p className="mt-0.5 text-xs">

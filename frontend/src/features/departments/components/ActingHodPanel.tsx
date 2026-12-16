@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LoaderCircle, ShieldAlert, UserCheck } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { Badge } from '@/components/ui/badge';
+import { SectionHeader } from '@/components/shared/PageHeader';
+import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -129,55 +131,56 @@ export function ActingHodPanel({ departments }: { departments: Department[] }) {
   const rows = query.data ?? [];
 
   return (
-    <section className="mt-6 flex flex-col gap-4 rounded-xl border bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <UserCheck className="size-4 text-primary" />
-            Acting HOD Delegations
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            Designate a temporary Acting HOD when a department head is on leave
-            or official duty.
-          </p>
-        </div>
-        {canDelegate && (
-          <Button type="button" size="sm" onClick={() => setOpen(true)}>
-            Delegate Acting HOD
-          </Button>
-        )}
-      </div>
+    <section className="mt-8 flex flex-col gap-3">
+      <SectionHeader
+        title="Acting HOD delegations"
+        description="Designate a temporary Acting HOD when a department head is on leave or official duty."
+        action={
+          canDelegate ? (
+            <Button type="button" size="sm" onClick={() => setOpen(true)}>
+              Delegate Acting HOD
+            </Button>
+          ) : undefined
+        }
+      />
 
       {query.isLoading ? (
         <Skeleton className="h-20 w-full rounded-lg" />
       ) : rows.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
+        <Card className="p-4 text-sm text-muted-foreground">
           No Acting HOD delegations recorded.
-        </p>
+        </Card>
       ) : (
-        <div className="flex flex-col divide-y rounded-lg border">
+        <Card className="divide-y overflow-hidden py-0">
           {rows.map((row) => (
             <div
               key={row.id}
-              className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
             >
-              <div className="text-xs">
+              <div className="text-sm">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge
-                    variant={row.status === 'ACTIVE' ? 'default' : 'secondary'}
-                  >
-                    {row.status}
-                  </Badge>
-                  <span className="font-semibold text-foreground">
-                    {row.department.code} — {row.actingEmployee.firstName}{' '}
+                  <StatusBadge
+                    status={row.status === 'ACTIVE' ? 'Active' : 'Inactive'}
+                    label={
+                      row.status === 'ACTIVE'
+                        ? 'Active'
+                        : row.status === 'REVOKED'
+                          ? 'Revoked'
+                          : 'Expired'
+                    }
+                  />
+                  <span className="font-medium text-foreground">
+                    {row.department.code} · {row.actingEmployee.firstName}{' '}
                     {row.actingEmployee.lastName}
                   </span>
-                  <span className="text-muted-foreground">
-                    ({row.startDate.slice(0, 10)} to {row.endDate.slice(0, 10)})
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {row.startDate.slice(0, 10)} to {row.endDate.slice(0, 10)}
                   </span>
                 </div>
                 {row.reason && (
-                  <p className="mt-1 text-muted-foreground">{row.reason}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {row.reason}
+                  </p>
                 )}
               </div>
               {canDelegate && row.status === 'ACTIVE' && (
@@ -186,13 +189,12 @@ export function ActingHodPanel({ departments }: { departments: Department[] }) {
                   variant="outline"
                   onClick={() => revoke.mutate(row.id)}
                 >
-                  <ShieldAlert className="size-3.5" />
                   Revoke
                 </Button>
               )}
             </div>
           ))}
-        </div>
+        </Card>
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>

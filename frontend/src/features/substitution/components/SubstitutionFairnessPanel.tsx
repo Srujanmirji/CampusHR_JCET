@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Scale } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { SectionHeader } from '@/components/shared/PageHeader';
+import { StatusBadge, type Status } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiRequest } from '@/services/api';
 
@@ -25,18 +26,16 @@ interface FairnessResponse {
   };
 }
 
-const FAIRNESS_BADGE = {
-  AVAILABLE:
-    'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
-  BALANCED: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300',
-  HIGH_LOAD:
-    'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-} as const;
+const FAIRNESS_STATUS: Record<'AVAILABLE' | 'BALANCED' | 'HIGH_LOAD', Status> = {
+  AVAILABLE: 'Available',
+  BALANCED: 'Normal',
+  HIGH_LOAD: 'Near Limit',
+};
 
 const FAIRNESS_LABEL = {
-  AVAILABLE: 'Available (0)',
+  AVAILABLE: 'Available',
   BALANCED: 'Balanced',
-  HIGH_LOAD: 'High Load',
+  HIGH_LOAD: 'High load',
 } as const;
 
 export function SubstitutionFairnessPanel() {
@@ -51,37 +50,31 @@ export function SubstitutionFairnessPanel() {
   const data = query.data?.data;
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <Scale className="size-4 text-primary" />
-            Substitution Fairness & Equity Tracker
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            Track cover load across faculty so the same staff are not repeatedly
-            overloaded.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant={days === 30 ? 'default' : 'outline'}
-            onClick={() => setDays(30)}
-          >
-            Last 30 days
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={days === 90 ? 'default' : 'outline'}
-            onClick={() => setDays(90)}
-          >
-            Last 90 days
-          </Button>
-        </div>
-      </div>
+    <section className="flex flex-col gap-3">
+      <SectionHeader
+        title="Substitution fairness"
+        description="Cover load across faculty over the selected window."
+        action={
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={days === 30 ? 'default' : 'outline'}
+              onClick={() => setDays(30)}
+            >
+              30 days
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={days === 90 ? 'default' : 'outline'}
+              onClick={() => setDays(90)}
+            >
+              90 days
+            </Button>
+          </div>
+        }
+      />
 
       {query.isLoading ? (
         <Skeleton className="h-32 w-full rounded-lg" />
@@ -90,10 +83,10 @@ export function SubstitutionFairnessPanel() {
           Could not load fairness metrics.
         </p>
       ) : (
-        <>
-          <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+        <Card className="overflow-hidden py-0">
+          <div className="flex flex-wrap gap-6 border-b px-4 py-3 text-xs text-muted-foreground tabular-nums">
             <span>
-              Total substitutions:{' '}
+              Total covers:{' '}
               <strong className="text-foreground">
                 {data.totalSubstitutions}
               </strong>
@@ -105,47 +98,49 @@ export function SubstitutionFairnessPanel() {
               </strong>
             </span>
           </div>
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Faculty</th>
-                  <th className="px-3 py-2 font-medium">Dept</th>
-                  <th className="px-3 py-2 font-medium">Substitutions</th>
-                  <th className="px-3 py-2 font-medium">Periods</th>
-                  <th className="px-3 py-2 font-medium">Last Covered</th>
-                  <th className="px-3 py-2 font-medium">Equity</th>
+                  <th className="px-4 py-3 font-medium">Faculty</th>
+                  <th className="px-4 py-3 font-medium">Dept</th>
+                  <th className="px-4 py-3 text-right font-medium">Covers</th>
+                  <th className="px-4 py-3 text-right font-medium">Periods</th>
+                  <th className="px-4 py-3 font-medium">Last covered</th>
+                  <th className="px-4 py-3 font-medium">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody className="divide-y tabular-nums">
                 {data.records.map((row) => (
-                  <tr key={row.employeeId} className="hover:bg-muted/20">
-                    <td className="px-3 py-2 font-medium">
+                  <tr key={row.employeeId} className="hover:bg-muted/30">
+                    <td className="px-4 py-3 font-medium">
                       {row.name}{' '}
                       <span className="font-mono text-xs text-muted-foreground">
-                        ({row.employeeCode})
+                        {row.employeeCode}
                       </span>
                     </td>
-                    <td className="px-3 py-2">{row.departmentCode}</td>
-                    <td className="px-3 py-2">{row.substitutionCount}</td>
-                    <td className="px-3 py-2">{row.totalPeriodsCovered}</td>
-                    <td className="px-3 py-2 text-xs text-muted-foreground">
+                    <td className="px-4 py-3">{row.departmentCode}</td>
+                    <td className="px-4 py-3 text-right">
+                      {row.substitutionCount}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {row.totalPeriodsCovered}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
                       {row.lastCoveredDate ?? '—'}
                     </td>
-                    <td className="px-3 py-2">
-                      <Badge
-                        variant="secondary"
-                        className={FAIRNESS_BADGE[row.fairnessStatus]}
-                      >
-                        {FAIRNESS_LABEL[row.fairnessStatus]}
-                      </Badge>
+                    <td className="px-4 py-3">
+                      <StatusBadge
+                        status={FAIRNESS_STATUS[row.fairnessStatus]}
+                        label={FAIRNESS_LABEL[row.fairnessStatus]}
+                      />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </>
+        </Card>
       )}
     </section>
   );
