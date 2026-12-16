@@ -15,6 +15,14 @@ export const router = createBrowserRouter([
     Component: LoginPage,
   },
   {
+    path: '/forgot-password',
+    element: <Navigate to="/reset-password" replace />,
+  },
+  {
+    path: '/reset-password',
+    lazy: page(() => import('@/features/auth/pages/ResetPasswordPage')),
+  },
+  {
     lazy: page(() => import('@/layouts/AppShell')),
     children: [
       {
@@ -91,6 +99,12 @@ export const router = createBrowserRouter([
         lazy: page(() => import('@/features/reports/pages/ReportsPage')),
       },
       {
+        path: '/accreditation',
+        lazy: page(
+          () => import('@/features/accreditation/pages/AccreditationPage'),
+        ),
+      },
+      {
         path: '/notifications',
         lazy: page(
           () => import('@/features/notifications/pages/NotificationsPage'),
@@ -99,6 +113,10 @@ export const router = createBrowserRouter([
       {
         path: '/helpdesk',
         lazy: page(() => import('@/features/helpdesk/pages/HelpdeskPage')),
+      },
+      {
+        path: '/audit-logs',
+        lazy: page(() => import('@/features/audit-logs/pages/AuditLogsPage')),
       },
       {
         path: '/settings',

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { PageTransition } from '@/components/shared/PageTransition';
 import {
@@ -12,15 +13,43 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { initialSettings } from '@/data/mock/settings';
-import { Building2, Clock, Bell, Save, Sun, Moon } from 'lucide-react';
+import { initialSettings, type AppSettings } from '@/data/mock/settings';
+import {
+  getInstitutionSettings,
+  saveInstitutionSettings,
+} from '../api/settings';
+import { ApiError } from '@/services/api';
+import { Building2, Clock, Bell, Save, Sun, Moon, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function SettingsPage() {
-  const [settings, setSettings] = useState(initialSettings);
+  const queryClient = useQueryClient();
+  const query = useQuery({
+    queryKey: ['institution-settings'],
+    queryFn: getInstitutionSettings,
+  });
+  const [draft, setDraft] = useState<AppSettings | null>(null);
+  const settings = draft ?? query.data?.data ?? initialSettings;
+  const setSettings = (next: AppSettings) => setDraft(next);
   const [appearance, setAppearance] = useState<'light' | 'dark'>(() =>
     document.documentElement.classList.contains('dark') ? 'dark' : 'light',
   );
+
+  const saveMutation = useMutation({
+    mutationFn: (next: AppSettings) => saveInstitutionSettings(next),
+    onSuccess: (res) => {
+      queryClient.setQueryData(['institution-settings'], res);
+      setDraft(null);
+      toast.success('Institutional settings saved to CampusHR.');
+    },
+    onError: (err) => {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : 'Could not save institutional settings.',
+      );
+    },
+  });
 
   function applyAppearance(next: 'light' | 'dark') {
     setAppearance(next);
@@ -38,7 +67,7 @@ export default function SettingsPage() {
 
   function handleSaveSettings(e: React.FormEvent) {
     e.preventDefault();
-    toast.info('Preview only. These values have not been saved to CampusHR.');
+    saveMutation.mutate(settings);
   }
 
   return (
@@ -49,14 +78,12 @@ export default function SettingsPage() {
       />
 
       <form onSubmit={handleSaveSettings} className="space-y-6">
-        <p
-          role="note"
-          className="rounded-md border border-border bg-card p-4 text-sm"
-        >
-          Institutional settings below are a preview with sample defaults.
-          Editing them does not change the rules used by CampusHR. Appearance is
-          saved in this browser.
-        </p>
+        {query.data?.updatedAt && (
+          <p className="text-xs text-muted-foreground">
+            Last saved:{' '}
+            {new Date(query.data.updatedAt).toLocaleString('en-IN')}
+          </p>
+        )}
         {/* Section 0: Apple Appearance Mode */}
         <Card>
           <CardHeader>
@@ -402,9 +429,13 @@ export default function SettingsPage() {
         </Card>
 
         <div className="flex justify-end gap-3 pt-2">
-          <Button type="submit" className="gap-2">
-            <Save className="h-4 w-4" />
-            Review configuration preview
+          <Button type="submit" disabled={saveMutation.isPending} className="gap-2">
+            {saveMutation.isPending ? (
+              <LoaderCircle className="h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4" />
+            )}
+            Save Institutional Settings
           </Button>
         </div>
       </form>

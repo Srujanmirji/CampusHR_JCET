@@ -82,6 +82,9 @@ import { createAcademicRecordsService } from './modules/academic-records/academi
 import { createHelpdeskRepository } from './modules/helpdesk/helpdesk.repository.js';
 import { createHelpdeskRouter } from './modules/helpdesk/helpdesk.routes.js';
 import { createHelpdeskService } from './modules/helpdesk/helpdesk.service.js';
+import { createSettingsRouter } from './modules/settings/settings.routes.js';
+import { createAuditLogsRouter } from './modules/audit-logs/audit-logs.routes.js';
+import { createAccreditationRouter } from './modules/accreditation/accreditation.routes.js';
 import { createAcademicCalendarRepository } from './modules/academic-calendar/academic-calendar.repository.js';
 import { createAcademicCalendarService } from './modules/academic-calendar/academic-calendar.service.js';
 import {
@@ -100,6 +103,8 @@ const WEB_DIST = fileURLToPath(new URL('../../frontend/dist', import.meta.url));
 export const REGISTERED_SPA_ROUTES = new Set([
   '/',
   '/login',
+  '/forgot-password',
+  '/reset-password',
   '/dashboard',
   '/employees',
   '/departments',
@@ -116,8 +121,10 @@ export const REGISTERED_SPA_ROUTES = new Set([
   '/work-assignments',
   '/onboarding',
   '/reports',
+  '/accreditation',
   '/notifications',
   '/helpdesk',
+  '/audit-logs',
   '/settings',
 ]);
 
@@ -222,6 +229,7 @@ export function createApp(
     createEmployeeRouter(
       auth,
       createEmployeeService(createEmployeeRepository(prisma)),
+      prisma,
     ),
   );
   app.use(
@@ -425,6 +433,9 @@ export function createApp(
       ),
     ),
   );
+  app.use('/api/v1/settings', createSettingsRouter(auth, prisma));
+  app.use('/api/v1/audit-logs', createAuditLogsRouter(auth, prisma));
+  app.use('/api/v1/accreditation', createAccreditationRouter(auth, prisma));
   if (env.NODE_ENV === 'production' && existsSync(webDir)) {
     app.use(express.static(webDir, { index: false, maxAge: '1h' }));
     // Only registered SPA shell routes receive index.html (both GET and HEAD);

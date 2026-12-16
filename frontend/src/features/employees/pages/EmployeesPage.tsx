@@ -6,6 +6,7 @@ import {
   ChevronRight,
   FilterX,
   Search,
+  Upload,
   UserPlus,
 } from 'lucide-react';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -36,6 +37,7 @@ import {
   type Employee,
   type EmployeeFilters,
 } from '../api/employees';
+import { BulkImportEmployeesDialog } from '../components/BulkImportEmployeesDialog';
 import { EmployeeFormSheet } from '../components/EmployeeFormSheet';
 import { EmployeeProfileDrawer } from '../components/EmployeeProfileDrawer';
 import { initialsOf } from '../utils/initials';
@@ -66,6 +68,7 @@ export default function EmployeesPage() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Employee | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [bulkImportOpen, setBulkImportOpen] = useState(false);
   // The dashboard's "Add Employee" quick action opens the form directly.
   const [form, setForm] = useState<{ open: boolean; employee?: Employee }>({
     open: Boolean(
@@ -158,10 +161,19 @@ export default function EmployeesPage() {
         description="Faculty and staff records across JCET departments."
         action={
           can('employee.create') ? (
-            <Button onClick={() => setForm({ open: true })}>
-              <UserPlus />
-              Add employee
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setBulkImportOpen(true)}
+              >
+                <Upload />
+                Bulk Import CSV
+              </Button>
+              <Button onClick={() => setForm({ open: true })}>
+                <UserPlus />
+                Add employee
+              </Button>
+            </div>
           ) : undefined
         }
       />
@@ -479,6 +491,10 @@ export default function EmployeesPage() {
         open={form.open}
         employee={form.employee}
         onOpenChange={(next) => setForm((state) => ({ ...state, open: next }))}
+      />
+      <BulkImportEmployeesDialog
+        open={bulkImportOpen}
+        onOpenChange={setBulkImportOpen}
       />
     </PageTransition>
   );

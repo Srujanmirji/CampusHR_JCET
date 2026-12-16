@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   View,
@@ -106,7 +107,15 @@ export default function HelpdeskScreen() {
   const tickets = ticketsQuery.data ?? [];
 
   return (
-    <DetailScreen title="HR Helpdesk">
+    <DetailScreen
+      title="HR Helpdesk"
+      refreshControl={
+        <RefreshControl
+          refreshing={ticketsQuery.isRefetching}
+          onRefresh={() => void ticketsQuery.refetch()}
+        />
+      }
+    >
       <View style={styles.headerRow}>
         <Text style={styles.subtitle}>
           Submit and track support tickets with the JCET HR office.

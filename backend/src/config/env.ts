@@ -19,10 +19,7 @@ export const envSchema = z
       .string()
       .refine(isAbsolute, 'Use an absolute path')
       .optional(),
-    PASSWORD_RESET_ENABLED: z
-      .enum(['true', 'false'])
-      .default('false')
-      .transform((v) => v === 'true'),
+    PASSWORD_RESET_ENABLED: z.enum(['true', 'false']).optional(),
     PASSWORD_RESET_SCRIPT_URL: z
       .url()
       .refine((value) => {
@@ -59,6 +56,14 @@ export const envSchema = z
     EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
     BIOMETRIC_SYNC_SECRET: z.string().min(8).optional(),
   })
+  .transform((env) => ({
+    ...env,
+    // Auto-enable email password reset when RESEND_API_KEY is configured,
+    // unless explicitly disabled with PASSWORD_RESET_ENABLED=false.
+    PASSWORD_RESET_ENABLED:
+      env.PASSWORD_RESET_ENABLED === 'true' ||
+      (env.PASSWORD_RESET_ENABLED === undefined && Boolean(env.RESEND_API_KEY)),
+  }))
   .refine(
     (env) =>
       !env.PASSWORD_RESET_ENABLED ||
