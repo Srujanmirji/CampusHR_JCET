@@ -43,5 +43,5 @@
 
 - [ ] Recruitment
 - [x] Helpdesk
-- [ ] NAAC/NBA reports
+- [x] NAAC/NBA reports
 - [ ] AI assistant

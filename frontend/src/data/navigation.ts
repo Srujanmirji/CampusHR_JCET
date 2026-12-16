@@ -17,6 +17,8 @@ import {
   UserPlus,
   Briefcase,
   LifeBuoy,
+  Award,
+  ShieldCheck,
 } from 'lucide-react';
 
 // `permission` (product/USER_ROLES.md) decides who sees each page; the
@@ -133,6 +135,13 @@ export const navigation: {
     group: 'Administration',
   },
   {
+    path: '/accreditation',
+    permission: 'report.read',
+    label: 'NAAC / NBA',
+    icon: Award,
+    group: 'Administration',
+  },
+  {
     path: '/notifications',
     permission: 'notification.read',
     label: 'Notifications',
@@ -151,6 +160,13 @@ export const navigation: {
     permission: 'academic_calendar.read',
     label: 'Academic Calendar',
     icon: CalendarDays,
+    group: 'Administration',
+  },
+  {
+    path: '/audit-logs',
+    permission: 'audit_log.read',
+    label: 'Audit Trail',
+    icon: ShieldCheck,
     group: 'Administration',
   },
   {
@@ -469,6 +485,20 @@ export const principalNavigation: {
     permission: 'report.read',
     label: 'Executive Reports',
     icon: ChartColumn,
+    group: 'Executive & Reports',
+  },
+  {
+    path: '/accreditation',
+    permission: 'report.read',
+    label: 'NAAC / NBA',
+    icon: Award,
+    group: 'Executive & Reports',
+  },
+  {
+    path: '/audit-logs',
+    permission: 'audit_log.read',
+    label: 'Audit Trail',
+    icon: ShieldCheck,
     group: 'Executive & Reports',
   },
   {

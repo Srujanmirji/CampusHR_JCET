@@ -1,21 +1,34 @@
 import { Router } from 'express';
+import type { PrismaClient } from '../../generated/prisma/client.js';
 import { requirePermission } from '../../middleware/auth.js';
 import type { AuthService } from '../auth/auth.service.js';
+import { createEmployeeBulkImportHandler } from './employee-bulk-import.js';
 import { createEmployeeController } from './employee.controller.js';
 import type { EmployeeService } from './employee.service.js';
 
 export function createEmployeeRouter(
   auth: AuthService,
   employees: EmployeeService,
+  prisma?: PrismaClient,
 ) {
   const controller = createEmployeeController(employees);
-  return Router()
+  const router = Router()
     .get('/', ...requirePermission(auth, 'employee.read'), controller.list)
     .get(
       '/next-code',
       ...requirePermission(auth, 'employee.create'),
       controller.nextCode,
-    )
+    );
+
+  if (prisma) {
+    router.post(
+      '/bulk-import',
+      ...requirePermission(auth, 'employee.create'),
+      createEmployeeBulkImportHandler(prisma),
+    );
+  }
+
+  return router
     .post('/', ...requirePermission(auth, 'employee.create'), controller.create)
     .get('/:id', ...requirePermission(auth, 'employee.read'), controller.get)
     .patch(

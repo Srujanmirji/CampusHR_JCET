@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { Text, type RefreshControlProps } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { ScreenContainer } from './ScreenContainer';
 import { Button } from './Button';
@@ -9,15 +9,20 @@ import { theme } from '../../lib/theme';
 export function DetailScreen({
   title,
   children,
+  refreshControl,
 }: {
   title: string;
   children: React.ReactNode;
+  refreshControl?: React.ReactElement<RefreshControlProps>;
 }) {
   const { user } = useAuth();
   const router = useRouter();
   if (!user) return <Redirect href="/(auth)/login" />;
   return (
-    <ScreenContainer contentContainerStyle={{ gap: theme.spacing.section }}>
+    <ScreenContainer
+      contentContainerStyle={{ gap: theme.spacing.section }}
+      refreshControl={refreshControl}
+    >
       <Button
         variant="text"
         style={{ alignSelf: 'flex-start' }}

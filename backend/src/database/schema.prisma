@@ -1386,3 +1386,16 @@ model HelpdeskComment {
   @@index([authorId])
   @@map("helpdesk_comments")
 }
+
+// ----------------------------------------------------
+// Institutional Settings (Persisted Configuration)
+// ----------------------------------------------------
+
+model InstitutionConfig {
+  id          String   @id @default("default")
+  settings    Json
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("institution_config")
+}
