@@ -133,43 +133,58 @@ npx expo export --platform android
 - Physical Android acceptance is tracked in [MB-010](tasks/MOBILE_TASKS.md#mb-010-android-release).
 - Auth follow-up: expired `refresh_sessions` rows need a periodic purge job.
 
-## Deployment (Railway)
+## Deployment (Vercel + Railway PostgreSQL)
 
-One Railway service runs the API and serves the built web app from the same
-address, next to the Railway PostgreSQL. Same address means the
-`SameSite=Strict` refresh cookie works without a custom domain.
-`.railway/railway.ts` (Railway infrastructure-as-code, `railway` package) holds
-the build (`npm run build`) and start (`npm start`: apply migrations, then
-start) commands and the health check (`/api/v1/health`). Preview a change with
-`railway config plan`, then `railway config apply`; deploy with
-`railway up -s campushr`. Variables stay managed in Railway, not in the file.
+One Vercel project serves the web app (`frontend/dist`) and the API (the
+`api/index.js` function, which runs the Express app in `backend/`) from the same
+address, so the `SameSite=Strict` refresh cookie works without a custom domain.
+Railway keeps only the PostgreSQL database. `vercel.json` holds the install,
+build, routing and security-header settings; connect the Git repository in
+Vercel with the repository root as the project root.
 
-Service variables:
+Production deploys run `prisma migrate deploy` during the build
+(`scripts/vercel-build.mjs`). Preview deploys never migrate.
 
-| Variable            | Value                                                     |
-| ------------------- | --------------------------------------------------------- |
-| `NODE_ENV`          | `production`                                              |
-| `DATABASE_URL`      | `${{Postgres.DATABASE_URL}}` (private network)            |
-| `JWT_ACCESS_SECRET` | a random value of at least 32 characters                  |
-| `CORS_ORIGIN`       | the service's public URL, e.g. `https://….up.railway.app` |
-| `VITE_API_URL`      | `/api/v1` (read when the web app is built)                |
+Project environment variables (Production):
+
+| Variable            | Value                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| `DATABASE_URL`      | Railway Postgres **public** (TCP proxy) URL; the private one is unreachable from Vercel |
+| `JWT_ACCESS_SECRET` | a random value of at least 32 characters                                                |
+| `CORS_ORIGIN`       | the production URL, e.g. `https://campushr.vercel.app`                                  |
+| `VITE_API_URL`      | `/api/v1` (read when the web app is built)                                              |
+
+`NODE_ENV` is set by Vercel. Add `RESEND_API_KEY`, `RESEND_FROM`,
+`BIOMETRIC_SYNC_SECRET` and `ESSL_ALLOWED_SNS` as in `backend/.env.example`.
+
+Limits on the Hobby plan:
+
+- **Push notifications are off.** Delivery needs a worker and Hobby cron runs
+  once a day. `PUSH_ENABLED` is ignored.
+- **Live notification counts poll every 30 seconds** (web and mobile) because
+  functions cannot hold WebSocket connections.
+- **No document uploads.** There is no file storage; the Documents screens and
+  leave attachments were removed.
+- **Password-reset mail** sends after each reset request. A failed send is
+  retried by the next request, not by a timer.
+- **Sign-in failure limits are per function instance**, so they are weaker than
+  on a single server. Add a Vercel Firewall rate-limit rule on
+  `/api/v1/auth/*`.
+
+The function runs in `fra1` (see `vercel.json`); keep it in the region nearest
+the Railway database, since every query is a round trip.
 
 After the first deploy, create the Super Admin once from your machine, with
-`DATABASE_URL` in `backend/.env` set to the database's public (TCP proxy) URL:
+`DATABASE_URL` in `backend/.env` set to the database's public URL:
 `SEED_ADMIN_EMAIL=… SEED_ADMIN_PASSWORD=… npm run db:seed --workspace @campushr/api`.
-The private `${{Postgres.DATABASE_URL}}` only resolves inside Railway.
 
 ## Launch acceptance
 
-- **Storage:** Document upload and preview use a private directory. Set
-  `DOCUMENTS_DIR` to an absolute path on a persistent private volume when
-  hosting it. Back up and restore volume contents with matching database
-  metadata. See [staging storage and verification](deploy/staging/README.md).
 - **Workflow policy:** Review leave, attendance and workload settings with HR
   before onboarding. Confirm the approved channel for leave evidence and staff
   support.
-- **Auth:** The production refresh cookie is `SameSite=Strict`. Railway serves
-  the web app and API from one origin. Review cookie, CORS and realtime settings
-  before splitting hosts. Auth rate limits currently use process-local state.
+- **Auth:** The production refresh cookie is `SameSite=Strict`. Vercel serves
+  the web app and API from one origin. Review cookie and CORS settings before
+  splitting hosts. Auth rate limits use per-instance state; see the Hobby limits above.
 - **Recovery:** If enabling self-service reset, configure and verify a supported
   email provider. Otherwise provide the approved staffed fallback.

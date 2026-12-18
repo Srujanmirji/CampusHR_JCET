@@ -320,37 +320,8 @@ export function LeaveDecisionModal({
                       </Text>
                     </View>
                   )}
-                  {!!request.attachmentName && (
-                    <View style={styles.factRow}>
-                      <Text style={styles.factLabel}>Official order:</Text>
-                      <Text style={[styles.factValue, styles.linkText]}>
-                        {request.attachmentName}
-                      </Text>
-                    </View>
-                  )}
                 </View>
               )}
-
-              {/* Supporting document for medical/other */}
-              {!!request.attachmentName &&
-                request.leaveType.code !== 'OOD' &&
-                request.leaveType.code !== 'ODE' && (
-                  <View style={styles.section}>
-                    <Text style={styles.sectionLabel}>
-                      Supporting document
-                    </Text>
-                    <View style={styles.factRow}>
-                      <Icon
-                        name="document"
-                        size={theme.spacing.lg}
-                        color={theme.colors.primary}
-                      />
-                      <Text style={[styles.body, styles.linkText]}>
-                        {request.attachmentName}
-                      </Text>
-                    </View>
-                  </View>
-                )}
 
               <View style={styles.section}>
                 <Text style={styles.sectionLabel}>Reason</Text>
@@ -722,10 +693,6 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.caption,
     color: theme.colors.foreground,
     fontWeight: '500',
-  },
-  linkText: {
-    color: theme.colors.primary,
-    fontWeight: '600',
   },
   leaveTitle: {
     fontSize: theme.typography.body,

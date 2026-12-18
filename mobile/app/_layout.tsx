@@ -80,7 +80,6 @@ function SessionRoutes() {
           />
           <Stack.Screen name="profile/password" />
           <Stack.Screen name="profile/settings" />
-          <Stack.Screen name="documents/index" />
           <Stack.Screen name="leave/coverage" />
           <Stack.Screen name="leave/[id]" />
           <Stack.Screen name="on-duty" />

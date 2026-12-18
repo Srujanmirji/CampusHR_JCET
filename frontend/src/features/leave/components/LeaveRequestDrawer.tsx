@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -6,10 +6,8 @@ import {
   Check,
   CheckCheck,
   CircleDashed,
-  FileText,
   History,
   LoaderCircle,
-  Paperclip,
   ShieldCheck,
   Users,
   X,
@@ -18,12 +16,6 @@ import { toast } from 'sonner';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
 import {
   Sheet,
@@ -40,11 +32,9 @@ import { ApiError } from '@/services/api';
 import {
   decideLeave,
   getRequest,
-  leaveAttachmentBlob,
   listBalances,
   listRequests,
   LEAVE_STATUS_LABEL,
-  STORED_LEAVE_ATTACHMENT_RE,
   type LeaveRequest,
 } from '../api/leave';
 import {
@@ -321,11 +311,6 @@ function RequestDetails({
             )}
           </dl>
         </section>
-      )}
-
-      {/* Supporting Document / Attachment */}
-      {(request.attachmentName || request.attachmentUrl) && (
-        <LeaveAttachmentSection request={request} />
       )}
 
       {/* Leave Balance Snapshot */}
@@ -616,145 +601,5 @@ function RequestDetails({
         </div>
       )}
     </div>
-  );
-}
-
-function LeaveAttachmentSection({ request }: { request: LeaveRequest }) {
-  const hasStoredFile = Boolean(
-    request.attachmentUrl &&
-      STORED_LEAVE_ATTACHMENT_RE.test(request.attachmentUrl),
-  );
-  const [open, setOpen] = useState(false);
-  const [retry, setRetry] = useState(0);
-
-  const title = request.attachmentName || 'Supporting attachment';
-
-  return (
-    <section
-      aria-label="Supporting Documents"
-      className="flex flex-col gap-2 rounded-xl border p-3.5 bg-muted/20"
-    >
-      <div className="flex items-center justify-between text-xs font-semibold">
-        <span className="flex items-center gap-1.5">
-          <Paperclip className="size-3.5" />
-          Supporting Attachment
-        </span>
-        <span className="text-[11px] text-muted-foreground">
-          {hasStoredFile ? 'Stored attachment' : 'File unavailable'}
-        </span>
-      </div>
-      <div className="flex items-center justify-between gap-2 rounded-lg border bg-background p-2.5 text-xs">
-        <div className="flex items-center gap-2 truncate">
-          <FileText className="size-4 text-primary shrink-0" />
-          <span className="truncate font-medium">{title}</span>
-        </div>
-        {hasStoredFile && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setOpen(true)}
-          >
-            View
-          </Button>
-        )}
-      </div>
-
-      {hasStoredFile && (
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>{title}</DialogTitle>
-            </DialogHeader>
-            {open && (
-              <LeaveAttachmentPreview
-                key={`${request.id}:${retry}`}
-                requestId={request.id}
-                title={title}
-                onRetry={() => setRetry((n) => n + 1)}
-              />
-            )}
-            <p className="text-xs text-muted-foreground">
-              Access is scoped to your leave review permissions. Close this
-              window to release the preview.
-            </p>
-          </DialogContent>
-        </Dialog>
-      )}
-    </section>
-  );
-}
-
-function LeaveAttachmentPreview({
-  requestId,
-  title,
-  onRetry,
-}: {
-  requestId: string;
-  title: string;
-  onRetry: () => void;
-}) {
-  const [preview, setPreview] = useState<{ url: string; mime: string } | null>(
-    null,
-  );
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    let objectUrl: string | undefined;
-
-    void leaveAttachmentBlob(requestId)
-      .then((blob) => {
-        if (!active) return;
-        objectUrl = URL.createObjectURL(blob);
-        setPreview({ url: objectUrl, mime: blob.type });
-      })
-      .catch((err) => {
-        if (!active) return;
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Supporting attachment could not be loaded.',
-        );
-      });
-
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [requestId]);
-
-  if (error) {
-    return (
-      <div role="alert" className="flex items-center gap-3 text-sm">
-        <span>{error}</span>
-        <Button type="button" size="sm" variant="outline" onClick={onRetry}>
-          Retry preview
-        </Button>
-      </div>
-    );
-  }
-  if (!preview) {
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Loading protected attachment…
-      </p>
-    );
-  }
-  if (preview.mime === 'application/pdf') {
-    return (
-      <iframe
-        title={title}
-        src={preview.url}
-        className="w-full min-h-96 rounded border"
-      />
-    );
-  }
-  return (
-    <img
-      src={preview.url}
-      alt={title}
-      className="w-full max-h-96 object-contain rounded border"
-    />
   );
 }

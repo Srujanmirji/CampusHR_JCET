@@ -181,7 +181,6 @@ export type NotificationRoute =
   | '/(tabs)/attendance'
   | '/(tabs)/profile'
   | '/notifications'
-  | '/documents'
   | '/on-duty'
   | `/on-duty?request=${string}`
   | '/exam-duty'
@@ -283,11 +282,6 @@ export function homeNotificationRoute(
     return assignmentId && UUID_PARAM_RE.test(assignmentId)
       ? `/work-assignments?assignment=${assignmentId}`
       : '/work-assignments';
-  }
-  if (path === '/documents') {
-    return user.employeeId && canReadHome(user, 'document.read')
-      ? '/documents'
-      : null;
   }
   if (path === '/timetable') {
     return user.employeeId &&

@@ -195,12 +195,6 @@ export default function ProfileTab() {
             onPress={() => router.push('/on-duty')}
           />
           <ProfileListRow
-            label="Documents"
-            detail="Verified, pending & expiring records"
-            icon="document"
-            onPress={() => router.push('/documents')}
-          />
-          <ProfileListRow
             label="Service history"
             detail="Employment and joining details"
             icon="clock"

@@ -19,10 +19,9 @@ Payroll is out of scope and is not part of this product.
 - **Web app:** Admin, HR, Principal, HOD
 - **Android app:** Faculty, Staff, HOD
 - **Windows and iPhone:** Installable CampusHR web app (PWA)
-- **Shared backend:** Node.js + Express + PostgreSQL (Prisma)
-- **Realtime:** Socket.IO
+- **Shared backend:** Node.js + Express (Vercel function) + PostgreSQL on Railway (Prisma)
+- **Live updates:** notification counts poll every 30 seconds
 - **Authentication:** JWT + RBAC
-- **File storage:** Private server directory for document bytes, with metadata and access rules in PostgreSQL. Hosted environments need persistent storage.
 
 ## Quick start
 

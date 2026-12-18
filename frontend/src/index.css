@@ -470,7 +470,7 @@
   justify-content: space-between;
   gap: 1rem;
   margin-top: 2rem;
-  color: var(--sidebar-muted);
+  color: #cbd5e1;
   font-size: var(--text-xs);
 }
 .login-form-panel {

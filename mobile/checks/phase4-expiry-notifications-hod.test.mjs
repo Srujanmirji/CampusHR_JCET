@@ -25,10 +25,6 @@ mock.module('../lib/api-config.ts', {
   exports: { API_BASE_URL: 'https://api.test/api/v1' },
 });
 
-const {
-  DOCUMENT_EXPIRY_WARNING_DAYS,
-  getDocumentExpiryInfo,
-} = await import('../lib/documents-api.ts');
 const { homeNotificationRoute } = await import('../lib/home-api.ts');
 const { ROLES } = await import('../lib/roles.ts');
 const {
@@ -37,42 +33,6 @@ const {
 } = await import('../lib/attendance-api.ts');
 const { departmentAccess } = await import('../lib/hod-api.ts');
 const { coverageUnavailable } = await import('../lib/substitution-api.ts');
-
-const refDate = new Date('2026-11-01T18:30:00.000Z'); // UTC day = 2026-11-01
-
-test('getDocumentExpiryInfo handles missing, invalid, and impossible dates as NO_EXPIRY', () => {
-  for (const input of [null, undefined, '', '   ', 'not-a-date', '2026-02-30']) {
-    const info = getDocumentExpiryInfo(input, refDate);
-    assert.equal(info.status, 'NO_EXPIRY');
-    assert.equal(info.label, 'No Expiry Date');
-    assert.equal(info.daysRemaining, null);
-    assert.equal(info.formattedDate, null);
-  }
-});
-
-test('getDocumentExpiryInfo accurately classifies EXPIRED, EXPIRING_SOON boundaries, and VALID', () => {
-  assert.equal(DOCUMENT_EXPIRY_WARNING_DAYS, 30);
-
-  const expired = getDocumentExpiryInfo('2026-10-31T00:00:00.000Z', refDate);
-  assert.equal(expired.status, 'EXPIRED');
-  assert.equal(expired.label, 'Expired');
-  assert.equal(expired.daysRemaining, -1);
-
-  const today = getDocumentExpiryInfo('2026-11-01', refDate);
-  assert.equal(today.status, 'EXPIRING_SOON');
-  assert.equal(today.label, 'Expiring Soon (Today)');
-  assert.equal(today.daysRemaining, 0);
-
-  const boundary30 = getDocumentExpiryInfo('2026-12-01', refDate);
-  assert.equal(boundary30.status, 'EXPIRING_SOON');
-  assert.equal(boundary30.label, 'Expiring Soon (30d)');
-  assert.equal(boundary30.daysRemaining, 30);
-
-  const valid31 = getDocumentExpiryInfo('2026-12-02', refDate);
-  assert.equal(valid31.status, 'VALID');
-  assert.equal(valid31.label, 'Valid');
-  assert.equal(valid31.daysRemaining, 31);
-});
 
 const facultyUser = {
   id: 'a0000000-0000-4000-8000-000000000011',
@@ -86,7 +46,6 @@ const facultyUser = {
     'on_duty.read.own',
     'exam_duty.read.own',
     'work_assignment.read.own',
-    'document.read.own',
     'academic_calendar.read.department',
     'circular.read.all',
     'notification.read.own',
@@ -112,7 +71,6 @@ const hodUser = {
     'work_assignment.read.department',
     'work_assignment.assign.department',
     'workload.read.department',
-    'document.read.own',
     'notification.read.own',
   ],
   employeeId: 'b0000000-0000-4000-8000-000000000012',
@@ -149,7 +107,6 @@ const staffUser = {
     'attendance.read.own',
     'on_duty.read.own',
     'work_assignment.read.own',
-    'document.read.own',
     'academic_calendar.read.department',
     'circular.read.all',
     'notification.read.own',
@@ -187,7 +144,7 @@ test('homeNotificationRoute maps role-appropriate screens and enforces restricti
     `/work-assignments?assignment=${id}`,
   );
   assert.equal(homeNotificationRoute('/on-duty?request=../../x', facultyUser), '/on-duty');
-  assert.equal(homeNotificationRoute('/documents', facultyUser), '/documents');
+  assert.equal(homeNotificationRoute('/documents', facultyUser), null);
   assert.equal(homeNotificationRoute('/academic-calendar', facultyUser), '/calendar');
   assert.equal(homeNotificationRoute('/circulars', facultyUser), '/circulars');
 

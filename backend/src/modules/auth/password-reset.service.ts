@@ -1,7 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
-import type { Env } from '../../config/env.js';
 import { HttpError } from '../../common/http-error.js';
 import { writeAudit } from '../../common/audit.js';
 import { BCRYPT_COST } from './auth.service.js';
@@ -69,7 +68,8 @@ async function reserve(
 export function createPasswordResetService(
   prisma: PrismaClient,
   env: ResetSettings,
-  disconnect?: (id: string) => void,
+  // Keeps the mail send alive after the response (waitUntil on Vercel).
+  defer: (work: Promise<unknown>) => void = (work) => void work,
 ) {
   const enabled = !!(
     env.PASSWORD_RESET_ENABLED &&
@@ -156,7 +156,7 @@ export function createPasswordResetService(
         { timeout: 20000, maxWait: 10000 },
       );
       if (process.env.NODE_ENV !== 'test') {
-        void deliverResetMail(prisma, env).catch(() => {});
+        defer(drainResetMail(prisma, env));
       }
       return {
         challengeId: id,
@@ -241,7 +241,6 @@ export function createPasswordResetService(
         { timeout: 20000, maxWait: 10000 },
       );
       if (!changed) throw invalid();
-      disconnect?.(changed);
       return {
         passwordUpdated: true,
         message: 'Password updated. Sign in with your new password.',
@@ -326,38 +325,28 @@ export async function deliverResetMail(
   }
   return true;
 }
-export function startResetDelivery(prisma: PrismaClient, env: Env) {
-  if (!env.PASSWORD_RESET_ENABLED) return async () => {};
-  let busy = false,
-    stopping = false;
-  let pending: Promise<void> = Promise.resolve();
-  const run = () => {
-    if (busy || stopping) return;
-    busy = true;
-    pending = (async () => {
-      try {
-        for (let i = 0; i < 3; i++) {
-          if (!(await deliverResetMail(prisma, env))) break;
-        }
-        const cutoff = new Date(Date.now() - 2 * 24 * HOUR);
-        await prisma.passwordResetChallenge.deleteMany({
-          where: { expiresAt: { lt: cutoff } },
-        });
-        await prisma.passwordResetThrottle.deleteMany({
-          where: { lastAttempt: { lt: cutoff } },
-        });
-      } catch {
-        console.warn('Password-reset delivery worker unavailable.');
-      } finally {
-        busy = false;
-      }
-    })();
-  };
-  const timer = setInterval(run, 5000).unref();
-  run();
-  return async () => {
-    stopping = true;
-    clearInterval(timer);
-    await pending;
-  };
+/**
+ * Sends due reset mail (up to three) and purges expired challenges. Runs after
+ * each reset request; never rejects, so it is safe to hand to waitUntil.
+ * ponytail: a failed send is retried by the next reset request, since Vercel
+ * Hobby cron runs once a day. Add a /api/cron route when on Pro.
+ */
+export async function drainResetMail(
+  prisma: PrismaClient,
+  env: ResetSettings,
+): Promise<void> {
+  try {
+    for (let i = 0; i < 3; i++) {
+      if (!(await deliverResetMail(prisma, env))) break;
+    }
+    const cutoff = new Date(Date.now() - 2 * 24 * HOUR);
+    await prisma.passwordResetChallenge.deleteMany({
+      where: { expiresAt: { lt: cutoff } },
+    });
+    await prisma.passwordResetThrottle.deleteMany({
+      where: { lastAttempt: { lt: cutoff } },
+    });
+  } catch {
+    console.warn('Password-reset delivery unavailable.');
+  }
 }

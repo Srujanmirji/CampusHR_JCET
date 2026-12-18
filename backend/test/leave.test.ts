@@ -58,39 +58,3 @@ test('balances count approved and pending days and carry unused days, capped', (
     { entitled: null, carriedIn: 0, used: 3, pending: 1.5, remaining: null },
   );
 });
-
-test('leave attachmentUrl accepts only stored CampusHR document content paths', async () => {
-  const { leaveApplySchema } = await import(
-    '../src/modules/leave/leave.schema.js'
-  );
-  const base = {
-    leaveTypeId: 1,
-    startDate: '2026-10-12',
-    endDate: '2026-10-13',
-  };
-
-  assert.equal(
-    leaveApplySchema.safeParse({
-      ...base,
-      attachmentName: 'medical-cert.pdf',
-      attachmentUrl: '/documents/550e8400-e29b-41d4-a716-446655440000/content',
-    }).success,
-    true,
-  );
-
-  for (const badUrl of [
-    'https://evil.example/cert.pdf',
-    '/uploads/documents/foo.pdf',
-    '../etc/passwd',
-    'javascript:alert(1)',
-  ]) {
-    assert.equal(
-      leaveApplySchema.safeParse({
-        ...base,
-        attachmentName: 'cert.pdf',
-        attachmentUrl: badUrl,
-      }).success,
-      false,
-    );
-  }
-});

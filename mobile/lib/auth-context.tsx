@@ -1,15 +1,10 @@
 import React, {
   createContext,
   useContext,
-  useCallback,
   useEffect,
-  useState,
   useSyncExternalStore,
 } from 'react';
-import { clearDocumentCache } from './document-picker';
-import { theme } from './theme';
-import { Button } from '../components/ui/Button';
-import { AppState, Text, View } from 'react-native';
+import { AppState } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getSession,
@@ -162,12 +157,7 @@ const DEMO_ACCOUNTS: Record<string, AuthUser> = {
     id: 'demo-lab-004',
     email: 'lab.cse@jcethbl.edu.in',
     role: 'NON_TEACHING',
-    permissions: [
-      'attendance.check_in',
-      'leave.apply',
-      'leave.read',
-      'documents.read',
-    ],
+    permissions: ['attendance.check_in', 'leave.apply', 'leave.read'],
     employeeId: 'JCET-CSE-004',
     departmentId: 1,
     employeeCode: 'JCET-CSE-004',
@@ -177,12 +167,7 @@ const DEMO_ACCOUNTS: Record<string, AuthUser> = {
     id: 'demo-lab-004',
     email: 'lab.cse@jcethbl.edu.in',
     role: 'NON_TEACHING',
-    permissions: [
-      'attendance.check_in',
-      'leave.apply',
-      'leave.read',
-      'documents.read',
-    ],
+    permissions: ['attendance.check_in', 'leave.apply', 'leave.read'],
     employeeId: 'JCET-CSE-004',
     departmentId: 1,
     employeeCode: 'JCET-CSE-004',
@@ -211,21 +196,6 @@ const DEMO_ACCOUNTS: Record<string, AuthUser> = {
 };
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [cacheReady, setCacheReady] = useState(false);
-  const [cacheError, setCacheError] = useState(false);
-  const prepare = useCallback(
-    () =>
-      clearDocumentCache()
-        .then(async () => {
-          setCacheError(false);
-          setCacheReady(true);
-          await restoreSession();
-        })
-        .catch(() => {
-          setCacheError(true);
-        }),
-    [],
-  );
   const state = useSyncExternalStore(subscribeSession, getSession, getSession);
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -236,7 +206,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         queryClient.clear();
       account = next.user;
     });
-    void prepare();
+    void restoreSession();
     const subscription = AppState.addEventListener('change', (next) => {
       if (next === 'active') void refreshIfExpired().catch(() => undefined);
     });
@@ -244,16 +214,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       unsubscribe();
       subscription.remove();
     };
-  }, [queryClient, prepare]);
+  }, [queryClient]);
 
   async function login(identifier: string, password: string, remember = false) {
-    try {
-      await clearDocumentCache();
-    } catch {
-      throw new Error(
-        'Temporary document files could not be cleared. Unlock the device and retry.',
-      );
-    }
     const demo = DEMO_ACCOUNTS[identifier.trim().toLowerCase()];
     if (
       __DEV__ &&
@@ -266,31 +229,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     else await signIn(identifier, password, remember);
   }
   async function logout() {
-    setCacheReady(false);
     await signOut();
-    await prepare();
   }
-  if (cacheError)
-    return (
-      <View style={{ padding: theme.spacing.section }}>
-        <Text>
-          Temporary document files could not be cleared. Unlock the device, then
-          retry.
-        </Text>
-        <Button onPress={() => void prepare()}>
-          Retry private storage cleanup
-        </Button>
-      </View>
-    );
   return (
-    <AuthContext.Provider
-      value={{
-        ...state,
-        status: cacheReady ? state.status : 'loading',
-        login,
-        logout,
-      }}
-    >
+    <AuthContext.Provider value={{ ...state, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

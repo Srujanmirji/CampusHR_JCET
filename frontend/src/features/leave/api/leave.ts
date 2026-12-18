@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { apiRequest, getSessionIdentity } from '@/services/api';
+import { apiRequest } from '@/services/api';
 
 export const LEAVE_STATUS_LABEL = {
   PENDING: 'Pending',
@@ -88,8 +88,6 @@ export const requestSchema = z.object({
   organisation: z.string().nullable().optional(),
   location: z.string().nullable().optional(),
   referenceNumber: z.string().nullable().optional(),
-  attachmentName: z.string().nullable().optional(),
-  attachmentUrl: z.string().nullable().optional(),
   restrictedHolidayId: z.string().nullable().optional(),
   vacationPeriodId: z.string().nullable().optional(),
   policyId: z.string().nullable().optional(),
@@ -124,8 +122,6 @@ export interface LeaveApplyInput {
   organisation?: string;
   location?: string;
   referenceNumber?: string;
-  attachmentName?: string;
-  attachmentUrl?: string;
   restrictedHolidayId?: string;
   vacationPeriodId?: string;
   coverageRequired?: boolean;
@@ -185,49 +181,6 @@ export async function applyLeave(input: LeaveApplyInput) {
   return one(requestSchema).parse(
     await apiRequest('/leave/requests', { method: 'POST', body: input }),
   ).data;
-}
-
-export const STORED_LEAVE_ATTACHMENT_RE =
-  /^\/documents\/[0-9a-fA-F-]{36}\/content$/;
-
-export async function uploadLeaveAttachment(file: File): Promise<{
-  attachmentName: string;
-  attachmentUrl: string;
-}> {
-  const formData = new FormData();
-  formData.append('file', file);
-  formData.append('category', 'OTHER');
-  formData.append('documentType', 'Leave Supporting Evidence');
-  formData.append('title', `Leave Evidence — ${file.name.slice(0, 120)}`);
-  const res = (await apiRequest('/documents', {
-    method: 'POST',
-    body: formData,
-  })) as { data: { id: string; fileName: string } };
-  return {
-    attachmentName: res.data.fileName,
-    attachmentUrl: `/documents/${res.data.id}/content`,
-  };
-}
-
-export async function leaveAttachmentBlob(requestId: string): Promise<Blob> {
-  const owner = getSessionIdentity();
-  if (!owner) throw new Error('Sign in again to view leave attachments.');
-  const blob = (await apiRequest(`/leave/requests/${requestId}/attachment`, {
-    responseType: 'blob',
-  })) as Blob;
-  if (getSessionIdentity() !== owner) {
-    throw new Error('Session changed. Reopen the leave request.');
-  }
-  if (
-    !['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(
-      blob.type,
-    ) ||
-    !blob.size ||
-    blob.size > 10 * 1024 * 1024
-  ) {
-    throw new Error('Attachment preview is unavailable.');
-  }
-  return blob;
 }
 
 export async function decideLeave(

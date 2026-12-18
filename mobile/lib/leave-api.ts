@@ -26,7 +26,6 @@ export interface LeaveBalanceDto {
   remaining: number | null;
   adjustments?: number;
   allowHalfDay?: boolean;
-  attachmentRequired?: boolean;
   requiresAcademicCoverage?: boolean;
   requiresOperationalCoverage?: boolean;
   attendanceStatus?: string;
@@ -76,8 +75,6 @@ export interface LeaveRequestDto {
   organisation?: string | null;
   location?: string | null;
   referenceNumber?: string | null;
-  attachmentName?: string | null;
-  attachmentUrl?: string | null;
   restrictedHolidayId?: string | null;
   vacationPeriodId?: string | null;
   coverageRequired?: boolean;
@@ -100,8 +97,6 @@ export interface LeaveApplyPayload {
   organisation?: string;
   location?: string;
   referenceNumber?: string;
-  attachmentName?: string;
-  attachmentUrl?: string;
   restrictedHolidayId?: string;
   vacationPeriodId?: string;
   coverageRequired?: boolean;
@@ -160,8 +155,6 @@ export const requestSchema = z.object({
   organisation: z.string().nullable().optional(),
   location: z.string().nullable().optional(),
   referenceNumber: z.string().nullable().optional(),
-  attachmentName: z.string().nullable().optional(),
-  attachmentUrl: z.string().nullable().optional(),
   restrictedHolidayId: z.string().nullable().optional(),
   vacationPeriodId: z.string().nullable().optional(),
   coverageRequired: z.boolean().optional(),
@@ -188,8 +181,6 @@ export const leaveInputSchema = z
     organisation: z.string().trim().optional(),
     location: z.string().trim().optional(),
     referenceNumber: z.string().trim().optional(),
-    attachmentName: z.string().trim().optional(),
-    attachmentUrl: z.string().trim().optional(),
     restrictedHolidayId: z.string().trim().optional(),
     vacationPeriodId: z.string().trim().optional(),
     coverageRequired: z.boolean().optional(),
@@ -456,7 +447,6 @@ let demoRequestsStore: LeaveRequestDto[] = [
     organisation: 'Visvesvaraya Technological University (VTU)',
     location: 'Belagavi Campus',
     referenceNumber: 'VTU/ACA/2026/SYL-REV-04',
-    attachmentName: 'VTU_Meeting_Notice.pdf',
     coverageRequired: true,
     status: 'PENDING',
     approverRoles: ['HOD', 'HR Admin'],
@@ -650,8 +640,6 @@ export async function applyForLeave(
     organisation: payload.organisation || null,
     location: payload.location || null,
     referenceNumber: payload.referenceNumber || null,
-    attachmentName: payload.attachmentName || null,
-    attachmentUrl: payload.attachmentUrl || null,
     restrictedHolidayId: payload.restrictedHolidayId || null,
     vacationPeriodId: payload.vacationPeriodId || null,
     coverageRequired: payload.coverageRequired,
@@ -815,8 +803,6 @@ export interface LeavePolicyDto {
   minimumNoticeDays: number;
   maximumConsecutiveDays: number | null;
   minimumServiceDays: number | null;
-  attachmentRequired: boolean;
-  attachmentRequiredAfterDays: number | null;
   reasonRequired: boolean;
   attendanceClassification: string;
   requiresAcademicCoverage: boolean;

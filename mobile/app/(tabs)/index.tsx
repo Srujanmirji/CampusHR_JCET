@@ -605,27 +605,6 @@ function FacultyHome() {
           </View>
           <Icon name="next" color={theme.colors.mutedForeground} size={18} />
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/documents')}
-          style={styles.updateRow}
-        >
-          <View
-            style={[
-              styles.updateIcon,
-              { backgroundColor: theme.colors.amberContainer },
-            ]}
-          >
-            <Icon name="document" color={theme.colors.amberInk} size={20} />
-          </View>
-          <View style={styles.grow}>
-            <Text style={styles.label}>Document expiry</Text>
-            <Text style={styles.detail}>
-              Review FDP certificates & compliance records in Document Center
-            </Text>
-          </View>
-          <Icon name="next" color={theme.colors.mutedForeground} size={18} />
-        </Pressable>
       </View>
       <View style={styles.section}>
         <View style={styles.header}>

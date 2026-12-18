@@ -1,7 +1,6 @@
 // Runs only through `npm run test:db` (see test/db/run.ts).
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { io as connect, type Socket } from 'socket.io-client';
 import { startTestApp } from './helpers.js';
 
 describe('notifications (PostgreSQL)', () => {
@@ -21,11 +20,6 @@ describe('notifications (PostgreSQL)', () => {
       data: Row[];
       hasMore: boolean;
     };
-  /** Resolves with the arguments of the next `event` on `socket`. */
-  const next = (socket: Socket, event: string) =>
-    new Promise<unknown[]>((resolve) =>
-      socket.once(event, (...args: unknown[]) => resolve(args)),
-    );
   const unread = async (who: Person) =>
     (await t.request('GET', '/notifications/unread-count', who.token)).data
       .count as number;
@@ -147,24 +141,7 @@ describe('notifications (PostgreSQL)', () => {
     assert.equal(await unread(eceFaculty), 0);
   });
 
-  test('announcements reach the right people, and sockets hear it live', async () => {
-    const origin = new URL(t.base).origin;
-    const socket = connect(origin, {
-      path: '/api/v1/socket.io',
-      auth: { token: asha.token },
-      transports: ['websocket'],
-    });
-    await next(socket, 'connect');
-    const intruder = connect(origin, {
-      path: '/api/v1/socket.io',
-      auth: { token: 'not-a-token' },
-      transports: ['websocket'],
-    });
-    const [refused] = (await next(intruder, 'connect_error')) as [Error];
-    assert.equal(refused.message, 'UNAUTHENTICATED');
-    intruder.close();
-
-    const live = next(socket, 'notifications:changed');
+  test('announcements reach the right people', async () => {
     const toCse = await t.request(
       'POST',
       '/notifications/announcements',
@@ -172,8 +149,6 @@ describe('notifications (PostgreSQL)', () => {
       { title: 'Department meeting', body: 'Friday 3 pm in the seminar hall.' },
     );
     assert.equal(toCse.status, 201);
-    await live;
-    socket.close();
     assert.ok(
       (await mine(asha)).data.some((n) => n.title === 'Department meeting'),
     );

@@ -528,12 +528,6 @@ function EditPolicyDialog({
   const [halfDayAllowed, setHalfDayAllowed] = useState(policy?.halfDayAllowed ?? false);
   const [minimumNoticeDays, setMinimumNoticeDays] = useState(policy?.minimumNoticeDays?.toString() ?? '1');
   const [maximumConsecutiveDays, setMaximumConsecutiveDays] = useState(policy?.maximumConsecutiveDays?.toString() ?? '15');
-  const [attachmentRequired, setAttachmentRequired] = useState(policy?.attachmentRequired ?? false);
-  const [attachmentRequiredAfterDays, setAttachmentRequiredAfterDays] = useState(
-    policy?.attachmentRequiredAfterDays !== null && policy?.attachmentRequiredAfterDays !== undefined
-      ? policy.attachmentRequiredAfterDays.toString()
-      : '',
-  );
   const [attendanceStatus, setAttendanceStatus] = useState(policy?.attendanceStatus ?? 'ON_LEAVE');
   const [affectsTimetable, setAffectsTimetable] = useState(policy?.affectsTimetable ?? (category === 'TEACHING'));
   const [active, setActive] = useState(policy?.active ?? true);
@@ -556,8 +550,6 @@ function EditPolicyDialog({
         halfDayAllowed,
         minimumNoticeDays: Number(minimumNoticeDays),
         maximumConsecutiveDays: maximumConsecutiveDays ? Number(maximumConsecutiveDays) : null,
-        attachmentRequired,
-        attachmentRequiredAfterDays: attachmentRequired && attachmentRequiredAfterDays.trim() ? Number(attachmentRequiredAfterDays) : null,
         attendanceStatus,
         affectsTimetable: category === 'TEACHING' ? affectsTimetable : false,
         requiresAcademicCoverage: category === 'TEACHING',
@@ -797,29 +789,6 @@ function EditPolicyDialog({
               />
               Allow Half-Day Applications
             </label>
-
-            <label className="flex items-center gap-2 cursor-pointer font-medium">
-              <Checkbox
-                checked={attachmentRequired}
-                onCheckedChange={(checked) => setAttachmentRequired(checked === true)}
-              />
-              Mandatory Supporting Document / Medical Certificate
-            </label>
-
-            {attachmentRequired && (
-              <Field className="pl-6">
-                <FieldLabel htmlFor="pol-att-days">
-                  Require document after consecutive days (leave blank if required from Day 1)
-                </FieldLabel>
-                <Input
-                  id="pol-att-days"
-                  inputMode="numeric"
-                  value={attachmentRequiredAfterDays}
-                  placeholder="e.g. 2 (Leave blank if from Day 1)"
-                  onChange={(e) => setAttachmentRequiredAfterDays(e.target.value)}
-                />
-              </Field>
-            )}
 
             {category === 'TEACHING' && (
               <label className="flex items-center gap-2 cursor-pointer font-medium">

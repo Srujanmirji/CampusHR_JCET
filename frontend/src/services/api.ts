@@ -19,17 +19,11 @@ export class ApiError extends Error {
 
 // The access token lives in memory only, never in browser storage.
 let accessToken: string | undefined;
-let sessionIdentity: string | undefined;
-export const getSessionIdentity = () => sessionIdentity;
 // Renews the token from the refresh cookie; resolves false if signed out.
 let renewSession: (() => Promise<boolean>) | undefined;
 
-/** The current access token, e.g. to authenticate the notification socket. */
-export const getAccessToken = () => accessToken;
-
-export function setAccessToken(token: string | undefined, userId?: string) {
+export function setAccessToken(token: string | undefined) {
   accessToken = token;
-  sessionIdentity = userId;
 }
 export function onSessionExpired(renew: () => Promise<boolean>) {
   renewSession = renew;

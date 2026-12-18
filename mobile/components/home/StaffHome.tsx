@@ -215,12 +215,6 @@ export function StaffHome() {
           </Button>
           <Button
             variant="outline"
-            onPress={() => router.push('/documents')}
-          >
-            My Documents
-          </Button>
-          <Button
-            variant="outline"
             onPress={() => router.push('/work-assignments')}
           >
             Assigned Tasks
