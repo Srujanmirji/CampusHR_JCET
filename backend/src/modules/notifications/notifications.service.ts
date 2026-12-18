@@ -5,7 +5,6 @@ import type {
   NewNotification,
   NotificationRepository,
 } from './notifications.repository.js';
-import type { Realtime } from './notifications.realtime.js';
 import type { AnnouncementInput, ListQuery } from './notifications.schema.js';
 import type { EmailService } from '../email/email.service.js';
 
@@ -27,14 +26,12 @@ export interface Notifier {
 
 export function createNotificationService(
   repo: NotificationRepository,
-  realtime?: Pick<Realtime, 'publish'>,
   emailService?: EmailService,
 ) {
   async function send(userIds: string[], notification: NewNotification) {
     const unique = [...new Set(userIds)];
     if (unique.length === 0) return;
     await repo.create(unique, notification);
-    for (const userId of unique) realtime?.publish(userId);
 
     if (emailService?.isConfigured() && repo.emailsOfUsers) {
       try {
@@ -126,14 +123,11 @@ export function createNotificationService(
       if (!(await repo.exists(access.userId, id))) {
         throw new HttpError(404, 'NOT_FOUND', 'Notification not found.');
       }
-      if (await repo.markRead(access.userId, id)) {
-        realtime?.publish(access.userId);
-      }
+      await repo.markRead(access.userId, id);
     },
 
     async markAllRead(access: Access) {
       await repo.markAllRead(access.userId);
-      realtime?.publish(access.userId);
     },
 
     /** HR, Principal or Super Admin to everyone or a department; HOD to theirs. */

@@ -24,11 +24,6 @@ import { Button } from '../ui/Button';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { useRouter } from 'expo-router';
 import { Input } from '../ui/Input';
-import { discardDocument, pickDocument } from '../../lib/document-picker';
-import {
-  uploadOwnDocument,
-  type SelectedDocument,
-} from '../../lib/documents-api';
 import {
   JCET_RESTRICTED_HOLIDAYS,
   JCET_VACATION_PERIODS,
@@ -125,34 +120,6 @@ export function LeaveApplyModal({
   const [organisation, setOrganisation] = useState('');
   const [location, setLocation] = useState('');
   const [referenceNumber, setReferenceNumber] = useState('');
-  const [attachmentName, setAttachmentName] = useState('');
-  const [attachmentFile, setAttachmentFile] = useState<SelectedDocument | null>(
-    null,
-  );
-
-  async function handlePickAttachment() {
-    setError('');
-    try {
-      const picked = await pickDocument();
-      if (!picked) return;
-      if (attachmentFile) await discardDocument(attachmentFile);
-      setAttachmentFile(picked);
-      setAttachmentName(picked.name);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Could not select supporting document.',
-      );
-    }
-  }
-
-  async function handleClearAttachment() {
-    if (attachmentFile) await discardDocument(attachmentFile);
-    setAttachmentFile(null);
-    setAttachmentName('');
-  }
-
   // Restricted Holiday and Vacation selections
   const [restrictedHolidayId, setRestrictedHolidayId] = useState('');
   const [vacationPeriodId, setVacationPeriodId] = useState('');
@@ -163,7 +130,6 @@ export function LeaveApplyModal({
     leaveTypes.find((t) => t.id === selectedTypeId) || leaveTypes[0];
   const code = selectedType?.code || '';
   const isOfficialDuty = code === 'OOD' || code === 'ODE';
-  const isMedical = code === 'SPL_ML';
   const isRestrictedHoliday = code === 'RH';
   const isVacation = code === 'VL';
   const isNonTeaching = currentUser.role === 'Non-Teaching Staff';
@@ -289,7 +255,6 @@ export function LeaveApplyModal({
       organisation: isOfficialDuty ? organisation : undefined,
       location: isOfficialDuty ? location : undefined,
       referenceNumber: isOfficialDuty ? referenceNumber : undefined,
-      attachmentName: attachmentName || undefined,
       restrictedHolidayId: isRestrictedHoliday ? restrictedHolidayId : undefined,
       vacationPeriodId: isVacation ? vacationPeriodId : undefined,
       coverageRequired,
@@ -324,32 +289,8 @@ export function LeaveApplyModal({
     busy.current = true;
     setLoading(true);
     try {
-      let submitPayload = value.data;
-      if (attachmentFile) {
-        const uploaded = await uploadOwnDocument(
-          getSession().user,
-          token,
-          {
-            title: `Leave Evidence — ${attachmentFile.name.slice(0, 120)}`,
-            documentType: isMedical
-              ? 'Medical Certificate'
-              : 'Leave Supporting Evidence',
-            category: 'OTHER',
-            expiryDate: '',
-          },
-          attachmentFile,
-          Platform.OS !== 'web',
-          new AbortController().signal,
-        );
-        submitPayload = {
-          ...value.data,
-          attachmentName: uploaded.fileName,
-          attachmentUrl: `/documents/${uploaded.id}/content`,
-        };
-      }
-      const result = await applyForLeave(token, submitPayload, currentUser);
+      const result = await applyForLeave(token, value.data, currentUser);
       committedFeedback();
-      if (attachmentFile) await discardDocument(attachmentFile);
       // Reset form
       setReason('');
       setIsHalfDay(false);
@@ -357,8 +298,6 @@ export function LeaveApplyModal({
       setOrganisation('');
       setLocation('');
       setReferenceNumber('');
-      setAttachmentName('');
-      setAttachmentFile(null);
       setRestrictedHolidayId('');
       setVacationPeriodId('');
       onSuccess(result, 'submitted');
@@ -463,7 +402,6 @@ export function LeaveApplyModal({
             setOrganisation('');
             setLocation('');
             setReferenceNumber('');
-            setAttachmentName('');
             setRestrictedHolidayId('');
             setVacationPeriodId('');
             setRecoveryIntent(null);
@@ -645,14 +583,6 @@ export function LeaveApplyModal({
                   </Text>
                 </View>
               )}
-              {isMedical && (
-                <View style={[styles.dynamicHelpBanner, styles.medicalBanner]}>
-                  <Icon name="document" size={16} color="#BE123C" />
-                  <Text style={[styles.dynamicHelpText, { color: '#BE123C' }]}>
-                    Supporting medical documentation may be required.
-                  </Text>
-                </View>
-              )}
               {isRestrictedHoliday && (
                 <View style={[styles.dynamicHelpBanner, styles.rhBanner]}>
                   <Icon name="clock" size={16} color="#B45309" />
@@ -814,74 +744,6 @@ export function LeaveApplyModal({
                     value={referenceNumber}
                     onChangeText={setReferenceNumber}
                   />
-                  <View style={styles.attachmentBox}>
-                    <Icon
-                      name="document"
-                      size={theme.spacing.lg}
-                      color={theme.colors.primary}
-                    />
-                    <View style={styles.grow}>
-                      <Text style={styles.sectionLabel}>
-                        Supporting order / document
-                      </Text>
-                      <Text style={styles.detail}>
-                        {attachmentName || 'No document attached yet'}
-                      </Text>
-                    </View>
-                    <Button
-                      variant="outline"
-                      disabled={working}
-                      onPress={() => void handlePickAttachment()}
-                    >
-                      {attachmentName ? 'Change' : 'Attach order'}
-                    </Button>
-                    {!!attachmentName && (
-                      <Button
-                        variant="text"
-                        disabled={working}
-                        onPress={() => void handleClearAttachment()}
-                      >
-                        Remove
-                      </Button>
-                    )}
-                  </View>
-                </View>
-              )}
-
-              {/* Medical Attachment for SPL_ML */}
-              {isMedical && (
-                <View style={styles.section}>
-                  <View style={styles.attachmentBox}>
-                    <Icon
-                      name="document"
-                      size={theme.spacing.lg}
-                      color="#BE123C"
-                    />
-                    <View style={styles.grow}>
-                      <Text style={styles.sectionLabel}>
-                        Medical certificate / document
-                      </Text>
-                      <Text style={styles.detail}>
-                        {attachmentName || 'Attach medical consultation note'}
-                      </Text>
-                    </View>
-                    <Button
-                      variant="outline"
-                      disabled={working}
-                      onPress={() => void handlePickAttachment()}
-                    >
-                      {attachmentName ? 'Change' : 'Attach certificate'}
-                    </Button>
-                    {!!attachmentName && (
-                      <Button
-                        variant="text"
-                        disabled={working}
-                        onPress={() => void handleClearAttachment()}
-                      >
-                        Remove
-                      </Button>
-                    )}
-                  </View>
                 </View>
               )}
 
@@ -1250,10 +1112,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     lineHeight: theme.typography.captionLineHeight,
   },
-  medicalBanner: {
-    backgroundColor: '#FFE4E6',
-    borderColor: '#FECDD3',
-  },
   rhBanner: {
     backgroundColor: '#FEF3C7',
     borderColor: '#FDE68A',
@@ -1266,16 +1124,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: theme.spacing.xs,
-  },
-  attachmentBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    padding: theme.spacing.sm,
-    backgroundColor: theme.colors.background,
-    borderRadius: theme.radius.control,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.border,
   },
   errorBox: {
     backgroundColor: theme.colors.coralContainer,

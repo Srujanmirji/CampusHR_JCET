@@ -1,16 +1,11 @@
 // Disposable in-memory API for home.smoke.mjs and simulator checks. Loopback only.
 import express from 'express';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import {
   createProfilePreview,
   profilePermissions,
 } from './profile-fixtures.mjs';
 import { createEmployeeService } from '../../backend/src/modules/employees/employee.service.ts';
 import { createEmployeeRouter } from '../../backend/src/modules/employees/employee.routes.ts';
-import { createDocumentsService } from '../../backend/src/modules/documents/documents.service.ts';
-import { createDocumentsRouter } from '../../backend/src/modules/documents/documents.routes.ts';
 import cors from 'cors';
 import bcrypt from 'bcrypt';
 import { createApp } from '../../backend/src/app.ts';
@@ -45,7 +40,6 @@ import {
   coveragePermissions,
   recipientUser,
 } from './coverage-fixtures.mjs';
-import { createRealtime } from '../../backend/src/modules/notifications/notifications.realtime.ts';
 import { createNotificationService } from '../../backend/src/modules/notifications/notifications.service.ts';
 import { createNotificationRouter } from '../../backend/src/modules/notifications/notifications.routes.ts';
 import {
@@ -142,12 +136,11 @@ const coverageRouter = () =>
     }),
   );
 let coverage = coverageRouter();
-const realtime = createRealtime();
 let notificationRepo = createNotificationPreviewRepository();
 const notificationRouter = () =>
   createNotificationRouter(
     auth,
-    createNotificationService(notificationRepo, realtime),
+    createNotificationService(notificationRepo),
   );
 let notifications = notificationRouter();
 let mode = globalThis.process.env.PREVIEW_MODE || 'normal';
@@ -167,18 +160,9 @@ app.post('/test-mode/:mode', async (req, res) => {
       createAttendanceService(createMemoryAttendanceRepository()),
     );
   if (mode === 'profile-live') {
-    for (const file of fs.readdirSync(documentDir))
-      fs.unlinkSync(path.join(documentDir, file));
-    profilePreview = createProfilePreview(documentDir);
-    await profilePreview.seed();
     profileRouter = createEmployeeRouter(
       auth,
-      createEmployeeService(profilePreview.employeeRepo),
-    );
-    documentRouter = createDocumentsRouter(
-      auth,
-      createDocumentsService(profilePreview.documentRepo),
-      documentDir,
+      createEmployeeService(createProfilePreview().employeeRepo),
     );
   }
   paths.length = 0;
@@ -192,12 +176,7 @@ app.post('/test-notifications/:target', async (req, res) => {
     title: `Live update for ${req.params.target}`,
     body: 'Created by the disposable verification API.',
   });
-  realtime.publish(userId);
   return res.sendStatus(201);
-});
-app.post('/test-sockets/disconnect', (_req, res) => {
-  for (const socket of liveIo.sockets.sockets.values()) socket.conn.close();
-  res.sendStatus(204);
 });
 const parts = new globalThis.Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Kolkata',
@@ -592,61 +571,29 @@ app.use('/api/v1/notifications', (req, res, next) => {
   }
   return notifications(req, res, next);
 });
-const documentDir = fs.mkdtempSync(
-  path.join(os.tmpdir(), 'campushr-profile-preview-'),
-);
-let profilePreview = createProfilePreview(documentDir);
-await profilePreview.seed();
 let profileRouter = createEmployeeRouter(
   auth,
-  createEmployeeService(profilePreview.employeeRepo),
+  createEmployeeService(createProfilePreview().employeeRepo),
 );
-let documentRouter = createDocumentsRouter(
-  auth,
-  createDocumentsService(profilePreview.documentRepo),
-  documentDir,
-);
-for (const prefix of ['employees', 'documents'])
-  app.use(`/api/v1/${prefix}`, (req, res, next) => {
-    paths.push(`${req.method} ${req.originalUrl}`);
-    if (mode === 'profile-error' && req.method === 'GET')
-      return res.status(503).json({
-        error: { code: 'CHECK', message: 'Profile temporarily unavailable.' },
-      });
-    if (
-      mode === 'profile-refused' &&
-      req.method !== 'GET' &&
-      req.method !== 'HEAD'
-    )
-      return res.status(403).json({
-        error: {
-          code: 'FORBIDDEN',
-          message: 'This update is not permitted.',
-        },
-      });
-    if (mode === 'profile-uncertain' && req.method === 'POST') {
-      const send = res.json.bind(res);
-      res.json = () => {
-        res.status(503);
-        return send({
-          error: {
-            code: 'RESPONSE_LOST',
-            message: 'Upload response unconfirmed.',
-          },
-        });
-      };
-    }
-    return (prefix === 'employees' ? profileRouter : documentRouter)(
-      req,
-      res,
-      next,
-    );
-  });
-for (const signal of ['SIGINT', 'SIGTERM'])
-  globalThis.process.once(signal, () => {
-    fs.rmSync(documentDir, { recursive: true, force: true });
-    globalThis.process.exit(0);
-  });
+app.use('/api/v1/employees', (req, res, next) => {
+  paths.push(`${req.method} ${req.originalUrl}`);
+  if (mode === 'profile-error' && req.method === 'GET')
+    return res.status(503).json({
+      error: { code: 'CHECK', message: 'Profile temporarily unavailable.' },
+    });
+  if (
+    mode === 'profile-refused' &&
+    req.method !== 'GET' &&
+    req.method !== 'HEAD'
+  )
+    return res.status(403).json({
+      error: {
+        code: 'FORBIDDEN',
+        message: 'This update is not permitted.',
+      },
+    });
+  return profileRouter(req, res, next);
+});
 app.use('/api/v1', (req, res, next) => {
   if (req.path.startsWith('/auth/')) return next();
   return res.status(501).json({
@@ -666,13 +613,8 @@ app.use((error, _req, res, next) => {
 const previewHost = globalThis.process.env.PREVIEW_HOST || '::1';
 if (!['::1', '127.0.0.1'].includes(previewHost))
   throw new Error('Preview API must bind to loopback.');
-const server = app.listen(4011, previewHost, () =>
+app.listen(4011, previewHost, () =>
   globalThis.console.log(
     'Disposable Home test API listening on loopback port 4011; no database.',
   ),
 );
-
-const liveIo = realtime.attach(server, {
-  origin: env.CORS_ORIGIN,
-  verify: (token) => auth.verifyAccessToken(token).userId,
-});

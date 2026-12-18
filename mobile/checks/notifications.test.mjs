@@ -114,20 +114,11 @@ test('related links are allowlisted and require the destination permissions and 
   );
 });
 
-test('document notifications open only the signed-in employee Profile with read permission', () => {
+test('legacy document notification links no longer route anywhere', () => {
   assert.equal(
     home.homeNotificationRoute('/documents?status=VERIFIED', {
       ...homeUser,
       permissions: ['document.read.own'],
-    }),
-    '/(tabs)/profile',
-  );
-  assert.equal(home.homeNotificationRoute('/documents', homeUser), null);
-  assert.equal(
-    home.homeNotificationRoute('/documents', {
-      ...homeUser,
-      employeeId: null,
-      permissions: ['document.read.all'],
     }),
     null,
   );

@@ -156,10 +156,6 @@ try {
   await page.getByText('Loading employee record…').waitFor({ state: 'hidden' });
   await shot('personal-information');
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await page.getByRole('button', { name: 'Documents', exact: true }).click();
-  await page.getByText('My documents', { exact: true }).waitFor();
-  await shot('documents');
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByText('App Preferences', { exact: true }).waitFor();
   await shot('settings');

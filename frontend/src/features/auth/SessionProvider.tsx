@@ -10,7 +10,7 @@ const CONCURRENT_REFRESH_RETRY_MS = 1_000;
 async function restore(retried = false): Promise<Session> {
   try {
     const { accessToken, user } = await authApi.refresh();
-    setAccessToken(accessToken, user.id);
+    setAccessToken(accessToken);
     return { status: 'signedIn', user };
   } catch (error) {
     // Another tab is refreshing the same cookie; its new cookie arrives shortly.
@@ -55,7 +55,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     remember: boolean;
   }) {
     const { accessToken, user } = await authApi.login(input);
-    setAccessToken(accessToken, user.id);
+    setAccessToken(accessToken);
     setSession({ status: 'signedIn', user });
   }
 

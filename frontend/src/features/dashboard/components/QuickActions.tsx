@@ -7,7 +7,6 @@ import {
   ChartNoAxesCombined,
   Repeat2,
   ChartColumn,
-  Files,
   LifeBuoy,
   Award,
   Send,
@@ -63,12 +62,6 @@ const actions = [
     icon: ChartNoAxesCombined,
     path: '/workload',
     permission: 'workload.read',
-  },
-  {
-    label: 'My Documents',
-    icon: Files,
-    path: '/documents',
-    permission: 'document.read',
   },
   {
     label: 'Reports',

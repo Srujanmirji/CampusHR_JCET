@@ -1,4 +1,4 @@
-// Disposable scoped notification service and real Socket.IO; no production data.
+// Disposable scoped notification service; the app polls every 30s. No production data.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
@@ -26,6 +26,8 @@ const base = 'http://[::1]:8081',
   api = 'http://[::1]:4011',
   output = '/tmp/campushr-ios009';
 mkdirSync(output, { recursive: true });
+// Updates arrive on the app's 30s poll, so waits must outlast one cycle.
+page.setDefaultTimeout(45_000);
 const errors = [];
 page.on('pageerror', (error) => errors.push(error.message));
 const mode = async (name) =>
@@ -162,6 +164,7 @@ try {
       viewport: { width: 375, height: 812 },
     }),
     other = await otherContext.newPage();
+  other.setDefaultTimeout(45_000);
   await login(other, 'priya.kulkarni@jcethbl.edu.in');
   const otherInbox = other.getByTestId('notifications-screen');
   await otherInbox
@@ -197,14 +200,6 @@ try {
     .waitFor();
   await inbox.getByText('0 unread', { exact: true }).waitFor();
   await mode('notifications-ok');
-  assert.equal(
-    (
-      await globalThis.fetch(`${api}/test-sockets/disconnect`, {
-        method: 'POST',
-      })
-    ).status,
-    204,
-  );
   await send('hod');
   await inbox.getByText('Live updates connected.', { exact: true }).waitFor();
   await inbox.getByText('1 unread', { exact: true }).waitFor();

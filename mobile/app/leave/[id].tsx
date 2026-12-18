@@ -121,24 +121,8 @@ export default function LeaveDetail() {
                   {request.referenceNumber}
                 </Text>
               )}
-              {!!request.attachmentName && (
-                <Text style={styles.detailItem}>
-                  <Text style={styles.detailLabel}>Official document: </Text>
-                  {request.attachmentName}
-                </Text>
-              )}
             </View>
           )}
-          {!!request.attachmentName &&
-            request.leaveType.code !== 'OOD' &&
-            request.leaveType.code !== 'ODE' && (
-              <View style={styles.section}>
-                <Text accessibilityRole="header" style={styles.heading}>
-                  Supporting document
-                </Text>
-                <Text style={styles.body}>{request.attachmentName}</Text>
-              </View>
-            )}
           <View style={styles.section}>
             <Text accessibilityRole="header" style={styles.heading}>
               Reason

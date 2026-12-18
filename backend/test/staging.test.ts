@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -8,24 +8,6 @@ import { createApp } from '../src/app.js';
 import { envSchema } from '../src/config/env.js';
 import type { PrismaClient } from '../src/generated/prisma/client.js';
 import { createMemoryAuthRepository } from './fakes.js';
-
-test('documents can use an explicit durable directory', () => {
-  const input = {
-    NODE_ENV: 'production',
-    DATABASE_URL: 'postgresql://localhost/test',
-    JWT_ACCESS_SECRET: 'x'.repeat(32),
-    CORS_ORIGIN: 'https://staging.example.edu',
-  };
-  const parsed = envSchema.parse({
-    ...input,
-    DOCUMENTS_DIR: '/data/documents',
-  });
-  assert.equal(parsed.DOCUMENTS_DIR, '/data/documents');
-  assert.equal(
-    envSchema.safeParse({ ...input, DOCUMENTS_DIR: './temporary' }).success,
-    false,
-  );
-});
 
 test('readiness checks the database and returns no database error details', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'campushr-staging-'));
@@ -43,17 +25,12 @@ test('readiness checks the database and returns no database error details', asyn
     DATABASE_URL: 'postgresql://localhost/test',
     JWT_ACCESS_SECRET: 'x'.repeat(32),
     CORS_ORIGIN: 'http://localhost:5173',
-    DOCUMENTS_DIR: join(directory, 'private-documents'),
   });
   const server = createApp(env, {
     prisma,
     authRepository: createMemoryAuthRepository().repo,
   }).listen(0, '127.0.0.1');
   try {
-    assert.ok(
-      existsSync(env.DOCUMENTS_DIR!),
-      'App wiring creates the configured document directory',
-    );
     await once(server, 'listening');
     const address = server.address();
     assert.ok(address && typeof address === 'object');

@@ -148,10 +148,6 @@ try {
   await page.getByText('Loading employee record…').waitFor({ state: 'hidden' });
   await shot(page, 'personal-information');
   await button(page, 'Back').click();
-  await button(page, 'Documents').click();
-  await page.getByText('My documents', { exact: true }).waitFor();
-  await shot(page, 'documents');
-  await button(page, 'Back').click();
   await button(page, 'Settings').click();
   await button(page, 'Change password').waitFor();
   await shot(page, 'settings');
@@ -217,7 +213,7 @@ try {
   );
   assert.deepEqual(errors, []);
   globalThis.console.log(
-    'PASS: 13-screen redesign plus profile/document/security routes, keyboard focus, 375/1280 layout, role gating, validation, attendance write, and coverage assignment.',
+    'PASS: 13-screen redesign plus profile/security routes, keyboard focus, 375/1280 layout, role gating, validation, attendance write, and coverage assignment.',
   );
 } catch (error) {
   await page.screenshot({ path: `${out}/failure.png`, fullPage: true });

@@ -38,10 +38,6 @@ test('permissions.ts matches the approved matrix in product/USER_ROLES.md', () =
 test('roles get their widest scope per action', () => {
   const hod = defaultGrants('HOD');
   assert.ok(hod.includes('leave.approve.department'));
-  assert.ok(
-    !hod.includes('document.read.department'),
-    'HODs never see documents',
-  );
   assert.equal(widestScope(defaultGrants('HR Admin'), 'leave.read'), 'all');
   assert.equal(widestScope(hod, 'leave.read'), 'department');
   assert.equal(widestScope(defaultGrants('Faculty'), 'leave.read'), 'own');

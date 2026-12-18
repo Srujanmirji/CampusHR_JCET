@@ -361,15 +361,6 @@ export function createLeaveService(
               `${policy.name} allows at most ${policy.maximumConsecutiveDays} consecutive days.`,
             );
           }
-          if (
-            policy.attachmentRequired &&
-            !input.attachmentName &&
-            !input.attachmentUrl
-          ) {
-            throw invalid(
-              `Supporting document/attachment is mandatory for ${policy.name}.`,
-            );
-          }
           if (policy.code === 'RH' && calendarService) {
             const rhs = await calendarService.getRestrictedHolidays(year, {
               employeeType: category,
@@ -440,8 +431,6 @@ export function createLeaveService(
             organisation: input.organisation,
             location: input.location,
             referenceNumber: input.referenceNumber,
-            attachmentName: input.attachmentName,
-            attachmentUrl: input.attachmentUrl,
             restrictedHolidayId: input.restrictedHolidayId,
             vacationPeriodId: input.vacationPeriodId,
             coverageRequired,

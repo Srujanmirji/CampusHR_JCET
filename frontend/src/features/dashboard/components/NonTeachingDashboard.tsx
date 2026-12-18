@@ -5,7 +5,6 @@ import {
   Clock,
   Wrench,
   FlaskConical,
-  ShieldCheck,
   Plus,
   Send,
   MonitorCheck,
@@ -531,22 +530,6 @@ export function NonTeachingDashboard() {
                   </div>
                   <span className="text-[11px] text-muted-foreground font-normal">
                     Request punch correction or regularize miss
-                  </span>
-                </Link>
-              </Button>
-
-              <Button
-                asChild
-                variant="outline"
-                className="h-auto p-3 flex-col items-start gap-1"
-              >
-                <Link to="/documents">
-                  <div className="flex items-center gap-2 font-semibold text-xs text-foreground">
-                    <ShieldCheck className="h-4 w-4 text-blue-600" />
-                    Service Records & KYC
-                  </div>
-                  <span className="text-[11px] text-muted-foreground font-normal">
-                    Upload Aadhar, PAN, or training certificates
                   </span>
                 </Link>
               </Button>

@@ -13,8 +13,6 @@ import { createApp } from '../../src/app.js';
 import { envSchema } from '../../src/config/env.js';
 import { createPrismaClient } from '../../src/database/prisma.js';
 import { createPrismaAuthRepository } from '../../src/modules/auth/auth.repository.js';
-import { createAuthService } from '../../src/modules/auth/auth.service.js';
-import { createRealtime } from '../../src/modules/notifications/notifications.realtime.js';
 import { seedDemo } from './seed.js';
 import { initializeDemo } from './initialize.js';
 
@@ -73,8 +71,6 @@ const env = envSchema.parse({
   PUSH_ENABLED: 'false',
 });
 const authRepository = createPrismaAuthRepository(prisma);
-const auth = createAuthService(authRepository, secret);
-const realtime = createRealtime();
 const app = express();
 app.get('/__demo', (_req, res) =>
   res.json({ kind: 'campushr-persistent-local-demo', accounts: people }),
@@ -89,14 +85,10 @@ if (existsSync(join(web, 'index.html'))) {
     next();
   });
 }
-app.use(createApp(env, { authRepository, prisma, realtime }));
+app.use(createApp(env, { authRepository, prisma }));
 const host = process.env.DEMO_HOST || '0.0.0.0';
 const server = app.listen(4012, host);
 await once(server, 'listening');
-const io = realtime.attach(server, {
-  origin: env.CORS_ORIGIN,
-  verify: async (token) => (await auth.authenticateAccessToken(token)).userId,
-});
 console.log(
   `Persistent CampusHR demo: http://127.0.0.1:4012 (LAN: http://192.168.29.254:4012); database backend/.demo/pgdata; local accounts only.`,
 );
@@ -105,7 +97,6 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.once(signal, async () => {
     if (stopping) return;
     stopping = true;
-    await io.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await prisma.$disconnect();
     await pg.stop();

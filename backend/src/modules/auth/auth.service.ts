@@ -92,7 +92,6 @@ export function createAuthService(
   repo: AuthRepository,
   accessSecret: string,
   now: () => Date = () => new Date(),
-  disconnectRealtime?: (userId: string) => void,
 ) {
   async function issue(
     user: AuthUser,
@@ -249,7 +248,6 @@ export function createAuthService(
         now(),
         { passwordHash: hash, authVersion: user.authVersion ?? 0 },
       );
-      disconnectRealtime?.(userId);
     },
 
     async me(userId: string) {

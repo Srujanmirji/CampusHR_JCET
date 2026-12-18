@@ -23,9 +23,6 @@ import {
   createDesignationRouter,
 } from './modules/departments/department.routes.js';
 import { createDepartmentService } from './modules/departments/department.service.js';
-import { createDocumentsRepository } from './modules/documents/documents.repository.js';
-import { createDocumentsRouter } from './modules/documents/documents.routes.js';
-import { createDocumentsService } from './modules/documents/documents.service.js';
 import { createEmployeeRepository } from './modules/employees/employee.repository.js';
 import { createEmployeeRouter } from './modules/employees/employee.routes.js';
 import { createEmployeeService } from './modules/employees/employee.service.js';
@@ -44,7 +41,6 @@ import {
   createPushRouter,
 } from './modules/notifications/notifications.push.js';
 import { createNotificationRepository } from './modules/notifications/notifications.repository.js';
-import type { Realtime } from './modules/notifications/notifications.realtime.js';
 import { createNotificationRouter } from './modules/notifications/notifications.routes.js';
 import { createNotificationService } from './modules/notifications/notifications.service.js';
 import { createReportsRepository } from './modules/reports/reports.repository.js';
@@ -145,23 +141,16 @@ export function createApp(
     authRepository,
     prisma,
     webDir = WEB_DIST,
-    realtime,
+    defer,
   }: {
     authRepository: AuthRepository;
     prisma: PrismaClient;
     webDir?: string;
-    /** Live unread counts; absent in tests that need no sockets. */
-    realtime?: Pick<Realtime, 'publish'> &
-      Partial<Pick<Realtime, 'disconnect'>>;
+    /** Keeps background work alive past the response (waitUntil on Vercel). */
+    defer?: (work: Promise<unknown>) => void;
   },
 ) {
-  const disconnectRealtime = (userId: string) => realtime?.disconnect?.(userId);
-  const auth = createAuthService(
-    authRepository,
-    env.JWT_ACCESS_SECRET,
-    undefined,
-    disconnectRealtime,
-  );
+  const auth = createAuthService(authRepository, env.JWT_ACCESS_SECRET);
   const emailService = createEmailService(
     env.RESEND_API_KEY,
     env.RESEND_FROM,
@@ -169,7 +158,6 @@ export function createApp(
   );
   const notifications = createNotificationService(
     createNotificationRepository(prisma, env.PUSH_ENABLED),
-    realtime,
     emailService,
   );
   const departments = createDepartmentService(
@@ -178,7 +166,7 @@ export function createApp(
   const app = express();
   app.locals.notifier = notifications.notifier;
   app.disable('x-powered-by');
-  // Behind Railway's proxy: take the client address from X-Forwarded-For, so
+  // Behind Vercel's proxy: take the client address from X-Forwarded-For, so
   // sign-in rate limits count people, not the proxy.
   if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
   app.use(helmet());
@@ -216,7 +204,7 @@ export function createApp(
   app.use(
     '/api/v1/auth/password-reset',
     createPasswordResetRouter(
-      createPasswordResetService(prisma, env, disconnectRealtime),
+      createPasswordResetService(prisma, env, defer),
       env.CORS_ORIGIN,
     ),
   );
@@ -247,27 +235,6 @@ export function createApp(
     '/iclock',
     createEsslAdmsRouter(attendanceService, prisma, env.ESSL_ALLOWED_SNS),
   );
-  const documentsRepo = createDocumentsRepository(prisma);
-  app.use(
-    '/api/v1/documents',
-    createDocumentsRouter(
-      auth,
-      createDocumentsService(
-        documentsRepo,
-        notifications.notifier,
-        prisma,
-      ),
-      env.DOCUMENTS_DIR,
-    ),
-  );
-  app.use('/uploads/documents', (_req, res) =>
-    res.status(404).json({
-      error: {
-        code: 'NOT_FOUND',
-        message: 'Use authenticated document access.',
-      },
-    }),
-  );
   app.use('/api/v1/departments', createDepartmentRouter(auth, departments));
   app.use('/api/v1/designations', createDesignationRouter(auth, departments));
 
@@ -280,10 +247,7 @@ export function createApp(
 
   app.use(
     '/api/v1/leave',
-    createLeaveRouter(auth, leaveService, {
-      documentsRepo,
-      documentsDir: env.DOCUMENTS_DIR,
-    }),
+    createLeaveRouter(auth, leaveService),
   );
   app.use(
     '/api/v1/leave-policies',
@@ -348,7 +312,7 @@ export function createApp(
     '/api/v1/users',
     createUserRouter(
       auth,
-      createUserService(createUserRepository(prisma), disconnectRealtime),
+      createUserService(createUserRepository(prisma)),
     ),
   );
   app.use(

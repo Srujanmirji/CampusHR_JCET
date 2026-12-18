@@ -12,10 +12,7 @@ const invalid = (message: string) =>
   new HttpError(400, 'VALIDATION_ERROR', message);
 const notFound = () => new HttpError(404, 'NOT_FOUND', 'Login not found.');
 
-export function createUserService(
-  repo: UserRepository,
-  disconnectRealtime?: (userId: string) => void,
-) {
+export function createUserService(repo: UserRepository) {
   /** The role, if the acting user may give it. */
   async function assignableRole(access: Access, roleId: number) {
     const role = await repo.findRole(roleId);
@@ -125,7 +122,6 @@ export function createUserService(
           endSessions,
         },
       );
-      if (endSessions) disconnectRealtime?.(id);
       return updated;
     },
   };

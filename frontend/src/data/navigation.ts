@@ -10,7 +10,6 @@ import {
   ChartColumn,
   Bell,
   Settings,
-  Files,
   GraduationCap,
   ScrollText,
   ClipboardList,
@@ -62,13 +61,6 @@ export const navigation: {
     permission: 'attendance.read',
     label: 'Attendance',
     icon: CalendarCheck2,
-    group: 'People & academics',
-  },
-  {
-    path: '/documents',
-    permission: 'document.read',
-    label: 'Documents',
-    icon: Files,
     group: 'People & academics',
   },
   {
@@ -241,13 +233,6 @@ export const facultyNavigation: {
     group: 'My Services',
   },
   {
-    path: '/documents',
-    permission: 'document.read',
-    label: 'My Documents',
-    icon: Files,
-    group: 'My Services',
-  },
-  {
     path: '/work-assignments',
     permission: 'work_assignment.read',
     label: 'My Assigned Work',
@@ -351,13 +336,6 @@ export const hodNavigation: {
     permission: 'on_duty.read',
     label: 'On-Duty Approvals',
     icon: Briefcase,
-    group: 'Department Staff',
-  },
-  {
-    path: '/documents',
-    permission: 'document.read',
-    label: 'Faculty Documents',
-    icon: Files,
     group: 'Department Staff',
   },
   {
@@ -556,13 +534,6 @@ export const nonTeachingNavigation: {
     permission: 'on_duty.read',
     label: 'On-Duty (OD)',
     icon: Briefcase,
-    group: 'My Services & Duties',
-  },
-  {
-    path: '/documents',
-    permission: 'document.read',
-    label: 'My Documents',
-    icon: Files,
     group: 'My Services & Duties',
   },
   {

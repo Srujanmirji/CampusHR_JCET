@@ -215,12 +215,6 @@ export default function DashboardPage() {
                 href: '/helpdesk',
                 permission: 'helpdesk.manage',
               },
-              {
-                label: 'Institutional documents',
-                detail: 'Open records and document management',
-                href: '/documents',
-                permission: 'document.read',
-              },
             ]}
           />
           <section

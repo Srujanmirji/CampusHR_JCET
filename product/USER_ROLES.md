@@ -6,7 +6,7 @@ Full system access.
 
 ## HR Admin
 
-Employee, attendance, documents, recruitment, reports.
+Employee, attendance, recruitment, reports.
 
 ## Principal
 
@@ -18,7 +18,7 @@ Department-scoped employee, leave, timetable, workload, substitution.
 
 ## Faculty
 
-Own profile, attendance, leave, timetable, workload, documents.
+Own profile, attendance, leave, timetable, workload.
 
 ## Non-Teaching Staff
 
@@ -91,10 +91,6 @@ The key is `resource.action.<scope>`, e.g. `leave.approve.department`.
 | **Exam duty**                                    |             |          |           |     |         |                    |
 | `exam_duty.read`                                 |      A      |    A     |     A     |  D  |    O    |         —          |
 | `exam_duty.manage`                               |      A      |    A     |     A     |  D  |    —    |         —          |
-| **Documents**                                   |             |          |           |     |         |                    |
-| `document.upload`                               |      —      |    O     |     O     |  O  |    O    |         O          |
-| `document.read` ³                               |      A      |    A     |     —     |  O  |    O    |         O          |
-| `document.verify`                               |      A      |    A     |     —     |  —  |    —    |         —          |
 | **Faculty academic profile**                    |             |          |           |     |         |                    |
 | `academic_profile.read`                         |      A      |    A     |     A     |  D  |    O    |         —          |
 | `academic_profile.update`                       |      A      |    A     |     —     |  O  |    O    |         —          |
@@ -119,21 +115,20 @@ The key is `resource.action.<scope>`, e.g. `leave.approve.department`.
 | `helpdesk.create`                               |      O      |    O     |     O     |  O  |    O    |         O          |
 | `helpdesk.manage`                               |      A      |    A     |     —     |  —  |    —    |         —          |
 | **Administration**                              |             |          |           |     |         |                    |
-| `user.manage` ⁴ (accounts, activate/deactivate) |      A      |    A     |     —     |  —  |    —    |         —          |
+| `user.manage` ³ (accounts, activate/deactivate) |      A      |    A     |     —     |  —  |    —    |         —          |
 | `role.manage` (change role permissions)         |      A      |    —     |     —     |  —  |    —    |         —          |
 | `settings.manage`                               |      A      |    —     |     —     |  —  |    —    |         —          |
 | `audit_log.read`                                |      A      |    —     |     A     |  —  |    —    |         —          |
 
 ¹ Own: contact details only (phone, address). Everything else is HR.
 ² Faculty and staff → HOD → HR (`LEAVE_MANAGEMENT.md`). An HOD's own leave goes to the Principal.
-³ HODs cannot read their faculty's documents; documents hold Aadhaar and PAN.
-⁴ HR Admin cannot create or assign the Super Admin role.
+³ HR Admin cannot create or assign the Super Admin role.
 
 ### Rules
 
 - The server enforces every permission. The web and mobile apps only hide what a
   user cannot do.
-- Own-scope self-service (leave, attendance, documents) needs an account linked
+- Own-scope self-service (leave, attendance) needs an account linked
   to an employee record. A Super Admin system account without one has none.
 - Granting or removing permissions, and changing a user's role, is audit-logged.
 
@@ -143,7 +138,7 @@ The key is `resource.action.<scope>`, e.g. `leave.approve.department`.
    HR. An HOD's leave goes to the Principal; the Principal's to Super Admin /
    management.
 2. **Timetable:** only HODs (own department) and Super Admin edit timetables.
-3. **Documents:** HODs never see faculty documents.
+3. **Documents:** removed in December 2026; the app no longer stores uploaded files.
 4. **Audit logs:** readable by Super Admin and the Principal only.
 5. **Workload thresholds:** set by the Principal, following VTU norms.
 6. **Super Admin:** an IT system account, not an employee, so it has no

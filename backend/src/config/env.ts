@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { isAbsolute } from 'node:path';
 
 export const envSchema = z
   .object({
@@ -14,11 +13,6 @@ export const envSchema = z
     // database, so they need no signing secret.
     JWT_ACCESS_SECRET: z.string().min(32),
     CORS_ORIGIN: z.url(),
-    // Mount a private persistent volume here when running a hosted instance.
-    DOCUMENTS_DIR: z
-      .string()
-      .refine(isAbsolute, 'Use an absolute path')
-      .optional(),
     PASSWORD_RESET_ENABLED: z.enum(['true', 'false']).optional(),
     PASSWORD_RESET_SCRIPT_URL: z
       .url()
