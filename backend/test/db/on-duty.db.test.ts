@@ -11,17 +11,25 @@ import { startTestApp } from './helpers.js';
 
 let app: Awaited<ReturnType<typeof startTestApp>>;
 let faculty: Access;
+let hod: Access;
 let principal: Access;
 let repository: OnDutyRepository;
 
 before(async () => {
   app = await startTestApp();
   const suffix = randomUUID().slice(0, 8).toUpperCase();
+  const cseId = await app.department('CSE');
   const teacher = await app.person({
     key: `duty-teacher-${suffix}`,
     code: `OD-T-${suffix}`,
     department: 'CSE',
     role: 'Faculty',
+  });
+  const deptHead = await app.person({
+    key: `duty-hod-${suffix}`,
+    code: `OD-H-${suffix}`,
+    department: 'CSE',
+    role: 'HOD',
   });
   const reviewer = await app.person({
     key: `duty-reviewer-${suffix}`,
@@ -33,7 +41,13 @@ before(async () => {
     scope: 'own',
     userId: (await app.prisma.user.findUniqueOrThrow({ where: { employeeId: teacher.id } })).id,
     employeeId: teacher.id,
-    departmentId: await app.department('CSE'),
+    departmentId: cseId,
+  };
+  hod = {
+    scope: 'department',
+    userId: (await app.prisma.user.findUniqueOrThrow({ where: { employeeId: deptHead.id } })).id,
+    employeeId: deptHead.id,
+    departmentId: cseId,
   };
   principal = {
     scope: 'all',
@@ -59,7 +73,8 @@ const application = {
 
 test('a failed attendance upsert rolls back approval and preceding credits', async () => {
   const service = createOnDutyService(repository);
-  const request = await service.apply(faculty, application);
+  const created = await service.apply(faculty, application);
+  const request = await service.review(hod, created.id, { decision: 'RECOMMEND' });
   const simulatedFailure = createOnDutyService({
     ...repository,
     transition(id, status, update, attendance) {
@@ -81,7 +96,7 @@ test('a failed attendance upsert rolls back approval and preceding credits', asy
     simulatedFailure.review(principal, request.id, { decision: 'APPROVE' }),
     /Invalid Date/,
   );
-  assert.equal((await repository.findById(request.id))?.status, 'PENDING');
+  assert.equal((await repository.findById(request.id))?.status, 'RECOMMENDED');
   assert.deepEqual(await attendance(), []);
 
   const approved = await service.review(principal, request.id, { decision: 'APPROVE' });
