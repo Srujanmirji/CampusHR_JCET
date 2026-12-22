@@ -1,11 +1,32 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   isRegisteredSpaRoute,
   REGISTERED_SPA_ROUTES,
 } from '../src/app.js';
 
-test('SPA fallback allows registered workspace routes and rejects unknown paths and discovery files', () => {
+const VERCEL_JSON_PATH = new URL('../../vercel.json', import.meta.url);
+
+function vercelRewriteMatches(
+  rewrites: Array<{ source: string; destination: string }>,
+  pathname: string,
+): boolean {
+  const spaSources = rewrites
+    .filter((r) => r.destination === '/index.html')
+    .map((r) => {
+      // Convert Vercel path-to-regexp `:route(a|b)` and optional trailing slash to RegExp.
+      const pattern = r.source.replace(/:[a-zA-Z0-9_]+\(([^)]+)\)/g, '(?:$1)');
+      return new RegExp(`^${pattern}$`);
+    });
+  return spaSources.some((re) => re.test(pathname));
+}
+
+test('SPA fallback allows registered workspace routes and rejects removed or unknown paths in both Express and vercel.json', () => {
+  const vercelConfig = JSON.parse(readFileSync(VERCEL_JSON_PATH, 'utf8')) as {
+    rewrites: Array<{ source: string; destination: string }>;
+  };
+
   for (const route of [
     '/',
     '/login',
@@ -14,30 +35,59 @@ test('SPA fallback allows registered workspace routes and rejects unknown paths 
     '/reset-password',
     '/dashboard',
     '/employees',
+    '/departments',
+    '/attendance',
     '/leave',
+    '/on-duty',
+    '/academic-calendar',
+    '/timetable',
+    '/workload',
+    '/substitution',
+    '/exam-duty',
+    '/circulars',
+    '/work-assignments',
+    '/onboarding',
     '/reports',
     '/accreditation',
+    '/notifications',
     '/helpdesk',
     '/audit-logs',
     '/settings',
   ]) {
-    assert.equal(isRegisteredSpaRoute(route), true, `Expected ${route} to match`);
+    assert.equal(
+      isRegisteredSpaRoute(route),
+      true,
+      `Expected Express SPA allowlist to match ${route}`,
+    );
+    assert.equal(
+      vercelRewriteMatches(vercelConfig.rewrites, route),
+      true,
+      `Expected vercel.json SPA rewrite to match ${route}`,
+    );
   }
 
   for (const nonRoute of [
+    '/documents',
+    '/documents/',
     '/does-not-exist',
     '/robots.txt',
     '/sitemap.xml',
     '/.well-known/security.txt',
     '/assets/missing.js',
     '/api/v1/health',
+    '/iclock/cdata',
   ]) {
     assert.equal(
       isRegisteredSpaRoute(nonRoute),
       false,
-      `Expected ${nonRoute} to return 404 instead of SPA index.html`,
+      `Expected Express to return 404 for ${nonRoute}`,
+    );
+    assert.equal(
+      vercelRewriteMatches(vercelConfig.rewrites, nonRoute),
+      false,
+      `Expected vercel.json NOT to rewrite ${nonRoute} to /index.html`,
     );
   }
 
-  assert.equal(REGISTERED_SPA_ROUTES.size, 25);
+  assert.equal(REGISTERED_SPA_ROUTES.size, 24);
 });

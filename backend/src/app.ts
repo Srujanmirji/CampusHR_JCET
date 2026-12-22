@@ -108,7 +108,6 @@ export const REGISTERED_SPA_ROUTES = new Set([
   '/employees',
   '/departments',
   '/attendance',
-  '/documents',
   '/leave',
   '/on-duty',
   '/academic-calendar',
