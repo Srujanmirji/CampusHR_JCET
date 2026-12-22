@@ -185,6 +185,15 @@ export function createApp(
   app.get('/api/v1/health', (_req, res) => {
     res.json({ status: 'ok', service: 'campushr-api' });
   });
+  app.get('/api/v1/app-version', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      data: {
+        minMobileVersion: env.MIN_MOBILE_VERSION,
+        downloadUrl: env.MOBILE_APK_URL ?? null,
+      },
+    });
+  });
   app.get('/api/v1/ready', async (_req, res) => {
     res.set('Cache-Control', 'no-store');
     let timeout: ReturnType<typeof setTimeout> | undefined;

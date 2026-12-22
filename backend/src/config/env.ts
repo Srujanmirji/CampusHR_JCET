@@ -54,6 +54,14 @@ export const envSchema = z
     ESSL_ALLOWED_SNS: z.string().trim().optional(),
     // Authorizes Vercel daily maintenance cron (`GET /api/v1/cron/cleanup`).
     CRON_SECRET: z.string().min(16).optional(),
+    MIN_MOBILE_VERSION: z
+      .string()
+      .regex(/^\d+\.\d+\.\d+$/)
+      .default('1.0.0'),
+    MOBILE_APK_URL: z
+      .url()
+      .refine((url) => url.startsWith('https://'), 'Use an HTTPS APK URL')
+      .optional(),
   })
   .transform((env) => ({
     ...env,

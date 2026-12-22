@@ -422,3 +422,33 @@ test('settings GET overlays live workload thresholds & academic year, PATCH sync
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test('GET /api/v1/app-version exposes minimum mobile version and optional HTTPS APK download URL', async () => {
+  const env = envSchema.parse({
+    NODE_ENV: 'test',
+    DATABASE_URL: 'postgresql://localhost/test',
+    JWT_ACCESS_SECRET: 'x'.repeat(32),
+    CORS_ORIGIN: 'http://localhost:5173',
+    MIN_MOBILE_VERSION: '1.1.0',
+    MOBILE_APK_URL: 'https://campushr-jcet.vercel.app/downloads/campushr.apk',
+  });
+  const server = createApp(env, {
+    prisma: {} as PrismaClient,
+    authRepository: createMemoryAuthRepository().repo,
+  }).listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const addr = server.address();
+    assert.ok(addr && typeof addr === 'object');
+    const res = await fetch(`http://127.0.0.1:${addr.port}/api/v1/app-version`);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), {
+      data: {
+        minMobileVersion: '1.1.0',
+        downloadUrl: 'https://campushr-jcet.vercel.app/downloads/campushr.apk',
+      },
+    });
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
