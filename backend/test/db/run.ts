@@ -89,7 +89,7 @@ const pg = new PGLiteSocketServer({
 await pg.start();
 const url = `postgresql://postgres:postgres@${pg.getServerConn()}/postgres?sslmode=disable`;
 console.log(`In-memory PostgreSQL at ${pg.getServerConn()}`);
-let exitCode = 1;
+let exitCode: number;
 try {
   // A brand-new database, so applying migrations is all the setup needed.
   exitCode = await run(url, ['npx', ['prisma', 'migrate', 'deploy']]);

@@ -3,6 +3,7 @@ import { parse } from '../../common/validate.js';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import { requireAuth, requirePermission } from '../../middleware/auth.js';
 import type { Access, AuthService } from '../auth/auth.service.js';
+import type { NotificationPrefs } from '../notifications/notifications.service.js';
 import {
   DEFAULT_INSTITUTION_SETTINGS,
   institutionSettingsSchema,
@@ -11,19 +12,83 @@ import {
 
 const access = (res: Response) => res.locals.access as Access;
 
+export async function readNotificationPrefs(
+  prisma: PrismaClient,
+): Promise<NotificationPrefs> {
+  const row = await prisma.institutionConfig.findUnique({
+    where: { id: 'default' },
+  });
+  const parsed = row ? institutionSettingsSchema.safeParse(row.settings) : null;
+  const data =
+    parsed && parsed.success ? parsed.data : DEFAULT_INSTITUTION_SETTINGS;
+  return {
+    emailAlerts: data.notifications.emailAlerts,
+    inAppNotifications: data.notifications.inAppNotifications,
+  };
+}
+
 export function createSettingsRouter(auth: AuthService, prisma: PrismaClient) {
   const canManage = requirePermission(auth, 'settings.manage');
 
   return Router()
     .get('/', requireAuth(auth), async (_req, res) => {
-      const row = await prisma.institutionConfig.findUnique({
-        where: { id: 'default' },
-      });
+      const [row, designations, activeYear] = await Promise.all([
+        prisma.institutionConfig.findUnique({ where: { id: 'default' } }),
+        prisma.designation
+          .findMany({
+            where: { category: 'TEACHING' },
+            select: {
+              id: true,
+              name: true,
+              workload: { select: { minHours: true, maxHours: true } },
+            },
+          })
+          .catch(() => []),
+        prisma.academicYear
+          .findFirst({
+            where: { isCurrent: true },
+            select: {
+              name: true,
+              semesters: {
+                orderBy: { startDate: 'desc' },
+                select: { name: true },
+              },
+            },
+          })
+          .catch(() => null),
+      ]);
+
       const parsed = row
         ? institutionSettingsSchema.safeParse(row.settings)
         : null;
-      const data: InstitutionSettings =
+      const base: InstitutionSettings =
         parsed && parsed.success ? parsed.data : DEFAULT_INSTITUTION_SETTINGS;
+
+      const byName = new Map(
+        designations.map((d) => [d.name.toLowerCase(), d.workload?.maxHours]),
+      );
+      const activeSemester = activeYear?.semesters[0]?.name;
+
+      const data: InstitutionSettings = {
+        ...base,
+        general: {
+          ...base.general,
+          academicYear: activeYear?.name ?? base.general.academicYear,
+          currentSemester: activeSemester ?? base.general.currentSemester,
+        },
+        hrRules: {
+          ...base.hrRules,
+          workloadAssistantProf:
+            byName.get('assistant professor') ??
+            base.hrRules.workloadAssistantProf,
+          workloadAssociateProf:
+            byName.get('associate professor') ??
+            base.hrRules.workloadAssociateProf,
+          workloadProfessor:
+            byName.get('professor') ?? base.hrRules.workloadProfessor,
+        },
+      };
+
       res.json({
         data,
         updatedAt: row?.updatedAt ?? null,
@@ -46,6 +111,37 @@ export function createSettingsRouter(auth: AuthService, prisma: PrismaClient) {
         },
       });
 
+      const designations = await prisma.designation
+        .findMany({
+          where: { category: 'TEACHING' },
+          select: {
+            id: true,
+            name: true,
+            workload: { select: { minHours: true, maxHours: true } },
+          },
+        })
+        .catch(() => []);
+
+      const targetCaps: Record<string, number> = {
+        'assistant professor': input.hrRules.workloadAssistantProf,
+        'associate professor': input.hrRules.workloadAssociateProf,
+        professor: input.hrRules.workloadProfessor,
+      };
+
+      for (const d of designations) {
+        const nextMax = targetCaps[d.name.toLowerCase()];
+        if (nextMax === undefined) continue;
+        const nextMin = Math.min(
+          d.workload?.minHours ?? Math.max(4, nextMax - 4),
+          nextMax,
+        );
+        await prisma.workloadThreshold.upsert({
+          where: { designationId: d.id },
+          update: { minHours: nextMin, maxHours: nextMax },
+          create: { designationId: d.id, minHours: nextMin, maxHours: nextMax },
+        });
+      }
+
       await prisma.auditLog
         .create({
           data: {
@@ -57,6 +153,11 @@ export function createSettingsRouter(auth: AuthService, prisma: PrismaClient) {
             afterJson: {
               collegeName: input.general.collegeName,
               academicYear: input.general.academicYear,
+              workloadCaps: {
+                assistant: input.hrRules.workloadAssistantProf,
+                associate: input.hrRules.workloadAssociateProf,
+                professor: input.hrRules.workloadProfessor,
+              },
             },
           },
         })

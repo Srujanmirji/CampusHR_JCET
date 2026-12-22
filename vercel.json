@@ -11,6 +11,12 @@
       "maxDuration": 30
     }
   },
+  "crons": [
+    {
+      "path": "/api/v1/cron/cleanup",
+      "schedule": "0 21 * * *"
+    }
+  ],
   "rewrites": [
     { "source": "/api/v1/:path*", "destination": "/api" },
     { "source": "/iclock/:path*", "destination": "/api" },

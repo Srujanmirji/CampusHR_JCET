@@ -52,6 +52,8 @@ export const envSchema = z
     // Comma-separated allowlist of eSSL/ZKTeco ADMS device serial numbers (SN).
     // Leave unset to keep /iclock/* disabled.
     ESSL_ALLOWED_SNS: z.string().trim().optional(),
+    // Authorizes Vercel daily maintenance cron (`GET /api/v1/cron/cleanup`).
+    CRON_SECRET: z.string().min(16).optional(),
   })
   .transform((env) => ({
     ...env,

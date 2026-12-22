@@ -63,10 +63,53 @@ export interface OnDutyService {
   cancel(access: Access, id: string): Promise<OnDutyRecord>;
 }
 
+export interface OnDutyCalendarChecker {
+  isWorkingDay(
+    date: Date | string,
+    context?: { departmentId?: number | null; employeeType?: string | null },
+  ): Promise<boolean>;
+}
+
 export function createOnDutyService(
   repo: OnDutyRepository,
   notifier?: Notifier,
+  calendarService?: OnDutyCalendarChecker,
 ): OnDutyService {
+  async function resolveWorkingDays(
+    startDateStr: string,
+    endDateStr: string,
+    context?: { departmentId?: number | null; employeeType?: string | null },
+  ): Promise<{ totalDays: number; dates: Date[] }> {
+    if (!calendarService) {
+      return calculateWorkingDays(startDateStr, endDateStr);
+    }
+    const start = new Date(`${startDateStr}T00:00:00Z`);
+    const end = new Date(`${endDateStr}T00:00:00Z`);
+    if (start > end) {
+      throw new HttpError(
+        400,
+        'VALIDATION_ERROR',
+        'Start date cannot be after end date.',
+      );
+    }
+    const candidateDates: Date[] = [];
+    const current = new Date(start);
+    while (current <= end) {
+      candidateDates.push(new Date(current));
+      current.setUTCDate(current.getUTCDate() + 1);
+    }
+    const checks = await Promise.all(
+      candidateDates.map(async (d) => ({
+        date: d,
+        working: await calendarService.isWorkingDay(
+          d.toISOString().slice(0, 10),
+          context,
+        ),
+      })),
+    );
+    const dates = checks.filter((item) => item.working).map((item) => item.date);
+    return { totalDays: dates.length, dates };
+  }
   async function transition(
     request: OnDutyRecord,
     data: Parameters<OnDutyRepository['transition']>[2],
@@ -193,7 +236,15 @@ export function createOnDutyService(
         throw new HttpError(404, 'NOT_FOUND', 'Employee record not found.');
       }
 
-      const { totalDays } = calculateWorkingDays(input.startDate, input.endDate);
+      const { totalDays } = await resolveWorkingDays(
+        input.startDate,
+        input.endDate,
+        {
+          departmentId: employee.departmentId,
+          employeeType: (employee as { designation?: { category?: string } })
+            .designation?.category,
+        },
+      );
       if (totalDays === 0) {
         throw new HttpError(400, 'VALIDATION_ERROR', 'The selected dates fall only on non-working days.');
       }
@@ -314,7 +365,10 @@ export function createOnDutyService(
       if (input.decision === 'APPROVE') {
         const startDateStr = request.startDate.toISOString().slice(0, 10);
         const endDateStr = request.endDate.toISOString().slice(0, 10);
-        const { dates } = calculateWorkingDays(startDateStr, endDateStr);
+        const { dates } = await resolveWorkingDays(startDateStr, endDateStr, {
+          departmentId: request.employee.departmentId,
+          employeeType: request.employee.designation?.category,
+        });
 
         const updated = await transition(
           request,

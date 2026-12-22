@@ -379,8 +379,8 @@ export default function SettingsPage() {
                   In-App Notification Alerts
                 </Label>
                 <p className="text-[11px] text-muted-foreground">
-                  Display real-time badge updates and activity logs in the
-                  Topbar bell dropdown.
+                  Display live badge updates and activity logs in the Topbar
+                  bell dropdown and mobile inbox.
                 </p>
               </div>
               <Checkbox
@@ -392,34 +392,6 @@ export default function SettingsPage() {
                     notifications: {
                       ...settings.notifications,
                       inAppNotifications: Boolean(checked),
-                    },
-                  })
-                }
-              />
-            </div>
-
-            <div className="flex items-center justify-between rounded-lg border p-3">
-              <div>
-                <Label
-                  className="text-xs font-semibold cursor-pointer"
-                  htmlFor="push-notif"
-                >
-                  Mobile SMS & WhatsApp Circulars
-                </Label>
-                <p className="text-[11px] text-muted-foreground">
-                  Send high-priority SMS alerts for urgent timetable changes or
-                  college declarations.
-                </p>
-              </div>
-              <Checkbox
-                id="push-notif"
-                checked={settings.notifications.mobilePush}
-                onCheckedChange={(checked) =>
-                  setSettings({
-                    ...settings,
-                    notifications: {
-                      ...settings.notifications,
-                      mobilePush: Boolean(checked),
                     },
                   })
                 }
