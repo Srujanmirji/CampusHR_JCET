@@ -200,7 +200,7 @@ export function homeNotificationRoute(
   link: string | null,
   user: AuthUser | null,
 ): NotificationRoute | null {
-  if (!user || !link) return null;
+  if (!user || !link || link.includes('#') || link.startsWith('//')) return null;
   const [rawPath, rawQuery = ''] = link.split('?');
   const path = rawPath?.trim();
   if (!path || !path.startsWith('/')) return null;
@@ -232,14 +232,14 @@ export function homeNotificationRoute(
     if (requestId && UUID_PARAM_RE.test(requestId) && canReadHome(user, 'leave.read')) {
       return `/leave/${requestId}`;
     }
-    if (canAccessApprovals(user) && canReadHome(user, 'leave.approve')) {
+    if (
+      params.get('tab') !== 'mine' &&
+      canAccessApprovals(user) &&
+      canReadHome(user, 'leave.approve')
+    ) {
       return '/(tabs)/approvals';
     }
-    if (
-      user.employeeId &&
-      canSeePersonalAttendanceAndLeaveTabs(user) &&
-      canReadHome(user, 'leave.read')
-    ) {
+    if (user.employeeId && canReadHome(user, 'leave.read')) {
       return '/(tabs)/leave';
     }
     return null;
