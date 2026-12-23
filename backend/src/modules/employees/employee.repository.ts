@@ -52,6 +52,15 @@ export function createEmployeeRepository(prisma: PrismaClient) {
       return prisma.employee.findFirst({ where, select: employeeSelect });
     },
 
+    /** Role of the employee's login; undefined when they have none. */
+    async loginRole(employeeId: string) {
+      const user = await prisma.user.findUnique({
+        where: { employeeId },
+        select: { role: { select: { name: true } } },
+      });
+      return user?.role.name;
+    },
+
     /** An existing employee using this email, code, or biometric PIN, other than `exceptId`. */
     findConflict(
       {

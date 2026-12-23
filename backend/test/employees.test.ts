@@ -122,3 +122,54 @@ test('biometricPin is validated, normalized, and checked for conflicts', async (
       err.message === 'Another employee already uses this biometric PIN.',
   );
 });
+
+test('only a Super Admin archives protected logins, and nobody archives themselves', async () => {
+  const archive = async (
+    actorRole: string,
+    loginRole: string | undefined,
+    actorEmployeeId: string | null = 'actor',
+  ) => {
+    let archived = false;
+    const employee = {
+      id: 'target',
+      status: 'ACTIVE',
+      joiningDate: new Date('2020-06-01T00:00:00Z'),
+      headOf: null,
+    };
+    const service = createEmployeeService({
+      findOne: async () => employee,
+      loginRole: async () => loginRole,
+      archive: async () => {
+        archived = true;
+        return { ...employee, status: 'ARCHIVED' };
+      },
+    } as unknown as EmployeeRepository);
+    const status = await service
+      .archive(
+        {
+          userId: 'u1',
+          role: actorRole,
+          scope: 'all',
+          employeeId: actorEmployeeId,
+          departmentId: null,
+        },
+        'target',
+      )
+      .then(
+        () => 200,
+        (error: { status?: number }) => error.status,
+      );
+    assert.equal(archived, status === 200);
+    return status;
+  };
+
+  for (const role of ['Super Admin', 'Principal', 'HOD']) {
+    assert.equal(await archive('HR Admin', role), 403, role);
+    assert.equal(await archive('Super Admin', role), 200, role);
+  }
+  for (const role of ['HR Admin', 'Faculty', 'Non-Teaching', undefined]) {
+    assert.equal(await archive('HR Admin', role), 200, role);
+  }
+  assert.equal(await archive('HR Admin', 'HR Admin', 'target'), 403);
+  assert.equal(await archive('Super Admin', 'Super Admin', 'target'), 403);
+});

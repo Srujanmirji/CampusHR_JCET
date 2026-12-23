@@ -110,6 +110,19 @@ describe('employees and departments (PostgreSQL)', () => {
     await person('asha', 'Faculty', 'JCET-CSE-021', cse, assistantProfessor);
     await person('ravi', 'Faculty', 'JCET-ECE-004', ece, assistantProfessor);
 
+    // A login without an employee record, so staff counts stay as they are.
+    await prisma.user.create({
+      data: {
+        email: 'superadmin@jcet.test',
+        passwordHash: await bcrypt.hash(password, 4),
+        roleId: (
+          await prisma.role.findUniqueOrThrow({
+            where: { name: 'Super Admin' },
+          })
+        ).id,
+      },
+    });
+
     server = createApp(env, {
       authRepository: createPrismaAuthRepository(prisma),
       prisma,
@@ -124,6 +137,7 @@ describe('employees and departments (PostgreSQL)', () => {
       ['hod', 'HOD@JCET.TEST'],
       ['asha', 'jcet-cse-021'], // employee ID, any case
       ['ravi', 'JCET-ECE-004'],
+      ['superadmin', 'superadmin@jcet.test'],
     ]) {
       const response = await request('POST', '/auth/login', undefined, {
         identifier,
@@ -138,6 +152,10 @@ describe('employees and departments (PostgreSQL)', () => {
 
   after(async () => {
     server?.close();
+    await prisma.user.updateMany({
+      where: { email: 'superadmin@jcet.test' },
+      data: { status: 'INACTIVE' },
+    });
     await prisma.$disconnect();
   });
 
@@ -302,8 +320,34 @@ describe('employees and departments (PostgreSQL)', () => {
     assert.equal((await request('GET', '/designations', 'asha')).status, 200);
   });
 
+  test('HR cannot archive an HOD or themselves', async () => {
+    for (const key of ['hod', 'hr']) {
+      const refused = await request('DELETE', `/employees/${ids[key]}`, 'hr');
+      assert.equal(refused.status, 403, key);
+      const employee = await prisma.employee.findUniqueOrThrow({
+        where: { id: ids[key] },
+        select: { status: true, user: { select: { status: true } } },
+      });
+      assert.deepEqual(employee, {
+        status: 'ACTIVE',
+        user: { status: 'ACTIVE' },
+      });
+    }
+  });
+
+  test('HR can archive a Faculty member', async () => {
+    const archived = await request('DELETE', `/employees/${ids.ravi}`, 'hr');
+    assert.equal(archived.status, 200);
+    assert.equal((await json(archived)).data.status, 'ARCHIVED');
+    assert.equal((await request('GET', '/employees', 'ravi')).status, 401);
+  });
+
   test('archiving ends the login and clears the HOD post', async () => {
-    const archived = await request('DELETE', `/employees/${ids.hod}`, 'hr');
+    const archived = await request(
+      'DELETE',
+      `/employees/${ids.hod}`,
+      'superadmin',
+    );
     assert.equal(archived.status, 200);
     assert.equal((await json(archived)).data.status, 'ARCHIVED');
     const department = await prisma.department.findUniqueOrThrow({

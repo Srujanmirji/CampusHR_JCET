@@ -1,6 +1,7 @@
 import { HttpError } from '../../common/http-error.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { Access } from '../auth/auth.service.js';
+import { PROTECTED_ROLES, SUPER_ADMIN } from '../users/users.service.js';
 import type {
   EmployeeRecord,
   EmployeeRepository,
@@ -208,6 +209,25 @@ export function createEmployeeService(repo: EmployeeRepository) {
 
     async archive(access: Access, id: string, ip?: string) {
       const before = await findVisible(access, id);
+      if (before.id === access.employeeId) {
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'You can’t archive your own record.',
+        );
+      }
+      const role = await repo.loginRole(id);
+      if (
+        role &&
+        PROTECTED_ROLES.includes(role) &&
+        access.role !== SUPER_ADMIN
+      ) {
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          `Only a Super Admin can archive someone with a ${role} login.`,
+        );
+      }
       if (before.status === 'ARCHIVED') return toEmployeeDto(before);
       const archived = await repo.archive(before, {
         actorUserId: access.userId,
