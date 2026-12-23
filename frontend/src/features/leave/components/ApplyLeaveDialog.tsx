@@ -31,7 +31,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useSession } from '@/features/auth/hooks/useSession';
 import { listEntries, type Day } from '@/features/timetable/api/timetable';
 import { ApiError } from '@/services/api';
-import { applyLeave, type Balance, type LeaveType } from '../api/leave';
+import { applyLeave, balancesQuery, type LeaveType } from '../api/leave';
 import {
   countsCalendarDays,
   formatDays,
@@ -59,11 +59,9 @@ const WEEKDAYS: (Day | null)[] = [
 
 export function ApplyLeaveDialog({
   types,
-  balances,
   onClose,
 }: {
   types: LeaveType[];
-  balances: Balance[];
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -99,12 +97,18 @@ export function ApplyLeaveDialog({
   const isVacation = code === 'VL';
   const isParental = isParentalLeave(code);
 
-  const balance = balances.find((item) => item.leaveType.id === type?.id);
+  // Leave comes out of the balance of the year it starts in.
+  const balanceYear = Number(
+    /^20\d\d/.exec(start)?.[0] ?? new Date().getFullYear(),
+  );
+  const balances = useQuery(balancesQuery(balanceYear));
+  const balance = balances.data?.find((b) => b.leaveType.id === type?.id);
   const everyDay = countsCalendarDays(balance?.entitlementUnit);
 
   const oneDate = Boolean(start) && start === end;
   const allowHalfDay =
     Boolean(type?.allowHalfDay) &&
+    balance?.allowHalfDay !== false &&
     !isRestrictedHoliday &&
     !isVacation &&
     !everyDay;
@@ -335,9 +339,15 @@ export function ApplyLeaveDialog({
                 <div className="flex items-center justify-between font-medium text-foreground">
                   <span>{type.name}</span>
                   <span>
-                    {isPolicyBased
-                      ? 'As per policy'
-                      : `${remaining ?? type.yearlyQuota} of ${balance?.entitled ?? type.yearlyQuota} days left`}
+                    {!balance
+                      ? balances.isPending
+                        ? 'Checking your balance…'
+                        : balances.isError
+                          ? 'Couldn’t load your balance'
+                          : `Not set up for ${balanceYear}`
+                      : isPolicyBased
+                        ? 'As per policy'
+                        : `${remaining} of ${balance.entitled} days left in ${balanceYear}`}
                   </span>
                 </div>
                 {type.description && <p>{type.description}</p>}
@@ -730,7 +740,10 @@ export function ApplyLeaveDialog({
 
           {/* Validation problem */}
           {problem && (
-            <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive flex items-center gap-2">
+            <div
+              role="alert"
+              className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive flex items-center gap-2"
+            >
               <AlertCircle className="size-4 shrink-0" />
               <span>{problem}</span>
             </div>

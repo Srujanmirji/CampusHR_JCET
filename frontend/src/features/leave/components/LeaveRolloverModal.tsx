@@ -28,7 +28,12 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { previewLeaveRollover, executeLeaveRollover } from '../api/leave';
+import { downloadCsv } from '@/lib/csv';
+import {
+  executeLeaveRollover,
+  getRolloverCsv,
+  previewLeaveRollover,
+} from '../api/leave';
 import { listDepartments } from '@/features/departments/api/departments';
 
 interface LeaveRolloverModalProps {
@@ -100,59 +105,21 @@ export function LeaveRolloverModal({
     },
   });
 
-  // Download CSV
-  const handleExportCsv = () => {
-    if (!summary || summary.records.length === 0) {
-      toast.error('No rollover records to export.');
-      return;
-    }
-
-    const headers = [
-      'Employee Code',
-      'Faculty Name',
-      'Department',
-      'Leave Type',
-      `${fromYear} Quota`,
-      `${fromYear} Closing Balance`,
-      `Carried Forward to ${toYear}`,
-      'Lapsed Days',
-      `${toYear} Opening Balance`,
-    ];
-
-    const rows: string[][] = [];
-    for (const rec of summary.records) {
-      for (const b of rec.balances) {
-        rows.push([
-          rec.employeeCode,
-          `"${rec.name.replace(/"/g, '""')}"`,
-          rec.department.code,
-          b.leaveTypeCode,
-          b.yearlyQuota !== null ? String(b.yearlyQuota) : 'As per policy',
-          b.closingBalance !== null ? String(b.closingBalance) : '—',
-          String(b.carriedForward),
-          String(b.lapsed),
-          b.nextYearOpening !== null
-            ? String(b.nextYearOpening)
-            : 'As per policy',
-        ]);
-      }
-    }
-
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `JCET_Leave_Rollover_${fromYear}_${toYear}.csv`,
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success('Rollover Statement CSV downloaded.');
-  };
+  const exportMutation = useMutation({
+    mutationFn: async () =>
+      downloadCsv(
+        await getRolloverCsv({
+          year: fromYear,
+          targetYear: toYear,
+          departmentId: selectedDeptId,
+        }),
+        `JCET_Leave_Rollover_${fromYear}_${toYear}.csv`,
+      ),
+    onSuccess: () => toast.success('Rollover Statement CSV downloaded.'),
+    onError: (err: Error) => {
+      toast.error(`Couldn’t download the statement: ${err.message}`);
+    },
+  });
 
   // Filter records
   const filteredRecords = (summary?.records || []).filter((rec) => {
@@ -296,7 +263,8 @@ export function LeaveRolloverModal({
             <Button
               size="sm"
               variant="outline"
-              onClick={handleExportCsv}
+              onClick={() => exportMutation.mutate()}
+              disabled={exportMutation.isPending || !summary?.records.length}
               className="h-8 text-xs"
             >
               <Download className="h-3.5 w-3.5 mr-1" />

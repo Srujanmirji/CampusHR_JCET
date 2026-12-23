@@ -30,9 +30,9 @@ import { useCan } from '@/features/auth/hooks/useCan';
 import { useSession } from '@/features/auth/hooks/useSession';
 import { ApiError } from '@/services/api';
 import {
+  balancesQuery,
   decideLeave,
   getRequest,
-  listBalances,
   listRequests,
   LEAVE_STATUS_LABEL,
   type LeaveRequest,
@@ -146,10 +146,10 @@ function RequestDetails({
   const theme = getLeaveTheme(code);
   const isOfficialDuty = code === 'OOD' || code === 'ODE';
 
-  // Balances query for applicant
-  const balancesQuery = useQuery({
-    queryKey: ['leave', 'balances', request.employee.id],
-    queryFn: listBalances,
+  // The applicant's balance for the year this leave is counted in.
+  const balanceYear = Number(request.startDate.slice(0, 4));
+  const balances = useQuery({
+    ...balancesQuery(balanceYear, request.employee.id),
     enabled: Boolean(user),
   });
 
@@ -160,9 +160,7 @@ function RequestDetails({
     enabled: Boolean(user),
   });
 
-  const matchingBalance = balancesQuery.data?.find(
-    (b) => b.leaveType.code === code,
-  );
+  const matchingBalance = balances.data?.find((b) => b.leaveType.code === code);
 
   const previousRequests = (historyQuery.data ?? []).filter(
     (r) => r.id !== request.id,
@@ -335,7 +333,7 @@ function RequestDetails({
         className="flex flex-col gap-2 rounded-xl border bg-card p-3.5 text-xs"
       >
         <h4 className="font-semibold text-muted-foreground uppercase tracking-wider text-[11px]">
-          Applicant Balance Snapshot ({new Date().getFullYear()})
+          Applicant Balance Snapshot ({balanceYear})
         </h4>
         {matchingBalance ? (
           <div className="grid grid-cols-4 gap-2 pt-1 text-center">
@@ -376,9 +374,25 @@ function RequestDetails({
               </span>
             </div>
           </div>
+        ) : balances.isError ? (
+          <div role="alert" className="flex flex-col items-start gap-2">
+            <p className="text-destructive">
+              Couldn’t load the applicant’s balance.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => void balances.refetch()}
+            >
+              Try again
+            </Button>
+          </div>
         ) : (
           <p className="text-muted-foreground">
-            {code} entitlement: As per institutional policy
+            {balances.data
+              ? `No ${code} balance is set up for ${balanceYear}.`
+              : 'Loading balance…'}
           </p>
         )}
       </section>
@@ -540,7 +554,10 @@ function RequestDetails({
             />
           </Field>
           {problem && (
-            <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-2.5 text-xs text-destructive flex items-center gap-1.5">
+            <div
+              role="alert"
+              className="rounded-lg border border-destructive/20 bg-destructive/10 p-2.5 text-xs text-destructive flex items-center gap-1.5"
+            >
               <AlertCircle className="size-4 shrink-0" />
               <span>{problem}</span>
             </div>
