@@ -255,8 +255,13 @@ export function createLeaveRollover(
             closing > 0 &&
             !data.rolledOver.has(employee.id)
           ) {
+            const staff = rules.appliesToAllCategories
+              ? 'all staff'
+              : rules.employeeCategory === 'TEACHING'
+                ? 'teaching'
+                : 'non-teaching';
             withoutLimit.add(
-              `${rules.name} (${rules.code} ${rules.policyYear})`,
+              `${rules.name} (${rules.code} ${rules.policyYear}, ${staff})`,
             );
           }
           return { ...row, ...carryOver(policy, next, closing) };

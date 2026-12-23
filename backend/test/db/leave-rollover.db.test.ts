@@ -737,7 +737,7 @@ describe('year-end rollover (PostgreSQL)', () => {
     await setLimit(null);
     try {
       assert.deepEqual((await preview()).policiesWithoutLimit, [
-        `EL ${NEXT} (EL ${NEXT})`,
+        `EL ${NEXT} (EL ${NEXT}, teaching)`,
       ]);
       await assert.rejects(execute(), {
         status: 409,

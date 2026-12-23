@@ -277,7 +277,7 @@ try {
     .waitFor();
 
   // A policy with no maximum: the button is off and HR is told which one.
-  shown = { ...summary, policiesWithoutLimit: [`Earned Leave (EL ${NEXT})`] };
+  shown = { ...summary, policiesWithoutLimit: [`Earned Leave (EL ${NEXT}, teaching)`] };
   await page.getByRole('button', { name: /rollover/i }).click();
   await page.getByText('Set a maximum carry forward first.').waitFor();
   assert.ok(await page.getByRole('button', { name: /^Finalize/ }).isDisabled());
