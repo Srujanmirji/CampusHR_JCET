@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { generatePassword } from '@/lib/generatePassword';
 import { ApiError } from '@/services/api';
 import {
   createLogin,
@@ -42,24 +43,6 @@ const errorText = (error: unknown) =>
   error instanceof ApiError
     ? error.message
     : 'Something went wrong. Try again.';
-
-// Rejection sampling avoids modulo bias; retry until every required class occurs.
-const ALPHABET =
-  'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%&*?';
-function generatePassword() {
-  const limit = 256 - (256 % ALPHABET.length);
-  let password: string;
-  do {
-    password = '';
-    while (password.length < 16) {
-      for (const byte of crypto.getRandomValues(new Uint8Array(32))) {
-        if (byte < limit && password.length < 16)
-          password += ALPHABET[byte % ALPHABET.length];
-      }
-    }
-  } while (!passwordIsValid(password));
-  return password;
-}
 
 type Mode = 'create' | 'role' | 'password';
 

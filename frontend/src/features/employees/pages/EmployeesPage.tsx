@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -53,7 +53,6 @@ export default function EmployeesPage() {
   const user = session.status === 'signedIn' ? session.user : undefined;
   const readScope = scopeOf('employee.read');
   const isDeptScoped = readScope === 'department';
-  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const linkedEmployeeId = readScope ? searchParams.get('employee') : null;
   const [search, setSearch] = useState('');
@@ -69,12 +68,8 @@ export default function EmployeesPage() {
   const [selected, setSelected] = useState<Employee | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [bulkImportOpen, setBulkImportOpen] = useState(false);
-  // The dashboard's "Add Employee" quick action opens the form directly.
   const [form, setForm] = useState<{ open: boolean; employee?: Employee }>({
-    open: Boolean(
-      (location.state as { addEmployee?: boolean } | null)?.addEmployee &&
-      can('employee.create'),
-    ),
+    open: false,
   });
 
   useEffect(() => {
@@ -166,9 +161,12 @@ export default function EmployeesPage() {
                 <Upload />
                 Bulk Import CSV
               </Button>
-              <Button onClick={() => setForm({ open: true })}>
-                <UserPlus />
-                Add employee
+              {/* New hires go through Onboarding, where they are approved. */}
+              <Button asChild>
+                <Link to="/onboarding">
+                  <UserPlus />
+                  Add new hire
+                </Link>
               </Button>
             </div>
           ) : undefined
@@ -339,7 +337,7 @@ export default function EmployeesPage() {
                 filtered
                   ? 'Try another name, department or status.'
                   : can('employee.create')
-                    ? 'Add the first employee to start the directory.'
+                    ? 'Import existing staff, or add a new hire in Onboarding.'
                     : 'Employees appear here once HR adds them.'
               }
               actionLabel={filtered ? 'Reset filters' : undefined}

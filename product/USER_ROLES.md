@@ -111,6 +111,7 @@ The key is `resource.action.<scope>`, e.g. `leave.approve.department`.
 | **Recruitment** (Phase 6)                       |             |          |           |     |         |                    |
 | `recruitment.read`                              |      A      |    A     |     A     |  D  |    —    |         —          |
 | `recruitment.manage`                            |      A      |    A     |     —     |  —  |    —    |         —          |
+| `recruitment.approve`                           |      —      |    —     |     A     |  D  |    —    |         —          |
 | **Helpdesk** (Phase 6)                          |             |          |           |     |         |                    |
 | `helpdesk.create`                               |      O      |    O     |     O     |  O  |    O    |         O          |
 | `helpdesk.manage`                               |      A      |    A     |     —     |  —  |    —    |         —          |

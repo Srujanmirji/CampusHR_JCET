@@ -7,11 +7,13 @@ import type { Notifier } from '../notifications/notifications.service.js';
 import { nextEmployeeCode } from '../employees/employee.service.js';
 import {
   createCandidateSchema,
+  decideCandidateSchema,
   updateCandidateSchema,
   updateCandidateStatusSchema,
   completeOnboardingSchema,
   queryCandidatesSchema,
   type CreateCandidateInput,
+  type DecideCandidateInput,
   type UpdateCandidateInput,
   type UpdateCandidateStatusInput,
   type CompleteOnboardingInput,
@@ -58,6 +60,37 @@ export function formatAppointmentLetter(candidate: OnboardingCandidateRecord) {
   };
 }
 
+/** Who is hired and for what: changing any of these needs a fresh approval. */
+const APPROVED_DETAILS = [
+  'firstName',
+  'lastName',
+  'departmentId',
+  'designationId',
+  'employmentType',
+] as const;
+
+const CLOSED_STATUSES = ['ONBOARDED', 'REJECTED', 'WITHDRAWN'];
+
+function assertOpen(candidate: OnboardingCandidateRecord) {
+  if (CLOSED_STATUSES.includes(candidate.status)) {
+    throw new HttpError(
+      409,
+      'CONFLICT',
+      'This candidate is already onboarded, rejected or withdrawn.',
+    );
+  }
+}
+
+function assertApproved(candidate: OnboardingCandidateRecord) {
+  if (candidate.approvalStatus !== 'APPROVED') {
+    throw new HttpError(
+      409,
+      'CONFLICT',
+      'The HOD or Principal must approve this hire first.',
+    );
+  }
+}
+
 export interface OnboardingService {
   list(
     access: Access,
@@ -79,7 +112,7 @@ export interface OnboardingService {
     id: string,
   ): Promise<
     OnboardingCandidateRecord & {
-      letter: ReturnType<typeof formatAppointmentLetter>;
+      letter: ReturnType<typeof formatAppointmentLetter> | null;
     }
   >;
   create(
@@ -90,6 +123,11 @@ export interface OnboardingService {
     access: Access,
     id: string,
     rawInput: UpdateCandidateInput,
+  ): Promise<OnboardingCandidateRecord>;
+  decide(
+    access: Access,
+    id: string,
+    rawInput: DecideCandidateInput,
   ): Promise<OnboardingCandidateRecord>;
   issueLetter(
     access: Access,
@@ -111,7 +149,6 @@ export interface OnboardingService {
   ): Promise<{
     candidate: OnboardingCandidateRecord;
     employee: { id: string; employeeCode: string };
-    generatedPassword?: string;
   }>;
 }
 
@@ -141,6 +178,32 @@ export function createOnboardingService(
       'FORBIDDEN',
       'Insufficient permissions for recruitment.',
     );
+  }
+
+  function assertInScope(access: Access, candidate: OnboardingCandidateRecord) {
+    if (
+      access.scope !== 'all' &&
+      candidate.departmentId !== access.departmentId
+    ) {
+      throw new HttpError(
+        403,
+        'FORBIDDEN',
+        'Candidate belongs to another department.',
+      );
+    }
+  }
+
+  async function askForApproval(candidate: OnboardingCandidateRecord) {
+    const note = {
+      kind: 'onboarding_approval',
+      title: 'New hire waiting for approval',
+      body: `${candidate.firstName} ${candidate.lastName}, ${candidate.designation.name}, ${candidate.department.name}.`,
+      link: '/onboarding',
+    };
+    await Promise.all([
+      notifier?.notifyRole('HOD', candidate.departmentId, note),
+      notifier?.notifyRole('Principal', null, note),
+    ]);
   }
 
   return {
@@ -199,20 +262,14 @@ export function createOnboardingService(
       if (!candidate) {
         throw new HttpError(404, 'NOT_FOUND', 'Candidate not found.');
       }
-      if (
-        access.scope === 'department' &&
-        candidate.departmentId !== access.departmentId
-      ) {
-        throw new HttpError(
-          403,
-          'FORBIDDEN',
-          'Candidate belongs to another department.',
-        );
-      }
+      assertInScope(access, candidate);
 
       return {
         ...candidate,
-        letter: formatAppointmentLetter(candidate),
+        letter:
+          candidate.approvalStatus === 'APPROVED'
+            ? formatAppointmentLetter(candidate)
+            : null,
       };
     },
 
@@ -280,6 +337,7 @@ export function createOnboardingService(
         notes: input.notes,
       });
 
+      await askForApproval(created);
       return created;
     },
 
@@ -323,7 +381,30 @@ export function createOnboardingService(
           }
         : existing.documentsChecklist;
 
+      const hasNewDetails = APPROVED_DETAILS.some(
+        (key) => input[key] !== undefined && input[key] !== existing[key],
+      );
+      // Any edit to a refused hire's details is HR asking again; ticking off
+      // documents or adding notes is not.
+      const isResubmission =
+        existing.approvalStatus === 'REJECTED' &&
+        APPROVED_DETAILS.some((key) => input[key] !== undefined);
+      const needsApproval = hasNewDetails || isResubmission;
+      const isOfferOpen = !CLOSED_STATUSES.includes(existing.status);
+
       const updated = await repo.update(id, {
+        ...(needsApproval && {
+          approvalStatus: 'PENDING',
+          approvalNote: null,
+          decidedBy: { disconnect: true },
+          decidedAt: null,
+          // A letter for the old details no longer stands.
+          ...(isOfferOpen && {
+            status: 'OFFER_PENDING',
+            issuedBy: { disconnect: true },
+            issuedAt: null,
+          }),
+        }),
         firstName: input.firstName,
         lastName: input.lastName,
         email: input.email?.toLowerCase(),
@@ -349,7 +430,42 @@ export function createOnboardingService(
         notes: input.notes,
       });
 
+      if (needsApproval && isOfferOpen) await askForApproval(updated);
       return updated;
+    },
+
+    async decide(access, id, rawInput) {
+      const input = decideCandidateSchema.parse(rawInput);
+      const existing = await repo.findById(id);
+      if (!existing)
+        throw new HttpError(404, 'NOT_FOUND', 'Candidate not found.');
+      assertInScope(access, existing);
+      assertOpen(existing);
+
+      const saved = await repo.decide(id, new Date(input.updatedAt), {
+        approvalStatus: input.decision,
+        approvalNote: input.note || null,
+        decidedById: access.userId,
+        decidedAt: new Date(),
+      });
+      if (!saved) {
+        throw new HttpError(
+          409,
+          'CONFLICT',
+          'This hire was already decided or has changed. Check the details and try again.',
+        );
+      }
+
+      const isApproved = input.decision === 'APPROVED';
+      const reason = input.note ? ` Note: ${input.note}` : '';
+      await notifier?.notifyRole('HR Admin', null, {
+        kind: 'onboarding_decision',
+        title: isApproved ? 'New hire approved' : 'New hire rejected',
+        body: `${existing.firstName} ${existing.lastName}, ${existing.designation.name}, ${existing.department.name}.${reason}`,
+        link: '/onboarding',
+      });
+
+      return (await repo.findById(id))!;
     },
 
     async issueLetter(access, id) {
@@ -364,6 +480,8 @@ export function createOnboardingService(
       const existing = await repo.findById(id);
       if (!existing)
         throw new HttpError(404, 'NOT_FOUND', 'Candidate not found.');
+      assertOpen(existing);
+      assertApproved(existing);
 
       const updated = await repo.update(id, {
         status: 'OFFER_ISSUED',
@@ -398,6 +516,11 @@ export function createOnboardingService(
       }
 
       const input = updateCandidateStatusSchema.parse(rawInput);
+      const isForward = !['OFFER_PENDING', 'REJECTED', 'WITHDRAWN'].includes(
+        input.status,
+      );
+      if (isForward) assertApproved(existing);
+
       const updated = await repo.update(id, {
         status: input.status,
         notes: input.notes
@@ -420,13 +543,8 @@ export function createOnboardingService(
       const candidate = await repo.findById(id);
       if (!candidate)
         throw new HttpError(404, 'NOT_FOUND', 'Candidate not found.');
-      if (candidate.status === 'ONBOARDED') {
-        throw new HttpError(
-          409,
-          'CONFLICT',
-          'Candidate has already been onboarded.',
-        );
-      }
+      assertOpen(candidate);
+      assertApproved(candidate);
 
       const input = completeOnboardingSchema.parse(rawInput);
 
@@ -460,9 +578,8 @@ export function createOnboardingService(
       };
 
       let userInput: Prisma.UserCreateInput | undefined;
-      const generatedPassword = input.temporaryPassword || 'Jcet@Welcome2026!';
 
-      if (input.createLoginAccount) {
+      if (input.createLoginAccount && input.temporaryPassword) {
         // Map designation category to role name
         const roleName =
           candidate.designation.category === 'TEACHING'
@@ -478,7 +595,10 @@ export function createOnboardingService(
           );
         }
 
-        const passwordHash = await bcrypt.hash(generatedPassword, BCRYPT_COST);
+        const passwordHash = await bcrypt.hash(
+          input.temporaryPassword,
+          BCRYPT_COST,
+        );
         userInput = {
           email: candidate.email,
           passwordHash,
@@ -508,9 +628,6 @@ export function createOnboardingService(
       return {
         candidate: result.candidate,
         employee: result.employee,
-        generatedPassword: input.createLoginAccount
-          ? generatedPassword
-          : undefined,
       };
     },
   };

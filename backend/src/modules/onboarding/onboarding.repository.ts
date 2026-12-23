@@ -49,6 +49,11 @@ export interface OnboardingCandidateRecord {
   } | null;
   issuedAt: Date | null;
   joinedAt: Date | null;
+  approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+  approvalNote: string | null;
+  decidedById: string | null;
+  decidedBy?: { id: string; email: string } | null;
+  decidedAt: Date | null;
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -76,6 +81,17 @@ export interface OnboardingRepository {
     id: string,
     data: Prisma.OnboardingCandidateUpdateInput,
   ): Promise<OnboardingCandidateRecord>;
+  /** Saves the decision only if the hire is still pending and unchanged. */
+  decide(
+    id: string,
+    seenUpdatedAt: Date,
+    decision: {
+      approvalStatus: 'APPROVED' | 'REJECTED';
+      approvalNote: string | null;
+      decidedById: string;
+      decidedAt: Date;
+    },
+  ): Promise<boolean>;
   findDepartment(
     id: number,
   ): Promise<{ id: number; code: string; name: string } | null>;
@@ -104,6 +120,7 @@ const defaultInclude = {
     select: { id: true, employeeCode: true, firstName: true, lastName: true },
   },
   issuedBy: { select: { id: true, email: true } },
+  decidedBy: { select: { id: true, email: true } },
 } as const;
 
 export function createOnboardingRepository(
@@ -192,6 +209,14 @@ export function createOnboardingRepository(
         include: defaultInclude,
       });
       return row as unknown as OnboardingCandidateRecord;
+    },
+
+    async decide(id, seenUpdatedAt, decision) {
+      const { count } = await prisma.onboardingCandidate.updateMany({
+        where: { id, approvalStatus: 'PENDING', updatedAt: seenUpdatedAt },
+        data: decision,
+      });
+      return count === 1;
     },
 
     async findDepartment(id) {

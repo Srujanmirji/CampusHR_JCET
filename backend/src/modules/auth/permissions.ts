@@ -60,6 +60,7 @@ export const MATRIX: Record<string, [Cell, Cell, Cell, Cell, Cell, Cell]> = {
   'report.read': ['A', 'A', 'A', 'D', '-', '-'],
   'recruitment.read': ['A', 'A', 'A', 'D', '-', '-'],
   'recruitment.manage': ['A', 'A', '-', '-', '-', '-'],
+  'recruitment.approve': ['-', '-', 'A', 'D', '-', '-'],
   'helpdesk.create': ['O', 'O', 'O', 'O', 'O', 'O'],
   'helpdesk.manage': ['A', 'A', '-', '-', '-', '-'],
   'user.manage': ['A', 'A', '-', '-', '-', '-'],

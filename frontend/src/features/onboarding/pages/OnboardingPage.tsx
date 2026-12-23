@@ -1,3 +1,4 @@
+import { generatePassword } from '@/lib/generatePassword';
 import { usePendingAction } from '@/lib/usePendingAction';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { PageTransition } from '@/components/shared/PageTransition';
@@ -14,6 +15,7 @@ import {
   Printer,
   Copy,
   Check,
+  Pencil,
   Send,
   Eye,
   Search,
@@ -41,6 +43,7 @@ import {
   type CandidateStatus,
   type OnboardingCandidate,
 } from '../api/onboarding';
+import { ApprovalDialog } from '../components/ApprovalDialog';
 
 const STATUS_BADGES: Record<
   CandidateStatus,
@@ -90,10 +93,42 @@ const STATUS_BADGES: Record<
   },
 };
 
+// Shown instead of the offer stage until the HOD or Principal approves.
+const APPROVAL_BADGES = {
+  PENDING: { ...STATUS_BADGES.OFFER_PENDING, label: 'Waiting for approval' },
+  REJECTED: { ...STATUS_BADGES.REJECTED, label: 'Not approved' },
+};
+
+const CLOSED_STATUSES: CandidateStatus[] = [
+  'ONBOARDED',
+  'REJECTED',
+  'WITHDRAWN',
+];
+
+const emptyForm = (departmentId: number, designationId: number) => ({
+  firstName: '',
+  lastName: '',
+  email: '',
+  phone: '',
+  departmentId,
+  designationId,
+  employmentType: 'PERMANENT',
+  qualification: '',
+  specialization: '',
+  experienceYears: 0,
+  expectedJoiningDate: new Date(Date.now() + 14 * 86400000)
+    .toISOString()
+    .slice(0, 10),
+  probationMonths: 12,
+  noticePeriodMonths: 3,
+  notes: '',
+});
+
 export default function OnboardingPage() {
   const { pending: actionPending, run: runAction } = usePendingAction();
   const can = useCan();
   const canManage = can('recruitment.manage');
+  const canApprove = can('recruitment.approve');
 
   const [candidates, setCandidates] = useState<OnboardingCandidate[]>([]);
   const [metrics, setMetrics] = useState({
@@ -119,6 +154,9 @@ export default function OnboardingPage() {
   const [showLetterModal, setShowLetterModal] = useState(false);
   const [showChecklistModal, setShowChecklistModal] = useState(false);
   const [showCompleteModal, setShowCompleteModal] = useState(false);
+  const [reviewing, setReviewing] = useState<OnboardingCandidate | null>(null);
+  // The candidate the form edits; null while adding a new one.
+  const [editing, setEditing] = useState<OnboardingCandidate | null>(null);
 
   const [selectedCandidate, setSelectedCandidate] =
     useState<OnboardingCandidate | null>(null);
@@ -127,24 +165,7 @@ export default function OnboardingPage() {
   );
 
   // Forms
-  const [addForm, setAddForm] = useState(() => ({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phone: '',
-    departmentId: 1,
-    designationId: 1,
-    employmentType: 'PERMANENT',
-    qualification: '',
-    specialization: '',
-    experienceYears: 0,
-    expectedJoiningDate: new Date(Date.now() + 14 * 86400000)
-      .toISOString()
-      .slice(0, 10),
-    probationMonths: 12,
-    noticePeriodMonths: 3,
-    notes: '',
-  }));
+  const [addForm, setAddForm] = useState(() => emptyForm(1, 1));
 
   const [checklistForm, setChecklistForm] = useState({
     degreeCertificate: false,
@@ -158,7 +179,7 @@ export default function OnboardingPage() {
 
   const [completeForm, setCompleteForm] = useState({
     createLoginAccount: true,
-    temporaryPassword: 'Jcet@Welcome2026!',
+    temporaryPassword: '',
     joiningDate: new Date().toISOString().slice(0, 10),
   });
 
@@ -200,24 +221,55 @@ export default function OnboardingPage() {
       .then(([depts, desigs]) => {
         setDepartments(depts);
         setDesignations(desigs);
-        if (depts.length > 0)
-          setAddForm((prev) => ({ ...prev, departmentId: depts[0]!.id }));
-        if (desigs.length > 0)
-          setAddForm((prev) => ({ ...prev, designationId: desigs[0]!.id }));
       })
       .catch(() => {});
   }, []);
 
-  const handleCreateCandidate = async (e: React.FormEvent) => {
+  const openAddModal = () => {
+    setEditing(null);
+    setAddForm(emptyForm(departments[0]?.id ?? 1, designations[0]?.id ?? 1));
+    setActionError(null);
+    setShowAddModal(true);
+  };
+
+  const openEditModal = (candidate: OnboardingCandidate) => {
+    setEditing(candidate);
+    setAddForm({
+      firstName: candidate.firstName,
+      lastName: candidate.lastName,
+      email: candidate.email,
+      phone: candidate.phone,
+      departmentId: candidate.departmentId,
+      designationId: candidate.designationId,
+      employmentType: candidate.employmentType,
+      qualification: candidate.qualification,
+      specialization: candidate.specialization ?? '',
+      experienceYears: candidate.experienceYears,
+      expectedJoiningDate: candidate.expectedJoiningDate.slice(0, 10),
+      probationMonths: candidate.probationMonths,
+      noticePeriodMonths: candidate.noticePeriodMonths,
+      notes: candidate.notes ?? '',
+    });
+    setActionError(null);
+    setShowAddModal(true);
+  };
+
+  const handleSaveCandidate = async (e: React.FormEvent) => {
     e.preventDefault();
     setActionError(null);
     try {
-      await createCandidate(addForm);
+      const saved = editing
+        ? await updateCandidate(editing.id, addForm)
+        : await createCandidate(addForm);
       setShowAddModal(false);
-      setActionSuccess('Candidate added to onboarding pipeline successfully!');
+      setActionSuccess(
+        saved.data.approvalStatus === 'PENDING'
+          ? 'Saved. The HOD or Principal can now approve this hire.'
+          : 'Candidate details saved.',
+      );
       loadCandidates();
     } catch (err: unknown) {
-      setActionError((err as Error).message || 'Failed to add candidate.');
+      setActionError((err as Error).message || 'Failed to save candidate.');
     }
   };
 
@@ -299,7 +351,7 @@ export default function OnboardingPage() {
     setSelectedCandidate(candidate);
     setCompleteForm({
       createLoginAccount: true,
-      temporaryPassword: 'Jcet@Welcome2026!',
+      temporaryPassword: generatePassword(),
       joiningDate: candidate.expectedJoiningDate.slice(0, 10),
     });
     setShowCompleteModal(true);
@@ -312,7 +364,11 @@ export default function OnboardingPage() {
       const res = await completeOnboarding(selectedCandidate.id, completeForm);
       setShowCompleteModal(false);
       setActionSuccess(
-        `Onboarding complete! Allocated Employee Code: ${res.data.employee.employeeCode}. Faculty profile created!`,
+        `Onboarding complete. Employee code: ${res.data.employee.employeeCode}.${
+          completeForm.createLoginAccount
+            ? ` Temporary password: ${completeForm.temporaryPassword} (copy it now, it is not shown again).`
+            : ''
+        }`,
       );
       loadCandidates();
     } catch (err: unknown) {
@@ -383,7 +439,7 @@ ${institution.authorizedSignatory}
           description="Recruit pipeline, official appointment letters, document verification, and faculty code allocation."
           action={
             canManage ? (
-              <Button onClick={() => setShowAddModal(true)}>
+              <Button onClick={openAddModal}>
                 <UserPlus className="size-4" />
                 Add Selected Candidate
               </Button>
@@ -584,7 +640,12 @@ ${institution.authorizedSignatory}
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {candidates.map((c) => {
-                    const badge = STATUS_BADGES[c.status];
+                    const isOpen = !CLOSED_STATUSES.includes(c.status);
+                    const isApproved = c.approvalStatus === 'APPROVED';
+                    const badge =
+                      isOpen && c.approvalStatus !== 'APPROVED'
+                        ? APPROVAL_BADGES[c.approvalStatus]
+                        : STATUS_BADGES[c.status];
                     const checklist = c.documentsChecklist;
                     const verifiedCount = checklist
                       ? Object.values(checklist).filter(Boolean).length
@@ -605,6 +666,16 @@ ${institution.authorizedSignatory}
                           <div className="mt-0.5 inline-flex items-center gap-1 font-mono text-[10px] text-positive-ink">
                             <span>{c.appointmentRefNo}</span>
                           </div>
+                          {canApprove &&
+                            isOpen &&
+                            c.approvalStatus === 'PENDING' && (
+                              <Button
+                                className="mt-2 min-h-11"
+                                onClick={() => setReviewing(c)}
+                              >
+                                Review
+                              </Button>
+                            )}
                         </td>
 
                         <td className="px-4 py-3.5">
@@ -659,6 +730,11 @@ ${institution.authorizedSignatory}
                           >
                             {badge.label}
                           </span>
+                          {isOpen && c.approvalNote && (
+                            <p className="mt-1 max-w-48 text-xs text-muted-foreground">
+                              {c.approvalNote}
+                            </p>
+                          )}
                           {c.employee && (
                             <div className="mt-1 font-mono text-[11px] font-bold text-positive-ink">
                               {c.employee.employeeCode}
@@ -678,28 +754,43 @@ ${institution.authorizedSignatory}
 
                         <td className="px-4 py-3.5 text-right">
                           <div className="flex items-center justify-end gap-1.5">
-                            {/* View Letter */}
-                            <button
-                              onClick={() => handleViewLetter(c)}
-                              title="View / Print Appointment Letter"
-                              className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                            >
-                              <Eye className="h-4 w-4" />
-                            </button>
-
-                            {/* Issue letter */}
-                            {canManage && c.status === 'OFFER_PENDING' && (
-                              <button
-                                onClick={() => handleIssueLetter(c.id)}
-                                className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-2 py-1 text-xs font-medium text-white hover:bg-blue-700"
+                            {canManage && isOpen && (
+                              <Button
+                                variant="ghost"
+                                className="size-11"
+                                aria-label={`Edit ${c.firstName} ${c.lastName}`}
+                                onClick={() => openEditModal(c)}
                               >
-                                <Send className="h-3 w-3" />
-                                <span>Issue Letter</span>
+                                <Pencil className="size-4" />
+                              </Button>
+                            )}
+
+                            {/* View Letter */}
+                            {isApproved && (
+                              <button
+                                onClick={() => handleViewLetter(c)}
+                                title="View / Print Appointment Letter"
+                                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                              >
+                                <Eye className="h-4 w-4" />
                               </button>
                             )}
 
+                            {/* Issue letter */}
+                            {canManage &&
+                              isApproved &&
+                              c.status === 'OFFER_PENDING' && (
+                                <button
+                                  onClick={() => handleIssueLetter(c.id)}
+                                  className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-2 py-1 text-xs font-medium text-white hover:bg-blue-700"
+                                >
+                                  <Send className="h-3 w-3" />
+                                  <span>Issue Letter</span>
+                                </button>
+                              )}
+
                             {/* Complete Onboarding */}
-                            {canManage && c.status !== 'ONBOARDED' && (
+                            {canManage && isApproved && isOpen && (
                               <button
                                 onClick={() => openCompleteModal(c)}
                                 className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/90"
@@ -719,7 +810,23 @@ ${institution.authorizedSignatory}
           )}
         </div>
 
-        {/* Modal 1: Add Selected Candidate */}
+        {reviewing && (
+          <ApprovalDialog
+            candidate={reviewing}
+            onDismiss={() => {
+              setReviewing(null);
+              // Refresh in case the hire changed while the dialog was open.
+              void loadCandidates();
+            }}
+            onDecided={(message) => {
+              setReviewing(null);
+              setActionSuccess(message);
+              void loadCandidates();
+            }}
+          />
+        )}
+
+        {/* Modal 1: Add or Edit Candidate */}
         {showAddModal && (
           <WorkflowDialog
             error={actionError}
@@ -730,11 +837,12 @@ ${institution.authorizedSignatory}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
                 <DialogTitle className="text-lg font-bold">
-                  Add Selected Candidate to Pipeline
+                  {editing ? 'Edit Candidate' : 'Add Selected Candidate'}
                 </DialogTitle>
                 <p className="text-xs text-muted-foreground">
-                  Enter candidate credentials and appointment details to
-                  generate an appointment letter.
+                  {editing
+                    ? 'Changing the name, department, designation or employment type needs a new approval and withdraws any letter already issued.'
+                    : 'The HOD or Principal must approve before you can issue the appointment letter.'}
                 </p>
               </div>
               <button
@@ -750,7 +858,7 @@ ${institution.authorizedSignatory}
               aria-busy={actionPending}
               onSubmit={(event) => {
                 event.preventDefault();
-                void runAction(() => handleCreateCandidate(event));
+                void runAction(() => handleSaveCandidate(event));
               }}
               className="mt-4 space-y-4"
             >
