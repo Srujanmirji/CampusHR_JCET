@@ -12,6 +12,7 @@ export interface LeavePolicySnapshot {
   policyYear: string;
   employeeCategory: StaffCategoryType;
   annualEntitlement: number | null;
+  entitlementUnit: string;
   carryForwardAllowed: boolean;
   carryForwardLimit: number | null;
   lapseAtYearEnd: boolean;
@@ -72,6 +73,38 @@ export interface LeavePolicyRecord {
   effectiveTo: Date | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export function toPolicySnapshot(
+  policy: LeavePolicyRecord,
+): LeavePolicySnapshot {
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  return {
+    policyId: policy.id,
+    version: policy.version ?? 1,
+    code: policy.code,
+    name: policy.name,
+    policyYear: policy.policyYear,
+    employeeCategory: policy.employeeCategory,
+    annualEntitlement: policy.annualEntitlement,
+    entitlementUnit: policy.entitlementUnit,
+    carryForwardAllowed: policy.carryForwardAllowed,
+    carryForwardLimit: policy.carryForwardLimit,
+    lapseAtYearEnd: policy.lapseAtYearEnd,
+    halfDayAllowed: policy.halfDayAllowed,
+    minimumNoticeDays: policy.minimumNoticeDays,
+    maximumConsecutiveDays: policy.maximumConsecutiveDays,
+    attachmentRequired: policy.attachmentRequired,
+    attachmentRequiredAfterDays: policy.attachmentRequiredAfterDays,
+    attendanceStatus: policy.attendanceStatus,
+    affectsTimetable: policy.affectsTimetable,
+    requiresAcademicCoverage: policy.requiresAcademicCoverage,
+    requiresOperationalCoverage: policy.requiresOperationalCoverage,
+    reservePendingBalance: policy.reservePendingBalance,
+    approvalPolicyKey: policy.approvalPolicyKey,
+    effectiveFrom: iso(policy.effectiveFrom),
+    effectiveTo: policy.effectiveTo ? iso(policy.effectiveTo) : null,
+  };
 }
 
 export interface LeaveBalanceAdjustmentRecord {

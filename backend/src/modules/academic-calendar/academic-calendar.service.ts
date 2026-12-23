@@ -1266,9 +1266,15 @@ export function createAcademicCalendarService(
           continue;
         }
         const key = d.date.toISOString().split('T')[0]!;
+        const known = dayMap.get(key);
+        // As for a single date: the department's own entry, then the
+        // college-wide one.
         if (
-          !dayMap.has(key) ||
-          (context?.departmentId && d.departmentId === context.departmentId)
+          !known ||
+          (context?.departmentId && d.departmentId === context.departmentId) ||
+          (d.departmentId === null &&
+            known.departmentId !== null &&
+            known.departmentId !== context?.departmentId)
         ) {
           dayMap.set(key, d);
         }

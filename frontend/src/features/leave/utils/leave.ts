@@ -7,6 +7,12 @@ export const NEXT_YEAR = String(Number(THIS_YEAR) + 1);
 export const needsApprovedPolicy = (code: string) =>
   ['COMP_OFF', 'MATERNITY', 'PATERNITY'].includes(code);
 
+/** Maternity and paternity leave, whose details stay private. */
+export const isParentalLeave = (code: string) =>
+  code === 'MATERNITY' || code === 'PATERNITY';
+
+export const countsCalendarDays = (unit: unknown) => unit === 'CALENDAR_DAYS';
+
 const dateFormat = new Intl.DateTimeFormat('en-IN', {
   day: 'numeric',
   month: 'short',
@@ -293,12 +299,20 @@ export const LEAVE_ATTENDANCE_STATUS: Record<string, string> = {
 };
 
 /**
- * Working days the server will count (Monday–Saturday, excluding campus
- * holidays), for a preview while applying.
+ * Days the server will count, for a preview while applying: Monday–Saturday
+ * without campus holidays, or every date for leave in calendar days.
  */
-export function previewDays(start: string, end: string, halfDay: boolean) {
+export function previewDays(
+  start: string,
+  end: string,
+  halfDay: boolean,
+  everyDay = false,
+) {
   if (!start || !end || end < start) return 0;
   const first = new Date(`${start}T00:00:00Z`);
+  if (everyDay) {
+    return (Date.parse(`${end}T00:00:00Z`) - first.getTime()) / 86_400_000 + 1;
+  }
   if (halfDay) {
     return first.getUTCDay() === 0 || Boolean(holidayName(start)) ? 0 : 0.5;
   }

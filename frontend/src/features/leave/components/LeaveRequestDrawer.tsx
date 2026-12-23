@@ -38,10 +38,12 @@ import {
   type LeaveRequest,
 } from '../api/leave';
 import {
+  countsCalendarDays,
   formatDays,
   formatLeaveDate,
   getLeaveTheme,
   isMyTurn,
+  isParentalLeave,
   leaveDates,
 } from '../utils/leave';
 import { AffectedClasses } from './AffectedClasses';
@@ -252,7 +254,11 @@ function RequestDetails({
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground font-medium">Working days</dt>
+            <dt className="text-muted-foreground font-medium">
+              {countsCalendarDays(request.policySnapshot?.entitlementUnit)
+                ? 'Calendar days'
+                : 'Working days'}
+            </dt>
             <dd className="mt-0.5 font-semibold tabular-nums text-foreground">
               {formatDays(request.days)}
             </dd>
@@ -263,6 +269,16 @@ function RequestDetails({
               {request.reason || '—'}
             </dd>
           </div>
+          {isParentalLeave(code) && request.referenceNumber && (
+            <div className="col-span-2 border-t pt-2">
+              <dt className="text-muted-foreground font-medium">
+                Certificate reference number
+              </dt>
+              <dd className="mt-0.5 break-words font-mono font-medium text-foreground">
+                {request.referenceNumber}
+              </dd>
+            </div>
+          )}
         </dl>
       </section>
 

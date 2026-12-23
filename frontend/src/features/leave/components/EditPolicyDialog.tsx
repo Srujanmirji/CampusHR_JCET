@@ -28,7 +28,12 @@ import {
   saveLeavePolicy,
   type LeavePolicyDto,
 } from '../api/leave';
-import { needsApprovedPolicy, NEXT_YEAR } from '../utils/leave';
+import {
+  countsCalendarDays,
+  isParentalLeave,
+  needsApprovedPolicy,
+  NEXT_YEAR,
+} from '../utils/leave';
 import { LeaveTypeSelect } from './LeaveTypeSelect';
 
 export function EditPolicyDialog({
@@ -73,6 +78,12 @@ export function EditPolicyDialog({
   const [entitlement, setEntitlement] = useState(
     policy?.annualEntitlement?.toString() ?? '12',
   );
+  const [entitlementUnit, setEntitlementUnit] = useState(
+    policy?.entitlementUnit ?? 'DAYS',
+  );
+  const [minimumServiceDays, setMinimumServiceDays] = useState(
+    policy?.minimumServiceDays?.toString() ?? '',
+  );
   const [carryForwardAllowed, setCarryForwardAllowed] = useState(
     policy?.carryForwardAllowed ?? false,
   );
@@ -101,6 +112,9 @@ export function EditPolicyDialog({
   const [problem, setProblem] = useState('');
 
   const isCompOff = code === 'COMP_OFF';
+  const isParental = isParentalLeave(code);
+  const everyDay = countsCalendarDays(entitlementUnit);
+  const carriesForward = carryForwardAllowed && !isParental;
   const approvalFirst = needsApprovedPolicy(code);
   const canBeActive = !approvalFirst || approvalStatus === 'APPROVED';
   const noFixedQuota = asPerPolicy && !approvalFirst;
@@ -108,6 +122,7 @@ export function EditPolicyDialog({
   function changeCode(next: string) {
     setCode(next);
     setHalfDayAllowed(next === 'COMP_OFF');
+    setEntitlementUnit(isParentalLeave(next) ? 'CALENDAR_DAYS' : 'DAYS');
     setMaximumConsecutiveDays(needsApprovedPolicy(next) ? '' : '15');
     // The college decides maternity and paternity days, so suggest none.
     setEntitlement(
@@ -127,13 +142,17 @@ export function EditPolicyDialog({
           policyGroupId && policyGroupId !== 'ALL' ? policyGroupId : null,
         approvalStatus,
         annualEntitlement: noFixedQuota ? null : Number(entitlement),
-        carryForwardAllowed,
+        entitlementUnit,
+        carryForwardAllowed: carriesForward,
         carryForwardLimit:
-          carryForwardAllowed && carryForwardLimit.trim()
+          carriesForward && carryForwardLimit.trim()
             ? Number(carryForwardLimit)
             : null,
-        lapseAtYearEnd: !carryForwardAllowed,
-        halfDayAllowed,
+        lapseAtYearEnd: !carriesForward,
+        halfDayAllowed: halfDayAllowed && !everyDay,
+        minimumServiceDays: minimumServiceDays.trim()
+          ? Number(minimumServiceDays)
+          : null,
         minimumNoticeDays: Number(minimumNoticeDays),
         maximumConsecutiveDays: maximumConsecutiveDays.trim()
           ? Number(maximumConsecutiveDays)
@@ -176,7 +195,7 @@ export function EditPolicyDialog({
     const isNumber = (value: string) => /^\d+(\.\d+)?$/.test(value.trim());
     const invalid = [
       !noFixedQuota && !isNumber(entitlement) && 'days per calendar year',
-      carryForwardAllowed &&
+      carriesForward &&
         carryForwardLimit.trim() &&
         !isNumber(carryForwardLimit) &&
         'carry-forward limit',
@@ -184,6 +203,9 @@ export function EditPolicyDialog({
       maximumConsecutiveDays.trim() &&
         !isNumber(maximumConsecutiveDays) &&
         'maximum consecutive days',
+      minimumServiceDays.trim() &&
+        !/^\d+$/.test(minimumServiceDays.trim()) &&
+        'minimum service (a whole number)',
     ].filter(Boolean);
     if (invalid.length > 0) {
       setProblem(`Enter a number for: ${invalid.join(', ')}.`);
@@ -420,64 +442,108 @@ export function EditPolicyDialog({
                 under Balance Adjustments.
               </p>
             )}
-            {!noFixedQuota && !isCompOff && (
-              <Field>
-                <FieldLabel htmlFor="pol-quota">
-                  Days per calendar year
-                </FieldLabel>
-                <Input
-                  id="pol-quota"
-                  inputMode="decimal"
-                  value={entitlement}
-                  onChange={(e) => setEntitlement(e.target.value)}
-                />
-              </Field>
+            {!isCompOff && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {!noFixedQuota && (
+                  <Field>
+                    <FieldLabel htmlFor="pol-quota">
+                      Days per calendar year
+                    </FieldLabel>
+                    <Input
+                      id="pol-quota"
+                      inputMode="decimal"
+                      value={entitlement}
+                      onChange={(e) => setEntitlement(e.target.value)}
+                    />
+                  </Field>
+                )}
+                <Field>
+                  <FieldLabel htmlFor="pol-unit">Which days count</FieldLabel>
+                  <Select
+                    value={entitlementUnit}
+                    onValueChange={setEntitlementUnit}
+                  >
+                    <SelectTrigger id="pol-unit">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="DAYS">Working days only</SelectItem>
+                      <SelectItem value="CALENDAR_DAYS">
+                        Every calendar day
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
+            )}
+            {everyDay && (
+              <p className="text-muted-foreground">
+                Sundays and holidays count, and half days are not possible.
+                {isParental &&
+                  ' All days count in the year the leave starts, even if it continues into the next year.'}
+              </p>
             )}
           </div>
 
-          {/* Carry Forward */}
-          <div className="rounded-xl border bg-muted/30 p-3 flex flex-col gap-3">
-            <label className="flex items-center gap-2 cursor-pointer font-semibold text-foreground">
-              <Checkbox
-                checked={carryForwardAllowed}
-                onCheckedChange={(checked) =>
-                  setCarryForwardAllowed(checked === true)
-                }
+          {/* Carry Forward: never for maternity or paternity leave */}
+          {!isParental && (
+            <div className="rounded-xl border bg-muted/30 p-3 flex flex-col gap-3">
+              <label className="flex items-center gap-2 cursor-pointer font-semibold text-foreground">
+                <Checkbox
+                  checked={carryForwardAllowed}
+                  onCheckedChange={(checked) =>
+                    setCarryForwardAllowed(checked === true)
+                  }
+                />
+                Allow Carry Forward to Next Year
+              </label>
+              {carryForwardAllowed && (
+                <Field>
+                  <FieldLabel htmlFor="pol-carry">
+                    Maximum Carry Forward Days (Leave blank if Not Configured)
+                  </FieldLabel>
+                  <Input
+                    id="pol-carry"
+                    inputMode="numeric"
+                    value={carryForwardLimit}
+                    placeholder="Not Configured (Awaiting Approval)"
+                    onChange={(e) => setCarryForwardLimit(e.target.value)}
+                  />
+                </Field>
+              )}
+            </div>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field>
+              <FieldLabel htmlFor="pol-max">
+                Max Consecutive Days (Leave blank for no maximum)
+              </FieldLabel>
+              <Input
+                id="pol-max"
+                inputMode="numeric"
+                value={maximumConsecutiveDays}
+                onChange={(e) => setMaximumConsecutiveDays(e.target.value)}
               />
-              Allow Carry Forward to Next Year
-            </label>
-            {carryForwardAllowed && (
-              <Field>
-                <FieldLabel htmlFor="pol-carry">
-                  Maximum Carry Forward Days (Leave blank if Not Configured)
-                </FieldLabel>
-                <Input
-                  id="pol-carry"
-                  inputMode="numeric"
-                  value={carryForwardLimit}
-                  placeholder="Not Configured (Awaiting Approval)"
-                  onChange={(e) => setCarryForwardLimit(e.target.value)}
-                />
-              </Field>
-            )}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="pol-service">
+                Minimum Service in Days (Leave blank for none)
+              </FieldLabel>
+              <Input
+                id="pol-service"
+                inputMode="numeric"
+                value={minimumServiceDays}
+                onChange={(e) => setMinimumServiceDays(e.target.value)}
+              />
+            </Field>
           </div>
-
-          <Field>
-            <FieldLabel htmlFor="pol-max">
-              Max Consecutive Days (Leave blank for no maximum)
-            </FieldLabel>
-            <Input
-              id="pol-max"
-              inputMode="numeric"
-              value={maximumConsecutiveDays}
-              onChange={(e) => setMaximumConsecutiveDays(e.target.value)}
-            />
-          </Field>
 
           <div className="flex flex-col gap-2 rounded-xl border p-3">
             <label className="flex items-center gap-2 cursor-pointer font-medium">
               <Checkbox
-                checked={halfDayAllowed}
+                checked={halfDayAllowed && !everyDay}
+                disabled={everyDay}
                 onCheckedChange={(checked) =>
                   setHalfDayAllowed(checked === true)
                 }

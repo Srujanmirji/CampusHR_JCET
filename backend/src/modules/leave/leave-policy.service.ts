@@ -17,11 +17,15 @@ import type {
   LeaveBalanceAdjustmentRecord,
   LeavePolicyRecord,
   LeavePolicyRepository,
-  LeavePolicySnapshot,
   OnDutyDutyMappingRecord,
 } from './leave-policy.repository.js';
+import { policyBalance, type ComputedLeaveBalance } from './leave-balance.js';
 import type { LeaveRepository } from './leave.repository.js';
-import { needsApprovedPolicy, policyProblem } from './leave.rules.js';
+import {
+  needsApprovedPolicy,
+  policyProblem,
+  rangesOverlap,
+} from './leave.rules.js';
 
 const invalid = (message: string) =>
   new HttpError(400, 'VALIDATION_ERROR', message);
@@ -31,70 +35,6 @@ export const policyNotApproved = (message: string) =>
   new HttpError(409, 'POLICY_NOT_APPROVED', message);
 const notFound = (message = 'Resource not found') =>
   new HttpError(404, 'NOT_FOUND', message);
-
-export function toPolicySnapshot(
-  policy: LeavePolicyRecord,
-): LeavePolicySnapshot {
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  return {
-    policyId: policy.id,
-    version: policy.version ?? 1,
-    code: policy.code,
-    name: policy.name,
-    policyYear: policy.policyYear,
-    employeeCategory: policy.employeeCategory,
-    annualEntitlement: policy.annualEntitlement,
-    carryForwardAllowed: policy.carryForwardAllowed,
-    carryForwardLimit: policy.carryForwardLimit,
-    lapseAtYearEnd: policy.lapseAtYearEnd,
-    halfDayAllowed: policy.halfDayAllowed,
-    minimumNoticeDays: policy.minimumNoticeDays,
-    maximumConsecutiveDays: policy.maximumConsecutiveDays,
-    attachmentRequired: policy.attachmentRequired,
-    attachmentRequiredAfterDays: policy.attachmentRequiredAfterDays,
-    attendanceStatus: policy.attendanceStatus,
-    affectsTimetable: policy.affectsTimetable,
-    requiresAcademicCoverage: policy.requiresAcademicCoverage,
-    requiresOperationalCoverage: policy.requiresOperationalCoverage,
-    reservePendingBalance: policy.reservePendingBalance,
-    approvalPolicyKey: policy.approvalPolicyKey,
-    effectiveFrom: iso(policy.effectiveFrom),
-    effectiveTo: policy.effectiveTo ? iso(policy.effectiveTo) : null,
-  };
-}
-
-function rangesOverlap(
-  fromA: Date,
-  toA: Date | null,
-  fromB: Date,
-  toB: Date | null,
-): boolean {
-  const startA = fromA.getTime();
-  const endA = toA ? toA.getTime() : Number.POSITIVE_INFINITY;
-  const startB = fromB.getTime();
-  const endB = toB ? toB.getTime() : Number.POSITIVE_INFINITY;
-  return startA <= endB && startB <= endA;
-}
-
-export interface ComputedLeaveBalance {
-  leaveCode: string;
-  leaveName: string;
-  policyId: string;
-  policyYear: string;
-  employeeCategory: StaffCategoryType;
-  entitled: number | null;
-  carriedIn: number;
-  adjustments: number;
-  used: number;
-  pending: number;
-  remaining: number | null;
-  allowHalfDay: boolean;
-  attachmentRequired: boolean;
-  requiresAcademicCoverage: boolean;
-  requiresOperationalCoverage: boolean;
-  attendanceStatus: string;
-  isPolicyBased: boolean;
-}
 
 export interface LeavePolicyService {
   listPolicies(
@@ -162,15 +102,7 @@ export interface LeavePolicyService {
   getPolicyGroups(
     access: Access,
     category?: StaffCategoryType,
-  ): Promise<
-    Array<{
-      id: string;
-      name: string;
-      description: string | null;
-      employeeCategory: StaffCategoryType;
-      active: boolean;
-    }>
-  >;
+  ): ReturnType<LeavePolicyRepository['findPolicyGroups']>;
   getDutyMappings(access: Access): Promise<OnDutyDutyMappingRecord[]>;
   updateDutyMapping(
     access: Access,
@@ -187,6 +119,34 @@ export const DEFAULT_DUTY_MAPPINGS: Record<string, 'ODE' | 'OOD'> = {
   BOS_BOE_MEETING: 'OOD',
   OFFICIAL_COLLEGE_DUTY: 'OOD',
 };
+
+/** Saved as sent when a policy is edited. */
+const EDITABLE_FIELDS = [
+  'name',
+  'description',
+  'policyGroupId',
+  'approvalStatus',
+  'annualEntitlement',
+  'entitlementUnit',
+  'carryForwardAllowed',
+  'carryForwardLimit',
+  'carryForwardExpiryMonths',
+  'lapseAtYearEnd',
+  'halfDayAllowed',
+  'minimumNoticeDays',
+  'maximumConsecutiveDays',
+  'minimumServiceDays',
+  'attachmentRequired',
+  'attachmentRequiredAfterDays',
+  'reasonRequired',
+  'attendanceStatus',
+  'affectsTimetable',
+  'requiresAcademicCoverage',
+  'requiresOperationalCoverage',
+  'reservePendingBalance',
+  'approvalPolicyKey',
+  'active',
+] as const satisfies readonly (keyof UpdateLeavePolicyInput)[];
 
 // A scoped login missing the department or employee that scopes it sees nothing.
 const hasNoScope = (access: Access) =>
@@ -526,54 +486,11 @@ export function createLeavePolicyService(
             existing.code,
           );
         }
-        if (input.name !== undefined) updateData.name = input.name;
-        if (input.description !== undefined)
-          updateData.description = input.description;
-        if (input.policyGroupId !== undefined)
-          updateData.policyGroupId = input.policyGroupId;
-        if (input.approvalStatus !== undefined)
-          updateData.approvalStatus = input.approvalStatus;
-        if (input.annualEntitlement !== undefined)
-          updateData.annualEntitlement = input.annualEntitlement;
-        if (input.entitlementUnit !== undefined)
-          updateData.entitlementUnit = input.entitlementUnit;
-        if (input.carryForwardAllowed !== undefined)
-          updateData.carryForwardAllowed = input.carryForwardAllowed;
-        if (input.carryForwardLimit !== undefined)
-          updateData.carryForwardLimit = input.carryForwardLimit;
-        if (input.carryForwardExpiryMonths !== undefined)
-          updateData.carryForwardExpiryMonths = input.carryForwardExpiryMonths;
-        if (input.lapseAtYearEnd !== undefined)
-          updateData.lapseAtYearEnd = input.lapseAtYearEnd;
-        if (input.halfDayAllowed !== undefined)
-          updateData.halfDayAllowed = input.halfDayAllowed;
-        if (input.minimumNoticeDays !== undefined)
-          updateData.minimumNoticeDays = input.minimumNoticeDays;
-        if (input.maximumConsecutiveDays !== undefined)
-          updateData.maximumConsecutiveDays = input.maximumConsecutiveDays;
-        if (input.minimumServiceDays !== undefined)
-          updateData.minimumServiceDays = input.minimumServiceDays;
-        if (input.attachmentRequired !== undefined)
-          updateData.attachmentRequired = input.attachmentRequired;
-        if (input.attachmentRequiredAfterDays !== undefined)
-          updateData.attachmentRequiredAfterDays =
-            input.attachmentRequiredAfterDays;
-        if (input.reasonRequired !== undefined)
-          updateData.reasonRequired = input.reasonRequired;
-        if (input.attendanceStatus !== undefined)
-          updateData.attendanceStatus = input.attendanceStatus;
-        if (input.affectsTimetable !== undefined)
-          updateData.affectsTimetable = input.affectsTimetable;
-        if (input.requiresAcademicCoverage !== undefined)
-          updateData.requiresAcademicCoverage = input.requiresAcademicCoverage;
-        if (input.requiresOperationalCoverage !== undefined)
-          updateData.requiresOperationalCoverage =
-            input.requiresOperationalCoverage;
-        if (input.reservePendingBalance !== undefined)
-          updateData.reservePendingBalance = input.reservePendingBalance;
-        if (input.approvalPolicyKey !== undefined)
-          updateData.approvalPolicyKey = input.approvalPolicyKey;
-        if (input.active !== undefined) updateData.active = input.active;
+        for (const field of EDITABLE_FIELDS) {
+          if (input[field] !== undefined) {
+            Object.assign(updateData, { [field]: input[field] });
+          }
+        }
         if (input.effectiveFrom) updateData.effectiveFrom = nextFrom;
         if (input.effectiveTo !== undefined) updateData.effectiveTo = nextTo;
 
@@ -642,23 +559,6 @@ export function createLeavePolicyService(
       // Fetch taken records for employee
       const taken = await leaveRepo.taken(employee.id);
 
-      // Calculate approved and pending days in this year for this leave type or code
-      let used = 0;
-      let pending = 0;
-      for (const t of taken) {
-        const tYear = t.startDate.getUTCFullYear();
-        const matchesType = policy.leaveTypeId
-          ? t.leaveTypeId === policy.leaveTypeId
-          : false;
-        if (tYear === numYear && matchesType) {
-          if (t.status === 'APPROVED') {
-            used += t.days;
-          } else if (t.status === 'PENDING') {
-            pending += t.days;
-          }
-        }
-      }
-
       // Fetch balance adjustments for employee in this year and leaveCode
       const adjustmentsList = await policyRepo.findAdjustments({
         employeeId: employee.id,
@@ -666,98 +566,13 @@ export function createLeavePolicyService(
         leaveCode: policy.code,
       });
 
-      // Check if an authoritative annual rollover carry-forward entry exists for this year
-      const rolloverCarryAdj = adjustmentsList.find(
-        (adj) =>
-          adj.adjustmentType === 'CARRY_FORWARD_CORRECTION' &&
-          (adj.rolloverFromYear !== null ||
-            adj.reason.startsWith('[ANNUAL_ROLLOVER_')),
+      return policyBalance(
+        policy,
+        employee.joiningDate,
+        numYear,
+        taken,
+        adjustmentsList,
       );
-
-      // Calculate carriedIn from previous years if carryForwardAllowed
-      let carriedIn = 0;
-      if (rolloverCarryAdj) {
-        carriedIn = rolloverCarryAdj.days;
-      } else if (
-        policy.carryForwardAllowed &&
-        policy.annualEntitlement !== null
-      ) {
-        const joiningYear = employee.joiningDate.getUTCFullYear();
-        const maxCarry = policy.carryForwardLimit;
-        for (let y = joiningYear; y < numYear; y++) {
-          let prevUsed = 0;
-          for (const t of taken) {
-            if (
-              t.startDate.getUTCFullYear() === y &&
-              t.status === 'APPROVED' &&
-              t.leaveTypeId === policy.leaveTypeId
-            ) {
-              prevUsed += t.days;
-            }
-          }
-          const left = policy.annualEntitlement + carriedIn - prevUsed;
-          carriedIn =
-            maxCarry !== null
-              ? Math.min(maxCarry, Math.max(0, left))
-              : Math.max(0, left);
-        }
-      }
-
-      let adjustments = 0;
-      for (const adj of adjustmentsList) {
-        const isRolloverEntry =
-          adj.rolloverFromYear !== null && adj.rolloverFromYear !== undefined
-            ? true
-            : adj.reason.startsWith('[ANNUAL_ROLLOVER_');
-        if (isRolloverEntry) {
-          // Rollover CARRY_FORWARD_CORRECTION is already accounted for in `carriedIn`;
-          // Rollover LAPSE is an audit record of the prior year's uncarried surplus.
-          continue;
-        }
-        if (
-          adj.adjustmentType === 'CREDIT' ||
-          adj.adjustmentType === 'OPENING_CORRECTION'
-        ) {
-          adjustments += adj.days;
-        } else if (
-          adj.adjustmentType === 'DEBIT' ||
-          adj.adjustmentType === 'LAPSE'
-        ) {
-          adjustments -= adj.days;
-        } else if (adj.adjustmentType === 'CARRY_FORWARD_CORRECTION') {
-          adjustments += adj.days;
-        }
-      }
-
-      const isPolicyBased = policy.annualEntitlement === null;
-      let entitled: number | null = null;
-      let remaining: number | null = null;
-
-      if (!isPolicyBased && policy.annualEntitlement !== null) {
-        entitled = policy.annualEntitlement + carriedIn + adjustments;
-        const reservedPending = policy.reservePendingBalance ? pending : 0;
-        remaining = entitled - used - reservedPending;
-      }
-
-      return {
-        leaveCode: policy.code,
-        leaveName: policy.name,
-        policyId: policy.id,
-        policyYear: policy.policyYear,
-        employeeCategory: policy.employeeCategory,
-        entitled,
-        carriedIn,
-        adjustments,
-        used,
-        pending,
-        remaining,
-        allowHalfDay: policy.halfDayAllowed,
-        attachmentRequired: policy.attachmentRequired,
-        requiresAcademicCoverage: policy.requiresAcademicCoverage,
-        requiresOperationalCoverage: policy.requiresOperationalCoverage,
-        attendanceStatus: policy.attendanceStatus,
-        isPolicyBased,
-      };
     },
 
     async calculateAllBalances(
@@ -840,19 +655,7 @@ export function createLeavePolicyService(
       );
     },
 
-    async executeRolloverLedger(
-      access: Access,
-      fromYear: number,
-      toYear: number,
-      entries: Array<{
-        employeeId: string;
-        leaveCode: string;
-        policyYear: string;
-        adjustmentType: 'CARRY_FORWARD_CORRECTION' | 'LAPSE';
-        days: number;
-        reason: string;
-      }>,
-    ) {
+    async executeRolloverLedger(access, fromYear, toYear, entries) {
       assertManage(access);
       const lockKey = `${fromYear}_${toYear}`;
       if (inFlightRollovers.has(lockKey)) {

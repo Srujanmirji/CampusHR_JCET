@@ -87,14 +87,7 @@ export const leaveApplySchema = z
   .refine((input) => !input.halfDay || input.startDate === input.endDate, {
     message: 'A half day covers one date only.',
     path: ['halfDay'],
-  })
-  .refine(
-    (input) => input.startDate.slice(0, 4) === input.endDate.slice(0, 4),
-    {
-      message: 'Leave across 31 December: apply separately for each year.',
-      path: ['endDate'],
-    },
-  );
+  });
 export type LeaveApplyInput = z.infer<typeof leaveApplySchema>;
 
 export const leaveListSchema = z.object({

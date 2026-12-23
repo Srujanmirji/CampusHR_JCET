@@ -85,16 +85,17 @@ export function createSubstitutionService(
     periodStarts: Map<number, string>,
   ) {
     const dates = leaveDates(leave.startDate, leave.endDate);
-    const workingDates = calendarService
-      ? (
-          await Promise.all(
-            dates.map(async (d) => {
-              const working = await calendarService.isWorkingDay(d);
-              return working ? d : null;
-            }),
+    const working =
+      calendarService &&
+      new Set(
+        (
+          await calendarService.getWorkingDatesBetween(
+            leave.startDate,
+            leave.endDate,
           )
-        ).filter((d): d is string => d !== null)
-      : dates;
+        ).map(isoDate),
+      );
+    const workingDates = working ? dates.filter((d) => working.has(d)) : dates;
 
     return workingDates.flatMap((date) =>
       classes
