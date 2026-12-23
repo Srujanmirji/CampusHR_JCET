@@ -46,3 +46,12 @@
 - [x] Helpdesk
 - [x] NAAC/NBA reports
 - [ ] AI assistant
+
+## Phase 7 — Staff records (built, not deployed)
+
+- [x] Private personal details, service history and HR reminders
+- [x] Exit with no-dues, handover list and letters
+- [x] Compensatory off, maternity and paternity leave types
+- [x] Training records and yearly appraisal
+- [x] AISHE teacher worksheet
+- [ ] [Before you deploy](../deploy/PRODUCTION_RUNBOOK.md#before-you-deploy-staff-records-release)

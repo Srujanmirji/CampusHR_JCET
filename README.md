@@ -8,11 +8,14 @@ from its approved interface toward a production system.
 
 | Part | State |
 | --- | --- |
-| Web app (`frontend/`) | API-backed employee directory (with CSV bulk import), attendance & biometric PINs, leave & policy engine, on-duty, academic calendar, timetable, VTU workload, smart substitution & mutual swaps, exam duty, circulars, work delegation, onboarding, helpdesk, audit logs, NAAC/NBA accreditation & reporting, and persisted institutional settings. |
-| API (`backend/`) | Express serverless API enforcing scoped RBAC over PostgreSQL on Railway, with Resend email delivery, eSSL ADMS `/iclock` biometric push ingestion, and a daily maintenance cron. |
+| Web app (`frontend/`) | API-backed employee directory (with CSV bulk import), attendance & biometric PINs, leave & policy engine, on-duty, academic calendar, timetable, VTU workload, smart substitution & mutual swaps, exam duty, circulars, work delegation, onboarding, private personal details, service history, exits, training records, yearly appraisals, helpdesk, audit logs, NAAC/NBA accreditation & reporting, AISHE teacher worksheet, and persisted institutional settings. |
+| API (`backend/`) | Express serverless API enforcing scoped RBAC over PostgreSQL on Railway, with Resend email delivery, eSSL ADMS `/iclock` biometric push ingestion, and a daily cron (clean-up, yearly leave-policy copy and HR reminders). |
 | Mobile app (`mobile/`) | Expo Android client for Faculty, Non-Teaching Staff, HOD, and Principal workflows with secure native sessions, 30s live notification polling, and minimum-version update checks. |
 
 Payroll is out of scope and is not part of this product.
+
+**Before deploying the staff records release**, read the short list in
+[deploy/PRODUCTION_RUNBOOK.md](deploy/PRODUCTION_RUNBOOK.md#before-you-deploy-staff-records-release).
 
 ## Product surfaces
 

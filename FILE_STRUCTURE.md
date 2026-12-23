@@ -27,7 +27,7 @@ CampusHR_JCET/
 │       ├── components/     ui/ (shadcn), layout/, shared/
 │       ├── features/       auth, dashboard, employees, departments, attendance, leave,
 │       │                   timetable, workload, substitution, reports,
-│       │                   notifications, settings, documents (empty)
+│       │                   notifications, settings, exits, training, appraisals
 │       ├── services/       API client (token, refresh, errors)
 │       ├── data/mock/      Sample data used until the API is connected
 │       ├── lib/            Substitution ranking, motion, utilities
@@ -44,8 +44,8 @@ CampusHR_JCET/
 │   │   ├── common/         HttpError, audit log writer, input validation
 │   │   ├── database/       schema.prisma, migrations/, prisma.ts, seed.ts,
 │   │   │                   reference-data.ts (roles, departments, designations)
-│   │   ├── modules/        auth/, employees/, departments/ (routes, controller,
-│   │   │                   service, repository, schema)
+│   │   ├── modules/        One folder per module, e.g. employees/, leave/, exits/,
+│   │   │                   appraisals/ (routes, service, repository, schema)
 │   │   └── jobs/ events/ sockets/   Reserved
 │   └── test/               Unit and API tests; db/ = PostgreSQL tests (test:db)
 │

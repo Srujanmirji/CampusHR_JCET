@@ -13,6 +13,10 @@
 ## Employees
 
 - /employees (add, edit and profile open as panels on this page)
+- /onboarding
+- /training (own FDPs, workshops and courses)
+- /appraisals
+- /exits
 
 ## Departments
 
@@ -21,40 +25,38 @@
 ## Attendance
 
 - /attendance
-- /attendance/reports
-- /attendance/corrections
+- /on-duty
 
 ## Leave
 
-- /leave
-- /leave/requests
-- /leave/calendar
-- /leave/types
+- /leave (requests, calendar and policies are tabs on this page)
 
 ## Timetable
 
+- /academic-calendar
 - /timetable
-- /timetable/faculty/:id
-- /timetable/department/:id
+- /exam-duty
 
 ## Workload
 
 - /workload
-- /workload/faculty/:id
+- /work-assignments
 
 ## Substitution
 
 - /substitution
-- /substitution/:id
 
-## Documents
+## Communication
 
-- /documents
-- /documents/verification
+- /circulars
+- /notifications
+- /helpdesk
 
 ## Reports
 
 - /reports
+- /accreditation (includes the AISHE worksheet, for HR Admin and Super Admin)
+- /audit-logs
 
 ## Settings
 

@@ -2,14 +2,14 @@
 
 ## In Scope
 
-- Employee lifecycle
+- Employee lifecycle, including service history and exit
+- Training records and yearly appraisal
 - Department hierarchy
 - Attendance
 - Leave
 - Timetable
 - Faculty workload
 - Smart substitute recommendation
-- Documents
 - Notifications
 - Reports
 - Mobile faculty portal via the native Android app and the iPhone PWA
@@ -20,7 +20,9 @@
 - Full student ERP
 - Student admissions
 - Fee collection
-- Payroll and salary processing
+- Payroll, PF and salary processing
+- Storing Aadhaar or PAN
+- File uploads
 - LMS
 - Examination result management
 - Hostel management

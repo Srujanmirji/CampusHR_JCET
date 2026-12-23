@@ -131,7 +131,8 @@ npx expo export --platform android
 - The web app's main bundle is 689 KB (201 KB gzipped); pages load as separate
   chunks.
 - Physical Android acceptance is tracked in [MB-010](tasks/MOBILE_TASKS.md#mb-010-android-release).
-- Auth follow-up: expired `refresh_sessions` rows need a periodic purge job.
+- Expired `refresh_sessions` rows are purged by the daily job, which needs
+  `CRON_SECRET`.
 
 ## Deployment (Vercel + Railway PostgreSQL)
 
@@ -153,6 +154,7 @@ Project environment variables (Production):
 | `JWT_ACCESS_SECRET` | a random value of at least 32 characters                                                |
 | `CORS_ORIGIN`       | the production URL, e.g. `https://campushr.vercel.app`                                  |
 | `VITE_API_URL`      | `/api/v1` (read when the web app is built)                                              |
+| `CRON_SECRET`       | a random value of at least 16 characters; the daily job does nothing without it         |
 
 `NODE_ENV` is set by Vercel. Add `RESEND_API_KEY`, `RESEND_FROM`,
 `BIOMETRIC_SYNC_SECRET` and `ESSL_ALLOWED_SNS` as in `backend/.env.example`.

@@ -16,4 +16,7 @@
 - Employee changes
 - Leave approvals
 - Permission changes
-- Document verification
+- Leave balance adjustments
+- Personal details: each view of someone else's, each change and import (field names only)
+- AISHE downloads
+- Exits and appraisals (never the reason, notes or marks)

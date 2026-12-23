@@ -4,6 +4,49 @@ This runbook documents the production architecture, deployment gates, backup/res
 
 ---
 
+## Before you deploy (staff records release)
+
+This release adds personal details, service history, exits, new leave types, training and appraisals.
+
+- [ ] **Back up the database** and check that the backup restores (section 4). The deploy briefly locks the staff and user tables, so choose a quiet time.
+- [ ] **Set `CRON_SECRET` in Vercel (Production).** Without it HR gets no reminders and leave policies are not copied to the next year.
+- [ ] **Deploy before 1 January 2027** if the 2027 leave policies are not live yet. They were merged earlier (PR #46). Without them, JCET's leave rules and limits do not apply to leave in 2027.
+- [ ] **Deploy the database and the code together.** A normal production deploy from `main` does this. Do not run the migrations early: service history starts on the day they run.
+- [ ] **Approve the new permission rows** in `product/USER_ROLES.md` before deploying, because the migrations grant them. They are the Exits and Appraisals rows, and access for the Principal and HODs to their own record. Then check that the live role grants match that file.
+
+After deploying:
+
+- [ ] **Do not finalise any appraisal** until JCET confirms its form and maximum marks. A final appraisal cannot be changed.
+- [ ] **Keep the policies for compensatory off, maternity and paternity leave unapproved** until JCET confirms the rules.
+- [ ] **Check the AISHE column names and option wording** on the live portal before using the worksheet.
+- [ ] Check that at least one active HR Admin login exists and in-app notices are on. Otherwise reminders wait.
+- [ ] Check the live leave policies:
+  - the 2027 policies are complete. The daily job copies nothing into a year that already has any policy;
+  - each policy has a leave type, or its used days are not counted;
+  - any minimum service value is right, because it is now enforced;
+  - Earned Leave has a carry-forward limit. Without one, balances carry everything forward but the year-end rollover carries nothing;
+  - no older maternity, paternity or compensatory off type exists under another code.
+- [ ] Check that an academic year exists, or nobody can start an appraisal.
+
+If you must go back, see the rollback steps in section 4.
+
+### Questions still open for the college
+
+1. What are the rules for maternity, paternity and compensatory off: days, minimum service, and how long a credit lasts?
+2. What are the appraisal form and maximum marks? Does JCET follow AICTE promotion rules or its own?
+3. Is one approval, by the HOD or the Principal, enough for a resignation, retirement, contract end or death? A termination needs the Principal.
+4. Are the six no-dues sections right: department, library, laboratory, IT, accounts and HR office?
+5. May someone leave before their notice period ends? CampusHR allows it and shows the approver the shortfall.
+6. Are the reminder times right: 30 days for probation, 60 for contracts, 180 for retirement?
+7. Is it right that only HR Admin, Super Admin and the person see category, date of birth and emergency contacts?
+8. Should an approved leave policy stay approved when it is copied to the next year? It does today.
+9. Is it right that the reason for medical leave stays visible to approvers, HR and the Principal, as before? Only maternity and paternity reasons are hidden.
+10. May HR still archive an ordinary staff member without an exit? CampusHR only advises against it.
+11. Is it right that the Principal's own appraisal stays on paper?
+12. May HR edit an HOD's or the Principal's employee record? They can today, but cannot archive them or change their logins.
+
+---
+
 ## 1. Branch Protection & CI Release Gate (`OPS-03`)
 
 `.github/workflows/quality.yml` runs the `verify` job on every pull request and push to `main`:
@@ -53,7 +96,7 @@ Set Node.js Version to **`24.x`** in **Vercel → Settings → General**, align 
 | `JWT_ACCESS_SECRET` | Yes | Random 32+ character secret signing short-lived access JWTs |
 | `CORS_ORIGIN` | Yes | Exact production HTTPS origin (e.g., `https://campushr-jcet.vercel.app` or `https://hr.jcethbl.edu.in`) |
 | `VITE_API_URL` | Yes | `/api/v1` (same-origin path for `SameSite=Strict` refresh cookies) |
-| `CRON_SECRET` | Recommended | 16+ char secret authorizing Vercel's daily `GET /api/v1/cron/cleanup` job (`0 21 * * *` UTC / `02:30 IST`) |
+| `CRON_SECRET` | Yes | 16+ char secret authorizing Vercel's daily `GET /api/v1/cron/cleanup` job (`0 21 * * *` UTC / `02:30 IST`). Without it the job answers `503`: no HR reminders, no yearly leave-policy copy, no clean-up |
 | `RESEND_API_KEY` | Recommended | Live Resend API key for password reset OTPs and notification emails |
 | `RESEND_FROM` | Recommended | Verified JCET sender (e.g., `CampusHR JCET <noreply@jcethbl.edu.in>`) |
 | `PASSWORD_RESET_ENABLED` | Optional | Set `true` once `RESEND_API_KEY` and DNS-verified `RESEND_FROM` are active |
