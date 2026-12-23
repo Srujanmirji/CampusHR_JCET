@@ -283,4 +283,74 @@ describe('substitution (PostgreSQL)', () => {
       0,
     );
   });
+
+  test('a long leave skips Sundays and holidays, college-wide entries first', async () => {
+    // 2034-06-05 is a Monday.
+    const year = await t.prisma.academicYear.create({
+      data: {
+        name: 'SB 2034',
+        startDate: new Date('2034-06-01Z'),
+        endDate: new Date('2035-05-31Z'),
+      },
+    });
+    const entry = (
+      date: string,
+      dayType: 'PUBLIC_HOLIDAY' | 'WORKING_DAY' | 'SPECIAL_WORKING_DAY',
+      departmentId: number | null = null,
+    ) =>
+      t.prisma.calendarDay.create({
+        data: {
+          date: new Date(`${date}T00:00:00Z`),
+          academicYearId: year.id,
+          dayType,
+          isWorkingDay: dayType !== 'PUBLIC_HOLIDAY',
+          departmentId,
+        },
+      });
+    const cse = await t.department('CSE');
+    await entry('2034-06-05', 'PUBLIC_HOLIDAY');
+    // The college-wide entry decides when a department has its own as well.
+    await entry('2034-06-06', 'PUBLIC_HOLIDAY', cse);
+    await entry('2034-06-06', 'WORKING_DAY');
+    await entry('2034-06-11', 'SPECIAL_WORKING_DAY'); // a Sunday
+    const type = await t.prisma.leaveType.findUniqueOrThrow({
+      where: { code: 'SBL' },
+    });
+    const leave = await t.prisma.leaveRequest.create({
+      data: {
+        employeeId: asha.id,
+        departmentId: cse,
+        leaveTypeId: type.id,
+        startDate: new Date('2034-06-05Z'),
+        endDate: new Date('2034-06-20Z'),
+        days: 13,
+        reason: 'Test',
+        status: 'APPROVED',
+        approverRoles: ['HOD', 'HR Admin'],
+      },
+    });
+    try {
+      const detail = await t.request(
+        'GET',
+        `/substitution/leave/${leave.id}`,
+        hod.token,
+      );
+      // Asha teaches twice on Mondays and once on Tuesdays.
+      assert.deepEqual(
+        detail.data.classes.map((c: { date: string }) => c.date),
+        [
+          '2034-06-06',
+          '2034-06-12',
+          '2034-06-12',
+          '2034-06-13',
+          '2034-06-19',
+          '2034-06-19',
+          '2034-06-20',
+        ],
+      );
+    } finally {
+      await t.prisma.leaveRequest.delete({ where: { id: leave.id } });
+      await t.prisma.academicYear.delete({ where: { id: year.id } });
+    }
+  });
 });

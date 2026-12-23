@@ -280,6 +280,72 @@ test('Smart Substitution: detects Exam Duty & On-Duty conflicts with clear reaso
   );
 });
 
+test('Substitution loads the calendar once for a whole leave', async () => {
+  const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+  const lookups: string[] = [];
+  const service = createSubstitutionService(
+    {
+      periodStarts: async () => new Map(),
+      classesOf: async () => [
+        {
+          id: 'tt-1',
+          facultyId: 'f-1',
+          departmentId: 1,
+          department: { id: 1, code: 'CSE', name: 'Computer Science' },
+          semester: 5,
+          section: 'A',
+          subjectId: 101,
+          subject: { id: 101, code: 'CS501', name: 'DBMS', kind: 'THEORY' },
+          room: { id: 10, name: 'LH-1', kind: 'CLASSROOM' },
+          faculty: {
+            id: 'f-1',
+            employeeCode: 'F-1',
+            firstName: 'A',
+            lastName: 'R',
+          },
+          day: 'MON',
+          startPeriod: 1,
+          endPeriod: 1,
+        },
+      ],
+      findApprovedLeave: async () => ({
+        id: 'leave-1',
+        employeeId: 'f-1',
+        startDate: day('2026-11-02'),
+        endDate: day('2027-04-30'),
+        halfDay: null,
+        days: 180,
+        employee: {
+          id: 'f-1',
+          employeeCode: 'F-1',
+          firstName: 'A',
+          lastName: 'R',
+        },
+        department: { id: 1, code: 'CSE', name: 'Computer Science' },
+        leaveType: { id: 1, code: 'MATERNITY', name: 'Maternity Leave' },
+      }),
+      coverage: async () => [],
+    } as unknown as SubstitutionRepository,
+    {} as Notifier,
+    {
+      async getWorkingDatesBetween(from: Date, to: Date) {
+        lookups.push(`${from.toISOString()} ${to.toISOString()}`);
+        // Sunday the 8th is a special working day; Monday the 9th a holiday.
+        return ['2026-11-02', '2026-11-08', '2026-11-16'].map(day);
+      },
+    } as unknown as AcademicCalendarService,
+  );
+  const { classes } = await service.classes(
+    { userId: 'hod-1', scope: 'department', employeeId: null, departmentId: 1 },
+    'leave-1',
+  );
+  assert.deepEqual(
+    classes.map(({ date }) => date),
+    ['2026-11-02', '2026-11-16'],
+  );
+  assert.equal(lookups.length, 1);
+});
+
 test('Attendance Regularisation: prevents duplicate requests and conflicting leave', async () => {
   const repo = createMemoryAttendanceRepository();
   const service = createAttendanceService(repo);

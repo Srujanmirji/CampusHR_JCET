@@ -12,6 +12,7 @@ export interface LeavePolicySnapshot {
   policyYear: string;
   employeeCategory: StaffCategoryType;
   annualEntitlement: number | null;
+  entitlementUnit: string;
   carryForwardAllowed: boolean;
   carryForwardLimit: number | null;
   lapseAtYearEnd: boolean;
@@ -72,6 +73,38 @@ export interface LeavePolicyRecord {
   effectiveTo: Date | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export function toPolicySnapshot(
+  policy: LeavePolicyRecord,
+): LeavePolicySnapshot {
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  return {
+    policyId: policy.id,
+    version: policy.version ?? 1,
+    code: policy.code,
+    name: policy.name,
+    policyYear: policy.policyYear,
+    employeeCategory: policy.employeeCategory,
+    annualEntitlement: policy.annualEntitlement,
+    entitlementUnit: policy.entitlementUnit,
+    carryForwardAllowed: policy.carryForwardAllowed,
+    carryForwardLimit: policy.carryForwardLimit,
+    lapseAtYearEnd: policy.lapseAtYearEnd,
+    halfDayAllowed: policy.halfDayAllowed,
+    minimumNoticeDays: policy.minimumNoticeDays,
+    maximumConsecutiveDays: policy.maximumConsecutiveDays,
+    attachmentRequired: policy.attachmentRequired,
+    attachmentRequiredAfterDays: policy.attachmentRequiredAfterDays,
+    attendanceStatus: policy.attendanceStatus,
+    affectsTimetable: policy.affectsTimetable,
+    requiresAcademicCoverage: policy.requiresAcademicCoverage,
+    requiresOperationalCoverage: policy.requiresOperationalCoverage,
+    reservePendingBalance: policy.reservePendingBalance,
+    approvalPolicyKey: policy.approvalPolicyKey,
+    effectiveFrom: iso(policy.effectiveFrom),
+    effectiveTo: policy.effectiveTo ? iso(policy.effectiveTo) : null,
+  };
 }
 
 export interface LeaveBalanceAdjustmentRecord {
@@ -170,8 +203,10 @@ export interface LeavePolicyRepository {
   findActiveEmployees(
     departmentId?: number,
   ): Promise<EmployeeWithCategoryRecord[]>;
+  /** Saves the adjustment and its audit row together. */
   createAdjustment(
     data: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput,
+    ip?: string,
   ): Promise<LeaveBalanceAdjustmentRecord>;
   executeRolloverAdjustments?(
     fromYear: number,
@@ -445,21 +480,36 @@ export function createLeavePolicyRepository(
 
     async createAdjustment(
       data: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput,
+      ip?: string,
     ) {
-      return (await prisma.leaveBalanceAdjustment.create({
-        data,
-        include: {
-          employee: {
-            select: {
-              id: true,
-              employeeCode: true,
-              firstName: true,
-              lastName: true,
+      return prisma.$transaction(async (tx) => {
+        const created = await tx.leaveBalanceAdjustment.create({
+          data,
+          include: {
+            employee: {
+              select: {
+                id: true,
+                employeeCode: true,
+                firstName: true,
+                lastName: true,
+              },
             },
+            actorUser: { select: { id: true, email: true } },
           },
-          actorUser: { select: { id: true, email: true } },
-        },
-      })) as unknown as LeaveBalanceAdjustmentRecord;
+        });
+        const { employee, actorUser, ...after } = created;
+        void employee;
+        void actorUser;
+        await writeAudit(tx, {
+          actorUserId: data.actorUserId,
+          action: 'leave_adjustment.create',
+          resource: 'leave_adjustment',
+          resourceId: created.id,
+          after,
+          ip,
+        });
+        return created as unknown as LeaveBalanceAdjustmentRecord;
+      });
     },
 
     async executeRolloverAdjustments(

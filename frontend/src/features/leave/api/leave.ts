@@ -52,6 +52,7 @@ export const balanceSchema = z.object({
   }),
   active: z.boolean(),
   year: z.number(),
+  entitlementUnit: z.string().optional(),
   entitled: z.number().nullable(),
   carriedIn: z.number(),
   used: z.number(),
