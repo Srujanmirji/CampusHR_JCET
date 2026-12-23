@@ -226,6 +226,9 @@ describe('exit completion and records (PostgreSQL)', () => {
       try {
         clash = await complete(hr, id);
       } finally {
+        // PGlite can answer the next query on this connection with leftovers of
+        // the failed transaction, so start again on a new one.
+        await t.prisma.$disconnect();
         await t.prisma.$executeRaw`DROP TRIGGER ext_clash ON exit_requests`;
         await t.prisma.$executeRaw`DROP FUNCTION ext_clash`;
       }
