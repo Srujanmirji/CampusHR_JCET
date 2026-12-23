@@ -43,6 +43,9 @@ encrypt or mask. Do not add them.
 | Maternity and paternity leave: reason, certificate number, cover note and decision notes | The applicant, HR Admin, Super Admin and that request's approver roles                                               | The request without these details                                                        |
 | Appraisal confidential report and total out of 100                                       | The Principal, and the HOD while it waits for them or if they wrote that review                                      | The change of status only, never marks or notes                                          |
 
+The substitution list never names the type of leave, whatever it is, because any HOD
+whose class is affected can see it. Its number of days comes from the dates only.
+
 The Principal and Super Admin can read the audit log, which is why it holds names
 of fields and not their values.
 

@@ -366,6 +366,22 @@ For `MATERNITY` and `PATERNITY`, `reason`, `referenceNumber`,
 `operationalCoverageNote` and decision notes are hidden from everyone except the
 applicant, HR Admin, Super Admin and that request's approver roles.
 
+### Year-end rollover
+
+- `GET /leave/rollover/preview?year&targetYear&departmentId` (`leave.read`) → `{ fromYear,
+toYear, rolledOverIds, nothingLeft, totalEmployees, totalDaysCarriedForward,
+totalDaysLapsed, departmentSummaries, records }`. `records` lists everyone.
+  `rolledOverIds` are the people already rolled over into `toYear`; the totals and
+  `departmentSummaries` leave them out, so they show what a run would do.
+  `nothingLeft` is true when a run would be refused with 409. `targetYear` defaults to
+  the next year. HODs get their department; faculty and staff get 403.
+- `GET /leave/rollover/export` takes the same query → `records` as CSV.
+- `POST /leave/rollover/execute` (`leave_type.manage`) `{ fromYear, toYear,
+departmentId?, notes? }` → `{ success, executedAt, summary }`. People already rolled
+  over into `toYear` are left out, also of `summary.records`. 409 `ROLLOVER_ALREADY_EXECUTED`
+  when nothing is left to write, or when another run did any of them meanwhile; then
+  nothing is saved.
+
 ### Policies and adjustments
 
 - `POST /leave-policies` and `PATCH /leave-policies/:id`
@@ -437,7 +453,9 @@ day covers morning classes for FIRST, afternoon ones for SECOND).
 - `GET /substitution/leave?from=YYYY-MM-DD` → approved leave ending on or after
   `from` (default today) that affects classes in the caller's scope:
   `[{ leave: { id, employee, department, leaveType, startDate, endDate,
-halfDay, days }, classes, covered }]`. Faculty get an empty list.
+halfDay, days }, classes, covered }]`. Faculty get an empty list. Here and in the
+  next endpoint `leaveType` is always `LEAVE`, never the real type, and `days` counts
+  the dates without Sundays, not the days charged.
 - `GET /substitution/leave/:leaveId` → `{ leave, classes: [{ date, hours, entry,
 coverage: null | { id, kind: SUBSTITUTE|NOT_NEEDED, substitute, note,
 assignedAt } }] }`; 404 when nothing is in scope.

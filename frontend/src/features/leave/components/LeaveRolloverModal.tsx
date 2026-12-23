@@ -28,7 +28,12 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { previewLeaveRollover, executeLeaveRollover } from '../api/leave';
+import { downloadCsv } from '@/lib/csv';
+import {
+  executeLeaveRollover,
+  getRolloverCsv,
+  previewLeaveRollover,
+} from '../api/leave';
 import { listDepartments } from '@/features/departments/api/departments';
 
 interface LeaveRolloverModalProps {
@@ -88,7 +93,6 @@ export function LeaveRolloverModal({
         notes: `Annual institutional rollover from ${fromYear} to ${toYear}`,
       }),
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['leave'] });
       toast.success(
         `Leave rollover for ${data.summary.totalEmployees} employees completed successfully!`,
       );
@@ -98,61 +102,31 @@ export function LeaveRolloverModal({
     onError: (err: Error) => {
       toast.error(`Rollover execution failed: ${err.message}`);
     },
+    // Also after a refusal: someone else may have run it meanwhile.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['leave'] }),
   });
 
-  // Download CSV
-  const handleExportCsv = () => {
-    if (!summary || summary.records.length === 0) {
-      toast.error('No rollover records to export.');
-      return;
-    }
+  const exportMutation = useMutation({
+    mutationFn: async () =>
+      downloadCsv(
+        await getRolloverCsv({
+          year: fromYear,
+          targetYear: toYear,
+          departmentId: selectedDeptId,
+        }),
+        `JCET_Leave_Rollover_${fromYear}_${toYear}.csv`,
+      ),
+    onSuccess: () => toast.success('Rollover Statement CSV downloaded.'),
+    onError: (err: Error) => {
+      toast.error(`Couldn’t download the statement: ${err.message}`);
+    },
+  });
 
-    const headers = [
-      'Employee Code',
-      'Faculty Name',
-      'Department',
-      'Leave Type',
-      `${fromYear} Quota`,
-      `${fromYear} Closing Balance`,
-      `Carried Forward to ${toYear}`,
-      'Lapsed Days',
-      `${toYear} Opening Balance`,
-    ];
-
-    const rows: string[][] = [];
-    for (const rec of summary.records) {
-      for (const b of rec.balances) {
-        rows.push([
-          rec.employeeCode,
-          `"${rec.name.replace(/"/g, '""')}"`,
-          rec.department.code,
-          b.leaveTypeCode,
-          b.yearlyQuota !== null ? String(b.yearlyQuota) : 'As per policy',
-          b.closingBalance !== null ? String(b.closingBalance) : '—',
-          String(b.carriedForward),
-          String(b.lapsed),
-          b.nextYearOpening !== null
-            ? String(b.nextYearOpening)
-            : 'As per policy',
-        ]);
-      }
-    }
-
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `JCET_Leave_Rollover_${fromYear}_${toYear}.csv`,
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success('Rollover Statement CSV downloaded.');
-  };
+  const rolledOver = new Set(summary?.rolledOverIds);
+  const departmentsLeft = (summary?.departmentSummaries ?? [])
+    .filter((row) => row.carriedForward + row.lapsed > 0)
+    .map((row) => row.departmentCode);
+  const cannotRun = !summary || summary.nothingLeft;
 
   // Filter records
   const filteredRecords = (summary?.records || []).filter((rec) => {
@@ -256,7 +230,7 @@ export function LeaveRolloverModal({
         <div className="grid grid-cols-3 gap-3">
           <div className="p-3 border rounded-xl bg-card">
             <span className="text-[11px] text-muted-foreground block font-medium">
-              Staff Evaluated
+              Staff to Roll Over
             </span>
             <span className="text-xl font-bold text-foreground">
               {isLoading ? '...' : (summary?.totalEmployees ?? 0)}
@@ -281,9 +255,26 @@ export function LeaveRolloverModal({
           </div>
         </div>
 
+        <div role="status">
+          {summary && rolledOver.size > 0 && (
+            <p
+              id="rollover-progress"
+              className="rounded-xl border bg-muted/40 p-3 text-sm"
+            >
+              <strong>
+                {rolledOver.size} of {summary.records.length} already rolled
+                over into {toYear}.
+              </strong>{' '}
+              {summary.nothingLeft
+                ? 'Nobody else has days to carry forward or lapse, so there is nothing left to run.'
+                : `This run will do ${summary.totalEmployees}. Still to do: ${departmentsLeft.join(', ')}.`}
+            </p>
+          )}
+        </div>
+
         {/* Search & Export Controls */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative min-w-40 flex-1 max-w-xs">
             <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               placeholder="Search faculty or code..."
@@ -292,11 +283,12 @@ export function LeaveRolloverModal({
               className="pl-8 h-8 text-xs"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               variant="outline"
-              onClick={handleExportCsv}
+              onClick={() => exportMutation.mutate()}
+              disabled={exportMutation.isPending || !summary?.records.length}
               className="h-8 text-xs"
             >
               <Download className="h-3.5 w-3.5 mr-1" />
@@ -306,6 +298,10 @@ export function LeaveRolloverModal({
               <Button
                 size="sm"
                 onClick={() => setConfirmingExecute(true)}
+                disabled={cannotRun}
+                aria-describedby={
+                  summary?.nothingLeft ? 'rollover-progress' : undefined
+                }
                 className="h-8 text-xs bg-violet-600 hover:bg-violet-700 text-white"
               >
                 <Sparkles className="h-3.5 w-3.5 mr-1" />
@@ -324,7 +320,7 @@ export function LeaveRolloverModal({
                 <Button
                   size="sm"
                   onClick={() => executeMutation.mutate()}
-                  disabled={executeMutation.isPending}
+                  disabled={executeMutation.isPending || cannotRun}
                   className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                 >
                   {executeMutation.isPending ? (
@@ -340,7 +336,7 @@ export function LeaveRolloverModal({
         </div>
 
         {/* Table */}
-        <div className="rounded-xl border overflow-hidden">
+        <div className="rounded-xl border overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead className="bg-muted/50 border-b text-muted-foreground">
               <tr>
@@ -385,6 +381,11 @@ export function LeaveRolloverModal({
                           <div className="text-[10px] text-muted-foreground font-mono">
                             {rec.employeeCode}
                           </div>
+                          {rolledOver.has(rec.employeeId) && (
+                            <Badge variant="outline" className="mt-1">
+                              Rolled over
+                            </Badge>
+                          )}
                         </td>
                       )}
                       {idx === 0 && (

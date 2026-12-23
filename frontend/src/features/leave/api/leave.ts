@@ -1,3 +1,4 @@
+import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import { apiRequest } from '@/services/api';
 
@@ -58,6 +59,7 @@ export const balanceSchema = z.object({
   used: z.number(),
   pending: z.number(),
   remaining: z.number().nullable(),
+  allowHalfDay: z.boolean().optional(),
 });
 export type Balance = z.infer<typeof balanceSchema>;
 
@@ -158,9 +160,18 @@ export async function saveLeaveType(
   ).data;
 }
 
-export async function listBalances() {
-  return list(balanceSchema).parse(await apiRequest('/leave/balances')).data;
-}
+/** One person's balances for a year; the signed-in person's by default. */
+export const balancesQuery = (year: number, employeeId?: string) =>
+  queryOptions({
+    queryKey: ['leave', 'balances', year, employeeId ?? 'mine'],
+    queryFn: async () => {
+      const search = new URLSearchParams({ year: String(year) });
+      if (employeeId) search.set('employeeId', employeeId);
+      return list(balanceSchema).parse(
+        await apiRequest(`/leave/balances?${search}`),
+      ).data;
+    },
+  });
 
 export async function listRequests(filters: RequestFilters) {
   const search = new URLSearchParams();
@@ -234,9 +245,13 @@ export interface EmployeeRolloverRecord {
   }>;
 }
 
+/** The totals and departments count only the people a run would still do. */
 export interface RolloverSummary {
   fromYear: number;
   toYear: number;
+  rolledOverIds: string[];
+  /** Everyone with days to carry or lapse is done: a run is refused. */
+  nothingLeft: boolean;
   totalEmployees: number;
   totalDaysCarriedForward: number;
   totalDaysLapsed: number;
@@ -263,17 +278,29 @@ export interface RolloverExecuteInput {
   notes?: string;
 }
 
-export async function previewLeaveRollover(
-  query: RolloverQuery = {},
-): Promise<RolloverSummary> {
+function rolloverSearch(query: RolloverQuery) {
   const search = new URLSearchParams();
   if (query.year) search.set('year', String(query.year));
   if (query.targetYear) search.set('targetYear', String(query.targetYear));
   if (query.departmentId)
     search.set('departmentId', String(query.departmentId));
+  return search;
+}
 
-  const res = await apiRequest(`/leave/rollover/preview?${search}`);
+export async function previewLeaveRollover(
+  query: RolloverQuery = {},
+): Promise<RolloverSummary> {
+  const res = await apiRequest(
+    `/leave/rollover/preview?${rolloverSearch(query)}`,
+  );
   return (res as { data: RolloverSummary }).data;
+}
+
+/** The statement as the server writes it, safe to open in a spreadsheet. */
+export async function getRolloverCsv(query: RolloverQuery) {
+  return (await apiRequest(`/leave/rollover/export?${rolloverSearch(query)}`, {
+    responseType: 'blob',
+  })) as Blob;
 }
 
 export async function executeLeaveRollover(
@@ -283,11 +310,11 @@ export async function executeLeaveRollover(
     method: 'POST',
     body: input,
   });
-  return res as {
-    success: boolean;
-    executedAt: string;
-    summary: RolloverSummary;
-  };
+  return (
+    res as {
+      data: { success: boolean; executedAt: string; summary: RolloverSummary };
+    }
+  ).data;
 }
 
 export interface LeavePolicyDto {

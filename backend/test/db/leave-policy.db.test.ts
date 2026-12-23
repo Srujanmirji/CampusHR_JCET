@@ -338,6 +338,97 @@ test('one stray 2027 policy does not stop the migration copying the rest', () =>
     );
   }));
 
+test('a group policy still decides after the general one is edited', async () => {
+  const t = await startTestApp();
+  const year = '2046';
+  const hr = await t.person({
+    key: 'gp-hr',
+    role: 'HR Admin',
+    code: 'GP-HR',
+    department: 'ADMIN',
+  });
+  const faculty = await t.person({
+    key: 'gp-faculty',
+    role: 'Faculty',
+    code: 'GP-FACULTY',
+    department: 'CSE',
+  });
+  const people = { in: [hr.id, faculty.id] };
+  const group = await prisma.employeePolicyGroup.create({
+    data: { name: 'GP group', employeeCategory: 'TEACHING' },
+  });
+  try {
+    await prisma.employee.update({
+      where: { id: faculty.id },
+      data: { policyGroupId: group.id },
+    });
+    const department = await t.department('CSE');
+    const types = await prisma.leaveType.findMany();
+    for (const code of ['CL', 'MATERNITY']) {
+      const save = async (body: Record<string, unknown>) => {
+        const saved = await t.request('POST', '/leave-policies', hr.token, {
+          code,
+          name: `${code} test`,
+          policyYear: year,
+          employeeCategory: 'TEACHING',
+          effectiveFrom: `${year}-01-01`,
+          approvalStatus: 'APPROVED',
+          ...body,
+        });
+        assert.equal(saved.status, 201, JSON.stringify(saved));
+        return saved.data.id as string;
+      };
+      const general = await save({ annualEntitlement: 180 });
+      const own = await save({
+        annualEntitlement: 9,
+        departmentId: department,
+      });
+      await save({ annualEntitlement: 5, policyGroupId: group.id });
+      // Each edit gives the wider policy a higher version.
+      for (const id of [general, own, general, own, general]) {
+        const edited = await t.request(
+          'PATCH',
+          `/leave-policies/${id}`,
+          hr.token,
+          { description: 'Edited' },
+        );
+        assert.equal(edited.status, 200);
+      }
+      const applied = await t.request(
+        'POST',
+        '/leave/requests',
+        faculty.token,
+        {
+          leaveTypeId: types.find((type) => type.code === code)!.id,
+          startDate: `${year}-03-05`,
+          endDate: `${year}-03-16`,
+          reason: 'Test',
+        },
+      );
+      assert.equal(applied.status, 400, JSON.stringify(applied));
+      assert.match(applied.error!.message, /5 days/);
+      const balances = await t.request(
+        'GET',
+        `/leave/balances?year=${year}`,
+        faculty.token,
+      );
+      assert.equal(
+        balances.data.find(
+          (row: { leaveType: { code: string } }) => row.leaveType.code === code,
+        ).entitled,
+        5,
+      );
+    }
+  } finally {
+    await prisma.leaveRequest.deleteMany({ where: { employeeId: people } });
+    await prisma.leavePolicy.deleteMany({ where: { policyYear: year } });
+    await prisma.user.deleteMany({ where: { employeeId: people } });
+    await prisma.employee.deleteMany({ where: { id: people } });
+    await prisma.employeePolicyGroup.delete({ where: { id: group.id } });
+    await t.stop();
+  }
+});
+
 test('the daily copy never brings back a policy HR deleted', () =>
   rolledBack(async (tx) => {
     await tx.leavePolicy.deleteMany({ where: { policyYear: '2027' } });

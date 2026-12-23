@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/features/auth/hooks/useSession';
 import {
-  listBalances,
+  balancesQuery,
   listLeaveTypes,
   listRequests,
   type LeaveRequest,
@@ -37,10 +37,9 @@ export function MyLeave({
     queryKey: ['leave', 'types'],
     queryFn: listLeaveTypes,
   });
-  const balances = useQuery({
-    queryKey: ['leave', 'balances'],
-    queryFn: listBalances,
-  });
+  const balances = useQuery(balancesQuery(currentYear));
+  // Leave can be booked ahead, and HR may set a type up for next year only.
+  const nextBalances = useQuery(balancesQuery(currentYear + 1));
   const requests = useQuery({
     queryKey: ['leave', 'requests', 'mine', employeeId],
     queryFn: () => listRequests({ employeeId }),
@@ -48,10 +47,11 @@ export function MyLeave({
   });
   const activeTypes = (types.data ?? []).filter((type) => {
     if (!type.active) return false;
-    if (balances.data && balances.data.length > 0) {
-      return balances.data.some((b) => b.leaveType.code === type.code);
-    }
-    return true;
+    // Without next year's list, offer every type; the server decides.
+    if (!balances.data?.length || nextBalances.isError) return true;
+    return [...balances.data, ...(nextBalances.data ?? [])].some(
+      (b) => b.leaveType.code === type.code,
+    );
   });
   const failed = [types, balances, requests].find((query) => query.isError);
 
@@ -240,7 +240,6 @@ export function MyLeave({
       {applying && activeTypes.length > 0 && (
         <ApplyLeaveDialog
           types={activeTypes}
-          balances={balances.data ?? []}
           onClose={() => onApplyChange(false)}
         />
       )}

@@ -431,7 +431,7 @@ async function rolloverConcurrency() {
 
   const describe = (r: PromiseSettledResult<unknown>) =>
     r.status === 'fulfilled'
-      ? `fulfilled (${(r.value as unknown[]).length} adjustments)`
+      ? `fulfilled (${String(r.value)} adjustments)`
       : r.reason instanceof HttpError
         ? `rejected HttpError ${r.reason.status} ${r.reason.code}: ${r.reason.message}`
         : `rejected ${(r.reason as Error)?.constructor?.name}: ${(r.reason as { code?: string })?.code ?? ''} ${(r.reason as Error)?.message}`;

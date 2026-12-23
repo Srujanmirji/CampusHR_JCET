@@ -122,6 +122,64 @@ describe('substitution (PostgreSQL)', () => {
   });
   after(() => t.stop());
 
+  test('nothing in the list tells one type of leave from another', async () => {
+    const paths = [
+      '/substitution/leave?from=2034-07-01',
+      '/substitution/leave/',
+    ];
+    const seen: Record<string, unknown>[] = [];
+    // Casual leave counts 11 working days here, parental leave all 13.
+    for (const [code, days] of [
+      ['CL', 11],
+      ['SPL_ML', 11],
+      ['MATERNITY', 13],
+      ['PATERNITY', 13],
+    ] as const) {
+      const type = await t.prisma.leaveType.findUniqueOrThrow({
+        where: { code },
+      });
+      const leave = await t.prisma.leaveRequest.create({
+        data: {
+          employeeId: asha.id,
+          departmentId: await t.department('CSE'),
+          leaveTypeId: type.id,
+          startDate: new Date('2034-07-03Z'),
+          endDate: new Date('2034-07-15Z'),
+          days,
+          reason: 'Test',
+          status: 'APPROVED',
+          approverRoles: ['HOD', 'HR Admin'],
+        },
+      });
+      try {
+        const list = await t.request('GET', paths[0]!, hod.token);
+        const one = await t.request('GET', paths[1]! + leave.id, hod.token);
+        for (const shown of [
+          list.data.find(
+            (row: { leave: { id: string } }) => row.leave.id === leave.id,
+          ).leave,
+          one.data.leave,
+        ]) {
+          assert.deepEqual(
+            [shown.leaveType.code, shown.leaveType.name, shown.startDate],
+            ['LEAVE', 'Leave', '2034-07-03'],
+          );
+          // The real number would give the type away through /leave/types.
+          // The mobile app needs a positive one.
+          const known = await t.prisma.leaveType.count({
+            where: { id: shown.leaveType.id },
+          });
+          assert.ok(known === 0 && shown.leaveType.id > 0);
+          seen.push({ ...shown, id: null });
+        }
+      } finally {
+        await t.prisma.leaveRequest.delete({ where: { id: leave.id } });
+      }
+    }
+    assert.equal(seen.length, 8);
+    for (const shown of seen) assert.deepEqual(shown, seen[0]);
+  });
+
   test('HODs see approved leave that touches their department’s classes', async () => {
     const list = await t.request(
       'GET',

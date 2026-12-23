@@ -213,9 +213,7 @@ export default function SubstitutionPage() {
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Leave</dt>
-                  <dd>
-                    {leave.leaveType.name} · {leaveDates(leave)}
-                  </dd>
+                  <dd>{leaveDates(leave)}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">
