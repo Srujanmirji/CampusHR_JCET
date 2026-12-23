@@ -597,6 +597,8 @@ export async function mockAuthApi(page, webOrigin) {
     coverage: {},
     notifications: initialNotifications(),
     announcements: [],
+    // Training records by employee id.
+    trainings: {},
   };
   const cors = {
     'Access-Control-Allow-Origin': webOrigin,
@@ -703,6 +705,31 @@ export async function mockAuthApi(page, webOrigin) {
     if (path.startsWith('employees/')) {
       const employee = visible().find((item) => path === `employees/${item.id}`);
       if (employee) return json(route, 200, { data: employee });
+    }
+    const recordsMatch = path.match(
+      /^academic-records\/([^/]+)(?:\/trainings(?:\/([^/]+))?)?$/,
+    );
+    if (recordsMatch) {
+      const [, employeeId, trainingId] = recordsMatch;
+      const trainings = (state.trainings[employeeId] ??= []);
+      if (request.method() === 'POST') {
+        const created = {
+          id: `f1000000-0000-4000-8000-${String(Date.now()).slice(-12)}`,
+          employeeId,
+          ...request.postDataJSON(),
+        };
+        trainings.unshift(created);
+        return json(route, 201, { data: created });
+      }
+      if (request.method() === 'DELETE') {
+        state.trainings[employeeId] = trainings.filter(
+          (item) => item.id !== trainingId,
+        );
+        return route.fulfill({ status: 204, headers: cors });
+      }
+      return json(route, 200, {
+        data: { qualifications: [], publications: [], trainings },
+      });
     }
     if (path === 'departments') return json(route, 200, { data: departments });
     if (path === 'timetable/periods') {
