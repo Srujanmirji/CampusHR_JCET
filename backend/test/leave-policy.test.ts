@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import type { Prisma } from '../src/generated/prisma/client.js';
+import type { Prisma, PrismaClient } from '../src/generated/prisma/client.js';
 import type {
   EmployeeWithCategoryRecord,
   LeaveBalanceAdjustmentRecord,
@@ -13,6 +13,10 @@ import {
   createLeavePolicyService,
   DEFAULT_DUTY_MAPPINGS,
 } from '../src/modules/leave/leave-policy.service.js';
+import {
+  copyPoliciesToYear,
+  targetPolicyYear,
+} from '../src/modules/leave/leave-policy-year.js';
 import { createLeaveService } from '../src/modules/leave/leave.service.js';
 import type { LeaveRepository } from '../src/modules/leave/leave.repository.js';
 import type { Access } from '../src/modules/auth/auth.service.js';
@@ -84,7 +88,13 @@ function createMemoryPolicyRepository(): LeavePolicyRepository {
 
   return {
     writePolicy(write) {
-      return write(this);
+      return write({
+        ...this,
+        async findLeaveTypeId(code) {
+          return dummyTypes.find((t) => t.code === code)?.id ?? null;
+        },
+        async audit() {},
+      });
     },
 
     async findPolicies(where) {
@@ -937,6 +947,30 @@ test('Balance Calculation: Entitlement + Carried Forward + Adjustments - Used - 
   assert.equal(balance.entitled, 13); // 14 - 1
   assert.equal(balance.adjustments, 1);
   assert.equal(balance.remaining, 13);
+});
+
+test('Yearly policy copy: December prepares next year, other months the current one', () => {
+  for (const [now, year] of [
+    ['2026-11-30T23:59:59Z', 2026],
+    ['2026-12-01T00:00:00Z', 2027],
+    ['2026-12-31T23:59:59Z', 2027],
+    ['2027-01-01T00:00:00Z', 2027],
+  ] as const) {
+    assert.equal(targetPolicyYear(new Date(now)), year, now);
+  }
+});
+
+test('Yearly policy copy: a run that loses a clash tries once more, a real fault is reported', async () => {
+  let failures = 1;
+  const prisma = {
+    async $transaction() {
+      if (failures-- > 0) throw new Error('clash');
+      return 0;
+    },
+  } as unknown as PrismaClient;
+  assert.equal(await copyPoliciesToYear(prisma, 2027), 0);
+  failures = 2;
+  await assert.rejects(copyPoliciesToYear(prisma, 2027), /clash/);
 });
 
 test('OOD / ODE Mapping: Configurable duty category mapping', async () => {

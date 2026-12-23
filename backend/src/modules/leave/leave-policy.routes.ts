@@ -84,9 +84,9 @@ export function createLeavePolicyRouter(
       // Create policy (HR Admin, Super Admin)
       .post('/', ...canManage, async (req, res) => {
         const input = parse(createLeavePolicySchema, req.body);
-        res
-          .status(201)
-          .json({ data: await service.createPolicy(access(res), input) });
+        res.status(201).json({
+          data: await service.createPolicy(access(res), input, req.ip),
+        });
       })
 
       // Update policy
@@ -95,7 +95,9 @@ export function createLeavePolicyRouter(
         if (!id)
           throw new HttpError(400, 'VALIDATION_ERROR', 'Policy ID is required');
         const input = parse(updateLeavePolicySchema, req.body);
-        res.json({ data: await service.updatePolicy(access(res), id, input) });
+        res.json({
+          data: await service.updatePolicy(access(res), id, input, req.ip),
+        });
       })
 
       // Delete policy
@@ -103,7 +105,9 @@ export function createLeavePolicyRouter(
         const id = String(req.params.id);
         if (!id)
           throw new HttpError(400, 'VALIDATION_ERROR', 'Policy ID is required');
-        res.json({ data: await service.deletePolicy(access(res), id) });
+        res.json({
+          data: await service.deletePolicy(access(res), id, req.ip),
+        });
       })
   );
 }

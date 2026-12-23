@@ -1,7 +1,8 @@
 import type { Prisma } from '../generated/prisma/client.js';
 
 export interface AuditEntry {
-  actorUserId: string;
+  // null when the system acted, not a person.
+  actorUserId: string | null;
   action: string;
   resource: string;
   resourceId: string;
