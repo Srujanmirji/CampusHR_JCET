@@ -6,10 +6,16 @@ import type { Notifier } from '../notifications/notifications.service.js';
 import type { AcademicCalendarService } from '../academic-calendar/academic-calendar.service.js';
 import type { LeavePolicyRecord } from './leave-policy.repository.js';
 import {
+  policyNotApproved,
   toPolicySnapshot,
   type LeavePolicyService,
 } from './leave-policy.service.js';
-import { APPROVER_CHAIN, countLeaveDays, yearBalance } from './leave.rules.js';
+import {
+  APPROVER_CHAIN,
+  countLeaveDays,
+  needsApprovedPolicy,
+  yearBalance,
+} from './leave.rules.js';
 import type {
   LeaveRepository,
   RequestRecord,
@@ -327,6 +333,14 @@ export function createLeaveService(
           start,
         );
         const policy = policies.find((p) => p.code === type.code);
+        if (
+          needsApprovedPolicy(type.code) &&
+          policy?.approvalStatus !== 'APPROVED'
+        ) {
+          throw policyNotApproved(
+            `${type.name} cannot be used on ${isoDate(start)}: no approved policy covers that date. Ask HR.`,
+          );
+        }
         if (policy) {
           if (
             start < policy.effectiveFrom ||

@@ -1,5 +1,12 @@
 import type { LeaveRequest } from '../api/leave';
 
+export const THIS_YEAR = String(new Date().getFullYear());
+export const NEXT_YEAR = String(Number(THIS_YEAR) + 1);
+
+/** Leave that JCET has to approve first, as the server also checks. */
+export const needsApprovedPolicy = (code: string) =>
+  ['COMP_OFF', 'MATERNITY', 'PATERNITY'].includes(code);
+
 const dateFormat = new Intl.DateTimeFormat('en-IN', {
   day: 'numeric',
   month: 'short',
@@ -173,6 +180,9 @@ export const ODE_DUTY_TYPES = [
  * ODE: Cyan / Teal
  * RH: Amber
  * VL: Sky / Cyan
+ * COMP_OFF: Orange
+ * MATERNITY: Pink
+ * PATERNITY: Indigo
  */
 export const LEAVE_TYPE_THEMES: Record<
   string,
@@ -233,6 +243,27 @@ export const LEAVE_TYPE_THEMES: Record<
     badgeVariant: 'outline',
     dotColor: '#0284c7',
   },
+  COMP_OFF: {
+    bg: 'bg-orange-50 dark:bg-orange-950/40',
+    text: 'text-orange-700 dark:text-orange-300',
+    border: 'border-orange-200 dark:border-orange-800',
+    badgeVariant: 'outline',
+    dotColor: '#ea580c',
+  },
+  MATERNITY: {
+    bg: 'bg-pink-50 dark:bg-pink-950/40',
+    text: 'text-pink-700 dark:text-pink-300',
+    border: 'border-pink-200 dark:border-pink-800',
+    badgeVariant: 'outline',
+    dotColor: '#db2777',
+  },
+  PATERNITY: {
+    bg: 'bg-indigo-50 dark:bg-indigo-950/40',
+    text: 'text-indigo-700 dark:text-indigo-300',
+    border: 'border-indigo-200 dark:border-indigo-800',
+    badgeVariant: 'outline',
+    dotColor: '#4f46e5',
+  },
 };
 
 export function getLeaveTheme(code: string) {
@@ -256,6 +287,9 @@ export const LEAVE_ATTENDANCE_STATUS: Record<string, string> = {
   ODE: 'Official / Examination Duty',
   RH: 'Restricted Holiday',
   VL: 'Vacation Leave',
+  COMP_OFF: 'Leave',
+  MATERNITY: 'Leave',
+  PATERNITY: 'Leave',
 };
 
 /**

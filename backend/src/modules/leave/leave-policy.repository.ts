@@ -170,8 +170,10 @@ export interface LeavePolicyRepository {
   findActiveEmployees(
     departmentId?: number,
   ): Promise<EmployeeWithCategoryRecord[]>;
+  /** Saves the adjustment and its audit row together. */
   createAdjustment(
     data: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput,
+    ip?: string,
   ): Promise<LeaveBalanceAdjustmentRecord>;
   executeRolloverAdjustments?(
     fromYear: number,
@@ -445,21 +447,36 @@ export function createLeavePolicyRepository(
 
     async createAdjustment(
       data: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput,
+      ip?: string,
     ) {
-      return (await prisma.leaveBalanceAdjustment.create({
-        data,
-        include: {
-          employee: {
-            select: {
-              id: true,
-              employeeCode: true,
-              firstName: true,
-              lastName: true,
+      return prisma.$transaction(async (tx) => {
+        const created = await tx.leaveBalanceAdjustment.create({
+          data,
+          include: {
+            employee: {
+              select: {
+                id: true,
+                employeeCode: true,
+                firstName: true,
+                lastName: true,
+              },
             },
+            actorUser: { select: { id: true, email: true } },
           },
-          actorUser: { select: { id: true, email: true } },
-        },
-      })) as unknown as LeaveBalanceAdjustmentRecord;
+        });
+        const { employee, actorUser, ...after } = created;
+        void employee;
+        void actorUser;
+        await writeAudit(tx, {
+          actorUserId: data.actorUserId,
+          action: 'leave_adjustment.create',
+          resource: 'leave_adjustment',
+          resourceId: created.id,
+          after,
+          ip,
+        });
+        return created as unknown as LeaveBalanceAdjustmentRecord;
+      });
     },
 
     async executeRolloverAdjustments(

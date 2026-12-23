@@ -137,6 +137,35 @@ export const JCET_VACATION_PERIODS: readonly VacationPeriodOption[] = [
   },
 ];
 
+/**
+ * Leave that JCET has to approve first. These types never fall back to the
+ * yearly quota, and their policies stay inactive until approved.
+ */
+const APPROVED_POLICY_CODES = new Set(['COMP_OFF', 'MATERNITY', 'PATERNITY']);
+
+export const needsApprovedPolicy = (code: string) =>
+  APPROVED_POLICY_CODES.has(code);
+
+/** Why a policy cannot be saved as it is, or null when it can. */
+export function policyProblem(policy: {
+  code: string;
+  active: boolean;
+  approvalStatus: string;
+  annualEntitlement: number | null;
+}): string | null {
+  if (policy.code === 'COMP_OFF' && policy.annualEntitlement !== 0) {
+    return 'A compensatory off policy must give 0 days a year. Staff get days only from the credits HR records.';
+  }
+  if (
+    needsApprovedPolicy(policy.code) &&
+    policy.active &&
+    policy.approvalStatus !== 'APPROVED'
+  ) {
+    return `A ${policy.code} policy can be active only after it is approved by JCET.`;
+  }
+  return null;
+}
+
 /** Official Duty options for On Official Duty (OOD). */
 export const OOD_DUTY_TYPES = [
   'VTU Academic Work',

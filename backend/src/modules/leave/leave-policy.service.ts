@@ -21,10 +21,14 @@ import type {
   OnDutyDutyMappingRecord,
 } from './leave-policy.repository.js';
 import type { LeaveRepository } from './leave.repository.js';
+import { needsApprovedPolicy, policyProblem } from './leave.rules.js';
 
 const invalid = (message: string) =>
   new HttpError(400, 'VALIDATION_ERROR', message);
 const forbidden = (message: string) => new HttpError(403, 'FORBIDDEN', message);
+/** For leave that JCET must approve before anyone can use it. */
+export const policyNotApproved = (message: string) =>
+  new HttpError(409, 'POLICY_NOT_APPROVED', message);
 const notFound = (message = 'Resource not found') =>
   new HttpError(404, 'NOT_FOUND', message);
 
@@ -136,6 +140,7 @@ export interface LeavePolicyService {
   createAdjustment(
     access: Access,
     input: CreateLeaveBalanceAdjustmentInput,
+    ip?: string,
   ): Promise<LeaveBalanceAdjustmentRecord>;
   executeRolloverLedger(
     access: Access,
@@ -344,6 +349,13 @@ export function createLeavePolicyService(
           'effectiveTo date cannot be earlier than effectiveFrom date',
         );
       }
+      const problem = policyProblem({
+        code: input.code,
+        active: input.active,
+        approvalStatus: input.approvalStatus,
+        annualEntitlement: input.annualEntitlement ?? null,
+      });
+      if (problem) throw invalid(problem);
 
       return policyRepo.writePolicy(async (transaction) => {
         // Used days are counted by leave type, so every policy needs one.
@@ -465,6 +477,16 @@ export function createLeavePolicyService(
             : existing.policyGroupId;
         const nextActive =
           input.active !== undefined ? input.active : existing.active;
+        const problem = policyProblem({
+          code: existing.code,
+          active: nextActive,
+          approvalStatus: input.approvalStatus ?? existing.approvalStatus,
+          annualEntitlement:
+            input.annualEntitlement !== undefined
+              ? input.annualEntitlement
+              : existing.annualEntitlement,
+        });
+        if (problem) throw invalid(problem);
 
         const siblings = await transaction.findPolicies({
           code: existing.code,
@@ -764,8 +786,14 @@ export function createLeavePolicyService(
     async createAdjustment(
       access: Access,
       input: CreateLeaveBalanceAdjustmentInput,
+      ip?: string,
     ) {
       assertManage(access);
+      if (input.employeeId === access.employeeId) {
+        throw forbidden(
+          'You cannot adjust your own leave balance. Ask another HR Admin or a Super Admin.',
+        );
+      }
       const employee = await resolveEmployee(input.employeeId);
 
       // Verify policy exists
@@ -776,19 +804,40 @@ export function createLeavePolicyService(
         employee.departmentId,
         employee.policyGroupId,
       );
+      if (needsApprovedPolicy(input.leaveCode)) {
+        // The same lookup as when the person applies for the leave.
+        const applicable = await this.getApplicablePolicies(
+          access,
+          employee.id,
+          input.policyYear,
+        );
+        if (
+          !applicable.some(
+            (p) =>
+              p.code === input.leaveCode && p.approvalStatus === 'APPROVED',
+          )
+        ) {
+          throw policyNotApproved(
+            `This person has no approved ${input.leaveCode} policy for ${input.policyYear}. Set up and approve the policy first.`,
+          );
+        }
+      }
 
-      return policyRepo.createAdjustment({
-        employeeId: employee.id,
-        leaveTypeId: policy?.leaveTypeId ?? null,
-        policyId: policy?.id ?? null,
-        leaveCode: input.leaveCode.toUpperCase(),
-        policyYear: input.policyYear,
-        rolloverFromYear: null,
-        adjustmentType: input.adjustmentType,
-        days: input.days,
-        reason: input.reason,
-        actorUserId: access.userId,
-      });
+      return policyRepo.createAdjustment(
+        {
+          employeeId: employee.id,
+          leaveTypeId: policy?.leaveTypeId ?? null,
+          policyId: policy?.id ?? null,
+          leaveCode: input.leaveCode.toUpperCase(),
+          policyYear: input.policyYear,
+          rolloverFromYear: null,
+          adjustmentType: input.adjustmentType,
+          days: input.days,
+          reason: input.reason,
+          actorUserId: access.userId,
+        },
+        ip,
+      );
     },
 
     async executeRolloverLedger(

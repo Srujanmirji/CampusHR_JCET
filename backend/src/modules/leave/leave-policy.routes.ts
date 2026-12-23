@@ -178,8 +178,8 @@ export function createLeaveAdjustmentsRouter(
     })
     .post('/', ...canManagePolicy, async (req, res) => {
       const input = parse(createLeaveBalanceAdjustmentSchema, req.body);
-      res
-        .status(201)
-        .json({ data: await service.createAdjustment(access(res), input) });
+      res.status(201).json({
+        data: await service.createAdjustment(access(res), input, req.ip),
+      });
     });
 }

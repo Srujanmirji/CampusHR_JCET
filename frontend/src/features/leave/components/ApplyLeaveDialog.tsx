@@ -320,7 +320,7 @@ export function ApplyLeaveDialog({
                   <span>
                     {isPolicyBased
                       ? 'As per policy'
-                      : `${remaining ?? type.yearlyQuota} of ${type.yearlyQuota} days left`}
+                      : `${remaining ?? type.yearlyQuota} of ${balance?.entitled ?? type.yearlyQuota} days left`}
                   </span>
                 </div>
                 {type.description && <p>{type.description}</p>}
