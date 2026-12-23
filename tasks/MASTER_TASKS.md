@@ -29,15 +29,16 @@
 
 ## Phase 4 — HR Operations
 
-- [x] Documents
-- [x] Reports
+- [x] Reports & CSV exports
+- [x] Persisted Institutional Settings & Audit Logs
+- [x] Documents *(retired in December 2026 Vercel serverless migration; no in-app file storage in v1)*
 
 ## Phase 5 — Mobile
 
-- [x] Android faculty app implementation
-- [ ] [Android device QA and release](MOBILE_TASKS.md#mb-010-android-release)
-- [ ] [Android remote push acceptance](MOBILE_TASKS.md#mb-007-notifications)
-- [ ] [iPhone PWA implementation and acceptance](FRONTEND_TASKS.md#fe-016-iphone-pwa)
+- [x] Android faculty, staff, HOD & Principal app implementation (`v1.0.0`, EAS `production` & `production-apk` profiles)
+- [ ] [Android device QA and release](MOBILE_TASKS.md#mb-015-android-release)
+- [x] Android notifications *(30s live polling + email active; remote push disabled on Vercel Hobby)*
+- [ ] [iPhone PWA physical-device acceptance](FRONTEND_TASKS.md#fe-016-iphone-pwa)
 
 ## Phase 6 — Advanced
 

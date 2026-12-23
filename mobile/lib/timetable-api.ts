@@ -124,7 +124,10 @@ export function subjectsHandled(
 ): SubjectHandled[] {
   const bySubject = new Map<
     string,
-    { subject: TimetableEntryDto['subject']; sections: Map<number, Set<string>> }
+    {
+      subject: TimetableEntryDto['subject'];
+      sections: Map<number, Set<string>>;
+    }
   >();
   for (const entry of entries) {
     const row = bySubject.get(entry.subject.code) ?? {
@@ -142,7 +145,10 @@ export function subjectsHandled(
       kind: subject.kind,
       classes: [...sections.entries()]
         .sort(([a], [b]) => a - b)
-        .map(([semester, set]) => `Sem ${semester} · ${[...set].sort().join(', ')}`)
+        .map(
+          ([semester, set]) =>
+            `Sem ${semester} · ${[...set].sort().join(', ')}`,
+        )
         .join('; '),
     }))
     .sort((a, b) => a.code.localeCompare(b.code));

@@ -69,15 +69,21 @@ export interface OnboardingRepository {
     onboarded: number;
   }>;
   nextRefNo(year: number): Promise<string>;
-  create(data: Prisma.OnboardingCandidateCreateInput): Promise<OnboardingCandidateRecord>;
+  create(
+    data: Prisma.OnboardingCandidateCreateInput,
+  ): Promise<OnboardingCandidateRecord>;
   update(
     id: string,
     data: Prisma.OnboardingCandidateUpdateInput,
   ): Promise<OnboardingCandidateRecord>;
-  findDepartment(id: number): Promise<{ id: number; code: string; name: string } | null>;
-  findDesignation(
+  findDepartment(
     id: number,
-  ): Promise<{ id: number; name: string; category: 'TEACHING' | 'NON_TEACHING' } | null>;
+  ): Promise<{ id: number; code: string; name: string } | null>;
+  findDesignation(id: number): Promise<{
+    id: number;
+    name: string;
+    category: 'TEACHING' | 'NON_TEACHING';
+  } | null>;
   findRoleByName(name: string): Promise<{ id: number; name: string } | null>;
   findEmployeeByEmail(email: string): Promise<{ id: string } | null>;
   codesWithPrefix(prefix: string): Promise<string[]>;
@@ -85,17 +91,24 @@ export interface OnboardingRepository {
     candidateId: string;
     employeeInput: Prisma.EmployeeCreateInput;
     userInput?: Prisma.UserCreateInput;
-  }): Promise<{ employee: { id: string; employeeCode: string }; candidate: OnboardingCandidateRecord }>;
+  }): Promise<{
+    employee: { id: string; employeeCode: string };
+    candidate: OnboardingCandidateRecord;
+  }>;
 }
 
 const defaultInclude = {
   department: { select: { id: true, code: true, name: true } },
   designation: { select: { id: true, name: true, category: true } },
-  employee: { select: { id: true, employeeCode: true, firstName: true, lastName: true } },
+  employee: {
+    select: { id: true, employeeCode: true, firstName: true, lastName: true },
+  },
   issuedBy: { select: { id: true, email: true } },
 } as const;
 
-export function createOnboardingRepository(prisma: PrismaClient): OnboardingRepository {
+export function createOnboardingRepository(
+  prisma: PrismaClient,
+): OnboardingRepository {
   return {
     async list(where, { skip, take }) {
       const [rows, total] = await Promise.all([

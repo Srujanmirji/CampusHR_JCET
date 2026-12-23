@@ -29,13 +29,62 @@ function createMemoryCalendarRepository(): AcademicCalendarRepository {
   const calendarDays: CalendarDayRecord[] = [];
   const restrictedHolidays: RestrictedHolidayRecord[] = [];
   const weeklyPatterns: WeeklyWorkingPatternRecord[] = [
-    { id: randomUUID(), dayOfWeek: 0, dayName: 'Sunday', isWorkingDay: false, description: 'Weekly Off', updatedAt: new Date() },
-    { id: randomUUID(), dayOfWeek: 1, dayName: 'Monday', isWorkingDay: true, description: 'Working Day', updatedAt: new Date() },
-    { id: randomUUID(), dayOfWeek: 2, dayName: 'Tuesday', isWorkingDay: true, description: 'Working Day', updatedAt: new Date() },
-    { id: randomUUID(), dayOfWeek: 3, dayName: 'Wednesday', isWorkingDay: true, description: 'Working Day', updatedAt: new Date() },
-    { id: randomUUID(), dayOfWeek: 4, dayName: 'Thursday', isWorkingDay: true, description: 'Working Day', updatedAt: new Date() },
-    { id: randomUUID(), dayOfWeek: 5, dayName: 'Friday', isWorkingDay: true, description: 'Working Day', updatedAt: new Date() },
-    { id: randomUUID(), dayOfWeek: 6, dayName: 'Saturday', isWorkingDay: true, description: 'Working Day', updatedAt: new Date() },
+    {
+      id: randomUUID(),
+      dayOfWeek: 0,
+      dayName: 'Sunday',
+      isWorkingDay: false,
+      description: 'Weekly Off',
+      updatedAt: new Date(),
+    },
+    {
+      id: randomUUID(),
+      dayOfWeek: 1,
+      dayName: 'Monday',
+      isWorkingDay: true,
+      description: 'Working Day',
+      updatedAt: new Date(),
+    },
+    {
+      id: randomUUID(),
+      dayOfWeek: 2,
+      dayName: 'Tuesday',
+      isWorkingDay: true,
+      description: 'Working Day',
+      updatedAt: new Date(),
+    },
+    {
+      id: randomUUID(),
+      dayOfWeek: 3,
+      dayName: 'Wednesday',
+      isWorkingDay: true,
+      description: 'Working Day',
+      updatedAt: new Date(),
+    },
+    {
+      id: randomUUID(),
+      dayOfWeek: 4,
+      dayName: 'Thursday',
+      isWorkingDay: true,
+      description: 'Working Day',
+      updatedAt: new Date(),
+    },
+    {
+      id: randomUUID(),
+      dayOfWeek: 5,
+      dayName: 'Friday',
+      isWorkingDay: true,
+      description: 'Working Day',
+      updatedAt: new Date(),
+    },
+    {
+      id: randomUUID(),
+      dayOfWeek: 6,
+      dayName: 'Saturday',
+      isWorkingDay: true,
+      description: 'Working Day',
+      updatedAt: new Date(),
+    },
   ];
 
   return {
@@ -53,7 +102,9 @@ function createMemoryCalendarRepository(): AcademicCalendarRepository {
     },
     async createAcademicYear(data: Prisma.AcademicYearCreateInput) {
       if (data.isCurrent) {
-        academicYears.forEach((y) => { y.isCurrent = false; });
+        academicYears.forEach((y) => {
+          y.isCurrent = false;
+        });
       }
       const record: AcademicYearRecord = {
         id: randomUUID(),
@@ -73,22 +124,34 @@ function createMemoryCalendarRepository(): AcademicCalendarRepository {
       const idx = academicYears.findIndex((y) => y.id === id);
       if (idx === -1) throw new Error('Not found');
       if (data.isCurrent) {
-        academicYears.forEach((y) => { y.isCurrent = false; });
+        academicYears.forEach((y) => {
+          y.isCurrent = false;
+        });
       }
       const updated = {
         ...academicYears[idx]!,
         ...(data.name !== undefined ? { name: data.name as string } : {}),
-        ...(data.startDate !== undefined ? { startDate: data.startDate as Date } : {}),
-        ...(data.endDate !== undefined ? { endDate: data.endDate as Date } : {}),
-        ...(data.isCurrent !== undefined ? { isCurrent: Boolean(data.isCurrent) } : {}),
-        ...(data.status !== undefined ? { status: data.status as AcademicYearStatus } : {}),
+        ...(data.startDate !== undefined
+          ? { startDate: data.startDate as Date }
+          : {}),
+        ...(data.endDate !== undefined
+          ? { endDate: data.endDate as Date }
+          : {}),
+        ...(data.isCurrent !== undefined
+          ? { isCurrent: Boolean(data.isCurrent) }
+          : {}),
+        ...(data.status !== undefined
+          ? { status: data.status as AcademicYearStatus }
+          : {}),
         updatedAt: new Date(),
       };
       academicYears[idx] = updated;
       return updated;
     },
     async setCurrentAcademicYear(id) {
-      academicYears.forEach((y) => { y.isCurrent = y.id === id; });
+      academicYears.forEach((y) => {
+        y.isCurrent = y.id === id;
+      });
       return academicYears.find((y) => y.id === id)!;
     },
 
@@ -105,7 +168,9 @@ function createMemoryCalendarRepository(): AcademicCalendarRepository {
     },
     async createSemester(data: Prisma.SemesterCreateInput) {
       if (data.isCurrent) {
-        semesters.forEach((s) => { s.isCurrent = false; });
+        semesters.forEach((s) => {
+          s.isCurrent = false;
+        });
       }
       const record: SemesterRecord = {
         id: randomUUID(),
@@ -130,19 +195,35 @@ function createMemoryCalendarRepository(): AcademicCalendarRepository {
       const idx = semesters.findIndex((s) => s.id === id);
       if (idx === -1) throw new Error('Not found');
       if (data.isCurrent) {
-        semesters.forEach((s) => { s.isCurrent = false; });
+        semesters.forEach((s) => {
+          s.isCurrent = false;
+        });
       }
       const updated: SemesterRecord = {
         ...semesters[idx]!,
         ...(data.name !== undefined ? { name: data.name as string } : {}),
         ...(data.type !== undefined ? { type: data.type as SemesterType } : {}),
-        ...(data.startDate !== undefined ? { startDate: data.startDate as Date } : {}),
-        ...(data.endDate !== undefined ? { endDate: data.endDate as Date } : {}),
-        ...(data.teachingStartDate !== undefined ? { teachingStartDate: data.teachingStartDate as Date | null } : {}),
-        ...(data.teachingEndDate !== undefined ? { teachingEndDate: data.teachingEndDate as Date | null } : {}),
-        ...(data.examStartDate !== undefined ? { examStartDate: data.examStartDate as Date | null } : {}),
-        ...(data.examEndDate !== undefined ? { examEndDate: data.examEndDate as Date | null } : {}),
-        ...(data.isCurrent !== undefined ? { isCurrent: Boolean(data.isCurrent) } : {}),
+        ...(data.startDate !== undefined
+          ? { startDate: data.startDate as Date }
+          : {}),
+        ...(data.endDate !== undefined
+          ? { endDate: data.endDate as Date }
+          : {}),
+        ...(data.teachingStartDate !== undefined
+          ? { teachingStartDate: data.teachingStartDate as Date | null }
+          : {}),
+        ...(data.teachingEndDate !== undefined
+          ? { teachingEndDate: data.teachingEndDate as Date | null }
+          : {}),
+        ...(data.examStartDate !== undefined
+          ? { examStartDate: data.examStartDate as Date | null }
+          : {}),
+        ...(data.examEndDate !== undefined
+          ? { examEndDate: data.examEndDate as Date | null }
+          : {}),
+        ...(data.isCurrent !== undefined
+          ? { isCurrent: Boolean(data.isCurrent) }
+          : {}),
         ...(data.status !== undefined ? { status: data.status as string } : {}),
         updatedAt: new Date(),
       };
@@ -150,14 +231,18 @@ function createMemoryCalendarRepository(): AcademicCalendarRepository {
       return updated;
     },
     async setCurrentSemester(id) {
-      semesters.forEach((s) => { s.isCurrent = s.id === id; });
+      semesters.forEach((s) => {
+        s.isCurrent = s.id === id;
+      });
       return semesters.find((s) => s.id === id)!;
     },
 
     async findCalendarDays(filter) {
       let filtered = [...calendarDays];
       if (filter.academicYearId) {
-        filtered = filtered.filter((d) => d.academicYearId === filter.academicYearId);
+        filtered = filtered.filter(
+          (d) => d.academicYearId === filter.academicYearId,
+        );
       }
       if (filter.startDate) {
         filtered = filtered.filter((d) => d.date >= filter.startDate!);
@@ -169,14 +254,17 @@ function createMemoryCalendarRepository(): AcademicCalendarRepository {
         filtered = filtered.filter((d) => d.dayType === filter.dayType);
       }
       if (filter.isWorkingDay !== undefined) {
-        filtered = filtered.filter((d) => d.isWorkingDay === filter.isWorkingDay);
+        filtered = filtered.filter(
+          (d) => d.isWorkingDay === filter.isWorkingDay,
+        );
       }
       if (filter.departmentId !== undefined) {
         if (filter.departmentId === null) {
           filtered = filtered.filter((d) => d.departmentId === null);
         } else {
           filtered = filtered.filter(
-            (d) => d.departmentId === filter.departmentId || d.departmentId === null,
+            (d) =>
+              d.departmentId === filter.departmentId || d.departmentId === null,
           );
         }
       }
@@ -185,7 +273,8 @@ function createMemoryCalendarRepository(): AcademicCalendarRepository {
           (d) =>
             !d.appliesToEmployeeType ||
             d.appliesToEmployeeType === 'ALL' ||
-            d.appliesToEmployeeType.toUpperCase() === filter.appliesToEmployeeType!.toUpperCase(),
+            d.appliesToEmployeeType.toUpperCase() ===
+              filter.appliesToEmployeeType!.toUpperCase(),
         );
       }
       return { total: filtered.length, days: filtered };
@@ -205,23 +294,35 @@ function createMemoryCalendarRepository(): AcademicCalendarRepository {
             (d) =>
               !d.appliesToEmployeeType ||
               d.appliesToEmployeeType === 'ALL' ||
-              d.appliesToEmployeeType.toUpperCase() === options.appliesToEmployeeType!.toUpperCase(),
+              d.appliesToEmployeeType.toUpperCase() ===
+                options.appliesToEmployeeType!.toUpperCase(),
           )
         : matches;
 
       if (applicableMatches.length === 0) return null;
 
       if (options?.departmentId) {
-        const deptMatch = applicableMatches.find((d) => d.departmentId === options.departmentId);
+        const deptMatch = applicableMatches.find(
+          (d) => d.departmentId === options.departmentId,
+        );
         if (deptMatch) return deptMatch;
       }
-      return applicableMatches.find((d) => d.departmentId === null) ?? applicableMatches[0]!;
+      return (
+        applicableMatches.find((d) => d.departmentId === null) ??
+        applicableMatches[0]!
+      );
     },
     async findCalendarDaysByDateRange(startDate, endDate, options) {
-      let matches = calendarDays.filter((d) => d.date >= startDate && d.date <= endDate);
-      if (options?.departmentId !== undefined && options?.departmentId !== null) {
+      let matches = calendarDays.filter(
+        (d) => d.date >= startDate && d.date <= endDate,
+      );
+      if (
+        options?.departmentId !== undefined &&
+        options?.departmentId !== null
+      ) {
         matches = matches.filter(
-          (d) => d.departmentId === options.departmentId || d.departmentId === null,
+          (d) =>
+            d.departmentId === options.departmentId || d.departmentId === null,
         );
       }
       if (options?.appliesToEmployeeType) {
@@ -229,7 +330,8 @@ function createMemoryCalendarRepository(): AcademicCalendarRepository {
           (d) =>
             !d.appliesToEmployeeType ||
             d.appliesToEmployeeType === 'ALL' ||
-            d.appliesToEmployeeType.toUpperCase() === options.appliesToEmployeeType!.toUpperCase(),
+            d.appliesToEmployeeType.toUpperCase() ===
+              options.appliesToEmployeeType!.toUpperCase(),
         );
       }
       return matches;
@@ -282,16 +384,29 @@ function createMemoryCalendarRepository(): AcademicCalendarRepository {
         data.department?.connect?.id !== undefined
           ? data.department.connect.id
           : data.department?.disconnect
-          ? null
-          : calendarDays[idx]!.departmentId;
+            ? null
+            : calendarDays[idx]!.departmentId;
       const updated: CalendarDayRecord = {
         ...calendarDays[idx]!,
-        ...(data.dayType !== undefined ? { dayType: data.dayType as CalendarDayType } : {}),
-        ...(data.title !== undefined ? { title: data.title as string | null } : {}),
-        ...(data.description !== undefined ? { description: data.description as string | null } : {}),
-        ...(data.isWorkingDay !== undefined ? { isWorkingDay: Boolean(data.isWorkingDay) } : {}),
+        ...(data.dayType !== undefined
+          ? { dayType: data.dayType as CalendarDayType }
+          : {}),
+        ...(data.title !== undefined
+          ? { title: data.title as string | null }
+          : {}),
+        ...(data.description !== undefined
+          ? { description: data.description as string | null }
+          : {}),
+        ...(data.isWorkingDay !== undefined
+          ? { isWorkingDay: Boolean(data.isWorkingDay) }
+          : {}),
         departmentId: deptId,
-        ...(data.appliesToEmployeeType !== undefined ? { appliesToEmployeeType: data.appliesToEmployeeType as string | null } : {}),
+        ...(data.appliesToEmployeeType !== undefined
+          ? {
+              appliesToEmployeeType: data.appliesToEmployeeType as
+                string | null,
+            }
+          : {}),
         updatedAt: new Date(),
       };
       calendarDays[idx] = updated;
@@ -328,16 +443,28 @@ function createMemoryCalendarRepository(): AcademicCalendarRepository {
       restrictedHolidays.push(record);
       return record;
     },
-    async updateRestrictedHoliday(id, data: Prisma.RestrictedHolidayUpdateInput) {
+    async updateRestrictedHoliday(
+      id,
+      data: Prisma.RestrictedHolidayUpdateInput,
+    ) {
       const idx = restrictedHolidays.findIndex((r) => r.id === id);
       if (idx === -1) throw new Error('Not found');
       const updated: RestrictedHolidayRecord = {
         ...restrictedHolidays[idx]!,
         ...(data.name !== undefined ? { name: data.name as string } : {}),
         ...(data.date !== undefined ? { date: data.date as Date } : {}),
-        ...(data.annualYear !== undefined ? { annualYear: data.annualYear as string } : {}),
-        ...(data.eligibleEmployeeTypes !== undefined ? { eligibleEmployeeTypes: data.eligibleEmployeeTypes as string | null } : {}),
-        ...(data.description !== undefined ? { description: data.description as string | null } : {}),
+        ...(data.annualYear !== undefined
+          ? { annualYear: data.annualYear as string }
+          : {}),
+        ...(data.eligibleEmployeeTypes !== undefined
+          ? {
+              eligibleEmployeeTypes: data.eligibleEmployeeTypes as
+                string | null,
+            }
+          : {}),
+        ...(data.description !== undefined
+          ? { description: data.description as string | null }
+          : {}),
         updatedAt: new Date(),
       };
       restrictedHolidays[idx] = updated;
@@ -426,7 +553,10 @@ test('Academic Year: create, prevent duplicates, and manage current year', async
   assert.equal(current?.name, '2027–28');
 
   // Verify year1 is no longer current
-  const refreshedYear1 = await service.getAcademicYearById(adminAccess, year1.id);
+  const refreshedYear1 = await service.getAcademicYearById(
+    adminAccess,
+    year1.id,
+  );
   assert.equal(refreshedYear1.isCurrent, false);
 });
 
@@ -496,7 +626,8 @@ test('Domain Rules: Special Working Day overrides normal weekly off', async () =
     isWorkingDay: true,
   });
 
-  const overrideClassification = await service.getDayClassification('2026-11-08');
+  const overrideClassification =
+    await service.getDayClassification('2026-11-08');
   assert.equal(overrideClassification.dayType, 'SPECIAL_WORKING_DAY');
   assert.equal(overrideClassification.isWorkingDay, true);
 
@@ -527,7 +658,8 @@ test('Domain Rules: Public Holiday forces isWorkingDay = false', async () => {
     isWorkingDay: false,
   });
 
-  const holidayClassification = await service.getDayClassification('2026-11-11');
+  const holidayClassification =
+    await service.getDayClassification('2026-11-11');
   assert.equal(holidayClassification.dayType, 'PUBLIC_HOLIDAY');
   assert.equal(holidayClassification.isWorkingDay, false);
 
@@ -630,10 +762,16 @@ test('Integration: getWorkingDaysBetween and getNonWorkingDaysBetween calculatio
 
   // Week: 2026-11-09 (Monday) to 2026-11-15 (Sunday) = 7 days
   // Standard: Mon-Sat working (6 days), Sun off (1 day)
-  const standardWorkingDays = await service.getWorkingDaysBetween('2026-11-09', '2026-11-15');
+  const standardWorkingDays = await service.getWorkingDaysBetween(
+    '2026-11-09',
+    '2026-11-15',
+  );
   assert.equal(standardWorkingDays, 6);
 
-  const standardNonWorkingDays = await service.getNonWorkingDaysBetween('2026-11-09', '2026-11-15');
+  const standardNonWorkingDays = await service.getNonWorkingDaysBetween(
+    '2026-11-09',
+    '2026-11-15',
+  );
   assert.equal(standardNonWorkingDays, 1);
 
   // Now declare Wednesday (2026-11-11) as PUBLIC_HOLIDAY
@@ -646,7 +784,10 @@ test('Integration: getWorkingDaysBetween and getNonWorkingDaysBetween calculatio
   });
 
   // Now working days should be 5 (Mon, Tue, Thu, Fri, Sat)
-  const withHolidayWorkingDays = await service.getWorkingDaysBetween('2026-11-09', '2026-11-15');
+  const withHolidayWorkingDays = await service.getWorkingDaysBetween(
+    '2026-11-09',
+    '2026-11-15',
+  );
   assert.equal(withHolidayWorkingDays, 5);
 
   // Now declare Sunday (2026-11-15) as SPECIAL_WORKING_DAY
@@ -659,8 +800,28 @@ test('Integration: getWorkingDaysBetween and getNonWorkingDaysBetween calculatio
   });
 
   // Working days should be 6 (Mon, Tue, Thu, Fri, Sat, Sun)
-  const withSpecialSunday = await service.getWorkingDaysBetween('2026-11-09', '2026-11-15');
+  const withSpecialSunday = await service.getWorkingDaysBetween(
+    '2026-11-09',
+    '2026-11-15',
+  );
   assert.equal(withSpecialSunday, 6);
+
+  // On-duty attendance credit uses these exact dates.
+  const dates = await service.getWorkingDatesBetween(
+    '2026-11-09',
+    '2026-11-15',
+  );
+  assert.deepEqual(
+    dates.map((date) => date.toISOString().slice(0, 10)),
+    [
+      '2026-11-09',
+      '2026-11-10',
+      '2026-11-12',
+      '2026-11-13',
+      '2026-11-14',
+      '2026-11-15',
+    ],
+  );
 });
 
 test('Date-Range Entry: Vacation creates days across date range', async () => {
@@ -842,13 +1003,48 @@ test('Working Pattern: weekly pattern is fully configurable and affects working 
   // Administrator updates working pattern: make Saturday (6) non-working and Sunday (0) working
   await service.updateWeeklyWorkingPatterns(adminAccess, {
     patterns: [
-      { dayOfWeek: 0, dayName: 'Sunday', isWorkingDay: true, description: 'Shifted Working Day' },
-      { dayOfWeek: 1, dayName: 'Monday', isWorkingDay: true, description: 'Working Day' },
-      { dayOfWeek: 2, dayName: 'Tuesday', isWorkingDay: true, description: 'Working Day' },
-      { dayOfWeek: 3, dayName: 'Wednesday', isWorkingDay: true, description: 'Working Day' },
-      { dayOfWeek: 4, dayName: 'Thursday', isWorkingDay: true, description: 'Working Day' },
-      { dayOfWeek: 5, dayName: 'Friday', isWorkingDay: true, description: 'Working Day' },
-      { dayOfWeek: 6, dayName: 'Saturday', isWorkingDay: false, description: 'New Weekly Off' },
+      {
+        dayOfWeek: 0,
+        dayName: 'Sunday',
+        isWorkingDay: true,
+        description: 'Shifted Working Day',
+      },
+      {
+        dayOfWeek: 1,
+        dayName: 'Monday',
+        isWorkingDay: true,
+        description: 'Working Day',
+      },
+      {
+        dayOfWeek: 2,
+        dayName: 'Tuesday',
+        isWorkingDay: true,
+        description: 'Working Day',
+      },
+      {
+        dayOfWeek: 3,
+        dayName: 'Wednesday',
+        isWorkingDay: true,
+        description: 'Working Day',
+      },
+      {
+        dayOfWeek: 4,
+        dayName: 'Thursday',
+        isWorkingDay: true,
+        description: 'Working Day',
+      },
+      {
+        dayOfWeek: 5,
+        dayName: 'Friday',
+        isWorkingDay: true,
+        description: 'Working Day',
+      },
+      {
+        dayOfWeek: 6,
+        dayName: 'Saturday',
+        isWorkingDay: false,
+        description: 'New Weekly Off',
+      },
     ],
   });
 
@@ -896,15 +1092,23 @@ test('Vacation & Scope: Vacation scoped to TEACHING does not make date non-worki
 
   // Working day count across 2026-10-12 (Mon) to 2026-10-17 (Sat) (6 days total)
   // For teaching: 5 working days (Thursday is vacation)
-  const teachingWorkingDays = await service.getWorkingDaysBetween('2026-10-12', '2026-10-17', {
-    employeeType: 'TEACHING',
-  });
+  const teachingWorkingDays = await service.getWorkingDaysBetween(
+    '2026-10-12',
+    '2026-10-17',
+    {
+      employeeType: 'TEACHING',
+    },
+  );
   assert.equal(teachingWorkingDays, 5);
 
   // For non-teaching: 6 working days (Thursday is normal working day)
-  const nonTeachingWorkingDays = await service.getWorkingDaysBetween('2026-10-12', '2026-10-17', {
-    employeeType: 'NON_TEACHING',
-  });
+  const nonTeachingWorkingDays = await service.getWorkingDaysBetween(
+    '2026-10-12',
+    '2026-10-17',
+    {
+      employeeType: 'NON_TEACHING',
+    },
+  );
   assert.equal(nonTeachingWorkingDays, 6);
 });
 
@@ -931,16 +1135,33 @@ test('RBAC: Super Admin and HR Admin can manage; HOD, Faculty, and Non-Teaching 
   assert.ok(nonTeachingGrants.includes('academic_calendar.read.department'));
 
   // Principal, HOD, Faculty, Non-Teaching do NOT have manage permission
-  assert.equal(principalGrants.some((g) => g.startsWith('academic_calendar.manage')), false);
-  assert.equal(hodGrants.some((g) => g.startsWith('academic_calendar.manage')), false);
-  assert.equal(facultyGrants.some((g) => g.startsWith('academic_calendar.manage')), false);
-  assert.equal(nonTeachingGrants.some((g) => g.startsWith('academic_calendar.manage')), false);
+  assert.equal(
+    principalGrants.some((g) => g.startsWith('academic_calendar.manage')),
+    false,
+  );
+  assert.equal(
+    hodGrants.some((g) => g.startsWith('academic_calendar.manage')),
+    false,
+  );
+  assert.equal(
+    facultyGrants.some((g) => g.startsWith('academic_calendar.manage')),
+    false,
+  );
+  assert.equal(
+    nonTeachingGrants.some((g) => g.startsWith('academic_calendar.manage')),
+    false,
+  );
 });
 
 test('Backend Scoping: Faculty cannot access unrelated department-only calendar records', async () => {
   const repo = createMemoryCalendarRepository();
   const service = createAcademicCalendarService(repo);
-  const adminAccess: Access = { scope: 'all', userId: 'admin', employeeId: null, departmentId: null };
+  const adminAccess: Access = {
+    scope: 'all',
+    userId: 'admin',
+    employeeId: null,
+    departmentId: null,
+  };
   const facultyDept1Access: Access = {
     scope: 'department',
     userId: 'fac-cse',
@@ -988,15 +1209,23 @@ test('Backend Scoping: Faculty cannot access unrelated department-only calendar 
   // 1. Faculty queries calendar without department parameter -> automatically scoped to Dept 1 + institution-wide
   const facultyList = await service.listCalendarDays(facultyDept1Access, {});
   const returnedIds = facultyList.data.map((d) => d.id);
-  assert.ok(returnedIds.includes(cseEvent.id), 'Faculty should receive own department records');
-  assert.equal(returnedIds.includes(eceEvent.id), false, 'Faculty must NOT receive unrelated department records');
+  assert.ok(
+    returnedIds.includes(cseEvent.id),
+    'Faculty should receive own department records',
+  );
+  assert.equal(
+    returnedIds.includes(eceEvent.id),
+    false,
+    'Faculty must NOT receive unrelated department records',
+  );
 
   // 2. Faculty explicitly queries another department (dept 2) -> 403 Forbidden
   await assert.rejects(
     async () => {
       await service.listCalendarDays(facultyDept1Access, { departmentId: 2 });
     },
-    (err: { status?: number; message?: string }) => err.status === 403 && /another department/i.test(err.message ?? ''),
+    (err: { status?: number; message?: string }) =>
+      err.status === 403 && /another department/i.test(err.message ?? ''),
   );
 
   // 3. Faculty queries single calendar day for Dept 2 -> 403 Forbidden
@@ -1004,7 +1233,9 @@ test('Backend Scoping: Faculty cannot access unrelated department-only calendar 
     async () => {
       await service.getCalendarDayById(facultyDept1Access, eceEvent.id);
     },
-    (err: { status?: number; message?: string }) => err.status === 403 && /department calendar record/i.test(err.message ?? ''),
+    (err: { status?: number; message?: string }) =>
+      err.status === 403 &&
+      /department calendar record/i.test(err.message ?? ''),
   );
 
   // 4. Faculty queries single calendar day for Dept 1 -> Succeeds
@@ -1015,7 +1246,12 @@ test('Backend Scoping: Faculty cannot access unrelated department-only calendar 
 test('Backend Scoping: HOD receives appropriate department-scoped records + institution-wide records', async () => {
   const repo = createMemoryCalendarRepository();
   const service = createAcademicCalendarService(repo);
-  const adminAccess: Access = { scope: 'all', userId: 'admin', employeeId: null, departmentId: null };
+  const adminAccess: Access = {
+    scope: 'all',
+    userId: 'admin',
+    employeeId: null,
+    departmentId: null,
+  };
   const hodEceAccess: Access = {
     scope: 'department',
     userId: 'hod-ece',
@@ -1073,14 +1309,21 @@ test('Backend Scoping: HOD receives appropriate department-scoped records + inst
     async () => {
       await service.getCalendarDayById(hodEceAccess, cseDay.id);
     },
-    (err: { status?: number; message?: string }) => err.status === 403 && /department calendar record/i.test(err.message ?? ''),
+    (err: { status?: number; message?: string }) =>
+      err.status === 403 &&
+      /department calendar record/i.test(err.message ?? ''),
   );
 });
 
 test('Backend Scoping: Non-Teaching staff does not incorrectly receive Teaching-only vacation records', async () => {
   const repo = createMemoryCalendarRepository();
   const service = createAcademicCalendarService(repo);
-  const adminAccess: Access = { scope: 'all', userId: 'admin', employeeId: null, departmentId: null };
+  const adminAccess: Access = {
+    scope: 'all',
+    userId: 'admin',
+    employeeId: null,
+    departmentId: null,
+  };
   const nonTeachingAccess: Access = {
     scope: 'department',
     userId: 'staff-nt',
@@ -1144,16 +1387,23 @@ test('Backend Scoping: Non-Teaching staff does not incorrectly receive Teaching-
   // 1. Non-Teaching lists calendar days -> does not see Teaching-only vacation
   const list = await service.listCalendarDays(nonTeachingAccess, {});
   const returnedIds = list.data.map((d) => d.id);
-  assert.equal(returnedIds.includes(teachingVacation.id), false, 'Non-Teaching staff must not receive Teaching-only vacation');
+  assert.equal(
+    returnedIds.includes(teachingVacation.id),
+    false,
+    'Non-Teaching staff must not receive Teaching-only vacation',
+  );
   assert.ok(returnedIds.includes(allStaffVacation.id));
   assert.ok(returnedIds.includes(nonTeachingTraining.id));
 
   // 2. Non-Teaching explicitly requests teaching-only records -> 403 Forbidden
   await assert.rejects(
     async () => {
-      await service.listCalendarDays(nonTeachingAccess, { appliesToEmployeeType: 'TEACHING' });
+      await service.listCalendarDays(nonTeachingAccess, {
+        appliesToEmployeeType: 'TEACHING',
+      });
     },
-    (err: { status?: number; message?: string }) => err.status === 403 && /teaching-only/i.test(err.message ?? ''),
+    (err: { status?: number; message?: string }) =>
+      err.status === 403 && /teaching-only/i.test(err.message ?? ''),
   );
 
   // 3. Non-Teaching queries single teaching-only calendar day by id -> 403 Forbidden
@@ -1161,21 +1411,43 @@ test('Backend Scoping: Non-Teaching staff does not incorrectly receive Teaching-
     async () => {
       await service.getCalendarDayById(nonTeachingAccess, teachingVacation.id);
     },
-    (err: { status?: number; message?: string }) => err.status === 403 && /teaching-only/i.test(err.message ?? ''),
+    (err: { status?: number; message?: string }) =>
+      err.status === 403 && /teaching-only/i.test(err.message ?? ''),
   );
 
   // 4. Non-Teaching lists restricted holidays -> Teaching-only RH is filtered out
-  const rhList = await service.listRestrictedHolidays(nonTeachingAccess, '2026–27');
-  assert.equal(rhList.some((r) => r.name === 'Special Teaching Commemoration'), false);
+  const rhList = await service.listRestrictedHolidays(
+    nonTeachingAccess,
+    '2026–27',
+  );
+  assert.equal(
+    rhList.some((r) => r.name === 'Special Teaching Commemoration'),
+    false,
+  );
   assert.ok(rhList.some((r) => r.id === generalRh.id));
 });
 
 test('Backend Scoping: Principal, HR Admin, and Super Admin can query across all departments and categories', async () => {
   const repo = createMemoryCalendarRepository();
   const service = createAcademicCalendarService(repo);
-  const superAdminAccess: Access = { scope: 'all', userId: 'sa', employeeId: null, departmentId: null };
-  const principalAccess: Access = { scope: 'all', userId: 'princ', employeeId: 'emp-p', departmentId: null };
-  const hrAdminAccess: Access = { scope: 'all', userId: 'hr', employeeId: 'emp-hr', departmentId: null };
+  const superAdminAccess: Access = {
+    scope: 'all',
+    userId: 'sa',
+    employeeId: null,
+    departmentId: null,
+  };
+  const principalAccess: Access = {
+    scope: 'all',
+    userId: 'princ',
+    employeeId: 'emp-p',
+    departmentId: null,
+  };
+  const hrAdminAccess: Access = {
+    scope: 'all',
+    userId: 'hr',
+    employeeId: 'emp-hr',
+    departmentId: null,
+  };
 
   const year = await service.createAcademicYear(superAdminAccess, {
     name: '2026–27',
@@ -1219,7 +1491,9 @@ test('Backend Scoping: Principal, HR Admin, and Super Admin can query across all
     assert.ok(ids.includes(teachingDay.id));
 
     // 2. Can filter by department 2 without 403
-    const dept2Days = await service.listCalendarDays(access, { departmentId: 2 });
+    const dept2Days = await service.listCalendarDays(access, {
+      departmentId: 2,
+    });
     assert.ok(dept2Days.data.some((d) => d.id === eceDay.id));
 
     // 3. Can fetch single calendar day by id for any department

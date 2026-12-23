@@ -20,11 +20,29 @@ import {
 } from '../lib/calendar-api';
 import { theme } from '../lib/theme';
 
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAY_NAMES = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
 
 const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 type CalendarTab = 'Upcoming' | 'Month View' | 'Restricted (RH)';
@@ -48,8 +66,12 @@ function CalendarLoadState({
     <View style={styles.loadingWrapper}>
       {failed ? (
         <>
-          <Text accessibilityRole="alert" style={styles.emptyText}>{message}</Text>
-          <Button variant="text" onPress={retry}>Try again</Button>
+          <Text accessibilityRole="alert" style={styles.emptyText}>
+            {message}
+          </Text>
+          <Button variant="text" onPress={retry}>
+            Try again
+          </Button>
         </>
       ) : (
         <>
@@ -90,7 +112,10 @@ export default function AcademicCalendarScreen() {
   const overview = overviewQuery.isSuccess ? overviewQuery.data : undefined;
   const days = daysQuery.data ?? [];
   const restrictedHolidays = restrictedQuery.data ?? [];
-  const refreshing = overviewQuery.isRefetching || daysQuery.isRefetching || restrictedQuery.isRefetching;
+  const refreshing =
+    overviewQuery.isRefetching ||
+    daysQuery.isRefetching ||
+    restrictedQuery.isRefetching;
   const onRefresh = () => {
     void overviewQuery.refetch();
     void daysQuery.refetch();
@@ -112,21 +137,53 @@ export default function AcademicCalendarScreen() {
   const getBadgeStyle = (dayType: string, isWorking: boolean) => {
     switch (dayType) {
       case 'PUBLIC_HOLIDAY':
-        return { bg: theme.colors.coralContainer, text: theme.colors.coralInk, label: 'Public Holiday' };
+        return {
+          bg: theme.colors.coralContainer,
+          text: theme.colors.coralInk,
+          label: 'Public Holiday',
+        };
       case 'RESTRICTED_HOLIDAY':
-        return { bg: theme.colors.amberContainer, text: theme.colors.amberInk, label: 'Restricted Holiday' };
+        return {
+          bg: theme.colors.amberContainer,
+          text: theme.colors.amberInk,
+          label: 'Restricted Holiday',
+        };
       case 'VACATION':
-        return { bg: theme.colors.violetContainer, text: theme.colors.violet, label: 'Vacation' };
+        return {
+          bg: theme.colors.violetContainer,
+          text: theme.colors.violet,
+          label: 'Vacation',
+        };
       case 'EXAMINATION':
-        return { bg: theme.colors.blueContainer, text: theme.colors.brandBlue, label: 'Exam Period' };
+        return {
+          bg: theme.colors.blueContainer,
+          text: theme.colors.brandBlue,
+          label: 'Exam Period',
+        };
       case 'INSTITUTIONAL_EVENT':
-        return { bg: theme.colors.blueContainer, text: theme.colors.brandBlue, label: 'College Event' };
+        return {
+          bg: theme.colors.blueContainer,
+          text: theme.colors.brandBlue,
+          label: 'College Event',
+        };
       case 'ACADEMIC_EVENT':
-        return { bg: theme.colors.violetContainer, text: theme.colors.violet, label: 'Academic Event' };
+        return {
+          bg: theme.colors.violetContainer,
+          text: theme.colors.violet,
+          label: 'Academic Event',
+        };
       case 'SPECIAL_WORKING_DAY':
-        return { bg: theme.colors.mintContainer, text: theme.colors.mintInk, label: 'Special Working' };
+        return {
+          bg: theme.colors.mintContainer,
+          text: theme.colors.mintInk,
+          label: 'Special Working',
+        };
       case 'WEEKLY_OFF':
-        return { bg: theme.colors.muted, text: theme.colors.mutedForeground, label: 'Weekly Off' };
+        return {
+          bg: theme.colors.muted,
+          text: theme.colors.mutedForeground,
+          label: 'Weekly Off',
+        };
       default:
         return {
           bg: isWorking ? theme.colors.mintContainer : theme.colors.muted,
@@ -140,29 +197,36 @@ export default function AcademicCalendarScreen() {
     <DetailScreen title="Academic Calendar">
       <ScrollView
         contentContainerStyle={styles.container}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
       >
         {/* Term & Academic Year Card */}
-        {overview && <View style={styles.termCard}>
-          <View style={styles.termHeader}>
-            <View>
-              <Text style={styles.termYear}>
-                {overview.currentAcademicYear?.name ?? 'No active academic year'}
-              </Text>
-              <Text style={styles.termName}>
-                {overview.currentSemester?.name ?? 'No active semester'}
-              </Text>
+        {overview && (
+          <View style={styles.termCard}>
+            <View style={styles.termHeader}>
+              <View>
+                <Text style={styles.termYear}>
+                  {overview.currentAcademicYear?.name ??
+                    'No active academic year'}
+                </Text>
+                <Text style={styles.termName}>
+                  {overview.currentSemester?.name ?? 'No active semester'}
+                </Text>
+              </View>
+              {overview.currentSemester && (
+                <View style={styles.termBadge}>
+                  <Text style={styles.termBadgeText}>
+                    {overview.semesterWorkingDays} Term Days
+                  </Text>
+                </View>
+              )}
             </View>
-            {overview.currentSemester && <View style={styles.termBadge}>
-              <Text style={styles.termBadgeText}>
-                {overview.semesterWorkingDays} Term Days
-              </Text>
-            </View>}
+            <Text style={styles.termDates}>
+              Jain College of Engineering & Technology, Hubballi
+            </Text>
           </View>
-          <Text style={styles.termDates}>
-            Jain College of Engineering & Technology, Hubballi
-          </Text>
-        </View>}
+        )}
 
         {/* View Segmented Switcher */}
         <View style={styles.segmentWrapper}>
@@ -183,8 +247,11 @@ export default function AcademicCalendarScreen() {
         ) : tab === 'Upcoming' && overview ? (
           <View style={styles.section}>
             {/* Upcoming Holidays */}
-            <Text style={styles.sectionTitle}>UPCOMING INSTITUTIONAL HOLIDAYS</Text>
-            {overview?.upcomingHolidays && overview.upcomingHolidays.length > 0 ? (
+            <Text style={styles.sectionTitle}>
+              UPCOMING INSTITUTIONAL HOLIDAYS
+            </Text>
+            {overview?.upcomingHolidays &&
+            overview.upcomingHolidays.length > 0 ? (
               <View style={styles.cardGroup}>
                 {overview.upcomingHolidays.map((h, i) => {
                   const d = new Date(h.date);
@@ -197,7 +264,8 @@ export default function AcademicCalendarScreen() {
                       key={h.id}
                       style={[
                         styles.dayRow,
-                        i < overview.upcomingHolidays.length - 1 && styles.rowDivider,
+                        i < overview.upcomingHolidays.length - 1 &&
+                          styles.rowDivider,
                       ]}
                     >
                       <View style={styles.dateBlock}>
@@ -205,12 +273,21 @@ export default function AcademicCalendarScreen() {
                         <Text style={styles.dateDay}>{dayName}</Text>
                       </View>
                       <View style={styles.dayInfo}>
-                        <Text style={styles.dayTitle}>{h.title || 'Holiday'}</Text>
+                        <Text style={styles.dayTitle}>
+                          {h.title || 'Holiday'}
+                        </Text>
                         <Text style={styles.daySub}>
-                          {h.dayType === 'PUBLIC_HOLIDAY' ? 'Official Public Holiday' : 'Restricted Holiday'}
+                          {h.dayType === 'PUBLIC_HOLIDAY'
+                            ? 'Official Public Holiday'
+                            : 'Restricted Holiday'}
                         </Text>
                       </View>
-                      <View style={[styles.pillBadge, { backgroundColor: badge.bg }]}>
+                      <View
+                        style={[
+                          styles.pillBadge,
+                          { backgroundColor: badge.bg },
+                        ]}
+                      >
                         <Text style={[styles.pillText, { color: badge.text }]}>
                           {badge.label}
                         </Text>
@@ -221,15 +298,20 @@ export default function AcademicCalendarScreen() {
               </View>
             ) : (
               <View style={styles.emptyCard}>
-                <Text style={styles.emptyText}>No upcoming public holidays within the next 30 days.</Text>
+                <Text style={styles.emptyText}>
+                  No upcoming public holidays within the next 30 days.
+                </Text>
               </View>
             )}
 
             {/* Upcoming Academic & Exam Events */}
-            <Text style={[styles.sectionTitle, { marginTop: theme.spacing.lg }]}>
+            <Text
+              style={[styles.sectionTitle, { marginTop: theme.spacing.lg }]}
+            >
               ACADEMIC EVENTS & EXAMINATIONS
             </Text>
-            {overview?.upcomingAcademicEvents && overview.upcomingAcademicEvents.length > 0 ? (
+            {overview?.upcomingAcademicEvents &&
+            overview.upcomingAcademicEvents.length > 0 ? (
               <View style={styles.cardGroup}>
                 {overview.upcomingAcademicEvents.map((e, i) => {
                   const d = new Date(e.date);
@@ -242,7 +324,8 @@ export default function AcademicCalendarScreen() {
                       key={e.id}
                       style={[
                         styles.dayRow,
-                        i < overview.upcomingAcademicEvents.length - 1 && styles.rowDivider,
+                        i < overview.upcomingAcademicEvents.length - 1 &&
+                          styles.rowDivider,
                       ]}
                     >
                       <View style={styles.dateBlock}>
@@ -250,12 +333,21 @@ export default function AcademicCalendarScreen() {
                         <Text style={styles.dateDay}>{dayName}</Text>
                       </View>
                       <View style={styles.dayInfo}>
-                        <Text style={styles.dayTitle}>{e.title || 'Academic Event'}</Text>
+                        <Text style={styles.dayTitle}>
+                          {e.title || 'Academic Event'}
+                        </Text>
                         <Text style={styles.daySub}>
-                          {e.isWorkingDay ? 'Regular working day' : 'Non-instructional'}
+                          {e.isWorkingDay
+                            ? 'Regular working day'
+                            : 'Non-instructional'}
                         </Text>
                       </View>
-                      <View style={[styles.pillBadge, { backgroundColor: badge.bg }]}>
+                      <View
+                        style={[
+                          styles.pillBadge,
+                          { backgroundColor: badge.bg },
+                        ]}
+                      >
                         <Text style={[styles.pillText, { color: badge.text }]}>
                           {badge.label}
                         </Text>
@@ -266,7 +358,9 @@ export default function AcademicCalendarScreen() {
               </View>
             ) : (
               <View style={styles.emptyCard}>
-                <Text style={styles.emptyText}>No upcoming exam periods or academic events listed.</Text>
+                <Text style={styles.emptyText}>
+                  No upcoming exam periods or academic events listed.
+                </Text>
               </View>
             )}
           </View>
@@ -274,7 +368,11 @@ export default function AcademicCalendarScreen() {
           <View style={styles.section}>
             {/* Month Header Navigation */}
             <View style={styles.monthHeader}>
-              <Pressable onPress={prevMonth} style={styles.navButton} accessibilityLabel="Previous month">
+              <Pressable
+                onPress={prevMonth}
+                style={styles.navButton}
+                accessibilityLabel="Previous month"
+              >
                 <Text style={styles.navButtonText}>‹</Text>
               </Pressable>
               <Pressable onPress={goToToday} style={styles.monthTitleWrapper}>
@@ -283,7 +381,11 @@ export default function AcademicCalendarScreen() {
                 </Text>
                 <Text style={styles.monthSub}>Tap for today</Text>
               </Pressable>
-              <Pressable onPress={nextMonth} style={styles.navButton} accessibilityLabel="Next month">
+              <Pressable
+                onPress={nextMonth}
+                style={styles.navButton}
+                accessibilityLabel="Next month"
+              >
                 <Text style={styles.navButtonText}>›</Text>
               </Pressable>
             </View>
@@ -298,7 +400,8 @@ export default function AcademicCalendarScreen() {
             ) : days.length === 0 ? (
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyText}>
-                  No declared calendar entries or holidays for {MONTH_NAMES[month]} {year}.
+                  No declared calendar entries or holidays for{' '}
+                  {MONTH_NAMES[month]} {year}.
                 </Text>
               </View>
             ) : (
@@ -312,21 +415,31 @@ export default function AcademicCalendarScreen() {
                   return (
                     <View
                       key={item.id}
-                      style={[styles.dayRow, i < days.length - 1 && styles.rowDivider]}
+                      style={[
+                        styles.dayRow,
+                        i < days.length - 1 && styles.rowDivider,
+                      ]}
                     >
                       <View style={styles.dateBlock}>
                         <Text style={styles.dateNumber}>{dateNum}</Text>
                         <Text style={styles.dateDay}>{dayName}</Text>
                       </View>
                       <View style={styles.dayInfo}>
-                        <Text style={styles.dayTitle}>{item.title || badge.label}</Text>
+                        <Text style={styles.dayTitle}>
+                          {item.title || badge.label}
+                        </Text>
                         {item.description ? (
                           <Text style={styles.daySub} numberOfLines={1}>
                             {item.description}
                           </Text>
                         ) : null}
                       </View>
-                      <View style={[styles.pillBadge, { backgroundColor: badge.bg }]}>
+                      <View
+                        style={[
+                          styles.pillBadge,
+                          { backgroundColor: badge.bg },
+                        ]}
+                      >
                         <Text style={[styles.pillText, { color: badge.text }]}>
                           {badge.label}
                         </Text>
@@ -340,9 +453,12 @@ export default function AcademicCalendarScreen() {
         ) : (
           /* TAB 3: RESTRICTED HOLIDAYS (RH) */
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>ANNUAL RESTRICTED HOLIDAYS (RH)</Text>
+            <Text style={styles.sectionTitle}>
+              ANNUAL RESTRICTED HOLIDAYS (RH)
+            </Text>
             <Text style={styles.sectionDesc}>
-              JCET faculty and staff can elect eligible restricted holidays when submitting Casual Leave applications.
+              JCET faculty and staff can elect eligible restricted holidays when
+              submitting Casual Leave applications.
             </Text>
 
             {!restrictedQuery.isSuccess ? (
@@ -353,7 +469,9 @@ export default function AcademicCalendarScreen() {
               />
             ) : restrictedHolidays.length === 0 ? (
               <View style={styles.emptyCard}>
-                <Text style={styles.emptyText}>No restricted holidays declared for this academic cycle.</Text>
+                <Text style={styles.emptyText}>
+                  No restricted holidays declared for this academic cycle.
+                </Text>
               </View>
             ) : (
               <View style={styles.cardGroup}>
@@ -373,16 +491,29 @@ export default function AcademicCalendarScreen() {
                     >
                       <View style={styles.dateBlock}>
                         <Text style={styles.dateNumber}>{dateNum}</Text>
-                        <Text style={styles.dateDay}>{monthName?.slice(0, 3)}</Text>
+                        <Text style={styles.dateDay}>
+                          {monthName?.slice(0, 3)}
+                        </Text>
                       </View>
                       <View style={styles.dayInfo}>
                         <Text style={styles.dayTitle}>{rh.name}</Text>
                         <Text style={styles.daySub}>
-                          {dayName} · {rh.annualYear} · {rh.eligibleEmployeeTypes || 'All Staff'}
+                          {dayName} · {rh.annualYear} ·{' '}
+                          {rh.eligibleEmployeeTypes || 'All Staff'}
                         </Text>
                       </View>
-                      <View style={[styles.pillBadge, { backgroundColor: theme.colors.amberContainer }]}>
-                        <Text style={[styles.pillText, { color: theme.colors.amberInk }]}>
+                      <View
+                        style={[
+                          styles.pillBadge,
+                          { backgroundColor: theme.colors.amberContainer },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.pillText,
+                            { color: theme.colors.amberInk },
+                          ]}
+                        >
                           RH
                         </Text>
                       </View>

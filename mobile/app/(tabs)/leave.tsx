@@ -137,8 +137,7 @@ function LeaveRecords({
   // don't gate on it; the overview only renders on the Approvals tab anyway.)
   const navigation = useNavigation();
   useEffect(
-    () =>
-      navigation.addListener('tabPress' as never, () => setOverview(true)),
+    () => navigation.addListener('tabPress' as never, () => setOverview(true)),
     [navigation],
   );
   const [personalSection, setPersonalSection] = useState('balances');

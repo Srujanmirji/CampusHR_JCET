@@ -11,8 +11,7 @@
       "autoIncrement": true,
       "env": {
         "APP_VARIANT": "staging",
-        "EXPO_PUBLIC_API_URL": "https://campushr-jcet-staging.up.railway.app/api/v1",
-        "EXPO_PUBLIC_SOCKET_URL": "https://campushr-jcet-staging.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://campushr-jcet.vercel.app/api/v1"
       },
       "android": {
         "buildType": "apk"
@@ -20,6 +19,26 @@
     },
     "staging-apk": {
       "extends": "staging",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production": {
+      "distribution": "store",
+      "developmentClient": false,
+      "environment": "production",
+      "autoIncrement": true,
+      "env": {
+        "APP_VARIANT": "production",
+        "EXPO_PUBLIC_API_URL": "https://campushr-jcet.vercel.app/api/v1"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "production-apk": {
+      "extends": "production",
       "distribution": "internal",
       "android": {
         "buildType": "apk"

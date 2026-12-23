@@ -122,7 +122,10 @@ test('employee bulk import validates dry-run rows, skips duplicates, and commits
     }) as unknown as Response;
 
   // Dry run does not write
-  await handler({ body: { dryRun: true, rows }, ip: '127.0.0.1' } as Request, makeRes());
+  await handler(
+    { body: { dryRun: true, rows }, ip: '127.0.0.1' } as Request,
+    makeRes(),
+  );
   assert.equal(statusCode, 200);
   const dryData = (jsonBody as { data: Record<string, unknown> }).data;
   assert.equal(dryData.validOrCreatedCount, 1);
@@ -131,7 +134,10 @@ test('employee bulk import validates dry-run rows, skips duplicates, and commits
   assert.equal(created.length, 0);
 
   // Commit writes only the 1 valid row with its biometricPin
-  await handler({ body: { dryRun: false, rows }, ip: '127.0.0.1' } as Request, makeRes());
+  await handler(
+    { body: { dryRun: false, rows }, ip: '127.0.0.1' } as Request,
+    makeRes(),
+  );
   assert.equal(statusCode, 201);
   assert.equal(created.length, 1);
   assert.equal(created[0]?.employeeCode, 'JCET-CSE-101');

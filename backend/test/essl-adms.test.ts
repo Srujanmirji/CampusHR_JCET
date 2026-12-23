@@ -58,7 +58,10 @@ test('eSSL ADMS router enforces SN allowlist, answers handshake, and syncs ATTLO
   } as unknown as PrismaClient;
 
   const app = express();
-  app.use('/iclock', createEsslAdmsRouter(mockAttendance, mockPrisma, 'SN-LBM01'));
+  app.use(
+    '/iclock',
+    createEsslAdmsRouter(mockAttendance, mockPrisma, 'SN-LBM01'),
+  );
 
   const server = app.listen(0);
   const { port } = server.address() as { port: number };
@@ -70,7 +73,9 @@ test('eSSL ADMS router enforces SN allowlist, answers handshake, and syncs ATTLO
     assert.equal(badSn.status, 403);
 
     // Valid handshake -> 200 with TimeZone=330 and Realtime=1
-    const handshake = await fetch(`${base}/iclock/cdata?SN=SN-LBM01&options=all`);
+    const handshake = await fetch(
+      `${base}/iclock/cdata?SN=SN-LBM01&options=all`,
+    );
     assert.equal(handshake.status, 200);
     const handshakeText = await handshake.text();
     assert.match(handshakeText, /GET OPTION FROM: SN-LBM01/);

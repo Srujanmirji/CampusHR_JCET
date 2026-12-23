@@ -24,16 +24,41 @@ export interface Notifier {
   ): Promise<void>;
 }
 
+export interface NotificationPrefs {
+  emailAlerts: boolean;
+  inAppNotifications: boolean;
+}
+
 export function createNotificationService(
   repo: NotificationRepository,
   emailService?: EmailService,
+  getPrefs?: () => Promise<NotificationPrefs>,
 ) {
   async function send(userIds: string[], notification: NewNotification) {
     const unique = [...new Set(userIds)];
     if (unique.length === 0) return;
-    await repo.create(unique, notification);
 
-    if (emailService?.isConfigured() && repo.emailsOfUsers) {
+    let prefs: NotificationPrefs = {
+      emailAlerts: true,
+      inAppNotifications: true,
+    };
+    if (getPrefs) {
+      try {
+        prefs = await getPrefs();
+      } catch {
+        // Default to enabled when settings storage is unavailable in unit fakes.
+      }
+    }
+
+    if (prefs.inAppNotifications) {
+      await repo.create(unique, notification);
+    }
+
+    if (
+      prefs.emailAlerts &&
+      emailService?.isConfigured() &&
+      repo.emailsOfUsers
+    ) {
       try {
         const users = await repo.emailsOfUsers(unique);
         for (const user of users) {

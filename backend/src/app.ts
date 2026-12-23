@@ -13,6 +13,7 @@ import { errorHandler } from './middleware/error.js';
 import type { AuthRepository } from './modules/auth/auth.repository.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
+import { createCronCleanupRouter } from './modules/auth/cleanup.routes.js';
 import { createAttendanceRepository } from './modules/attendance/attendance.repository.js';
 import { createAttendanceRouter } from './modules/attendance/attendance.routes.js';
 import { createAttendanceService } from './modules/attendance/attendance.service.js';
@@ -81,7 +82,10 @@ import { createAcademicRecordsService } from './modules/academic-records/academi
 import { createHelpdeskRepository } from './modules/helpdesk/helpdesk.repository.js';
 import { createHelpdeskRouter } from './modules/helpdesk/helpdesk.routes.js';
 import { createHelpdeskService } from './modules/helpdesk/helpdesk.service.js';
-import { createSettingsRouter } from './modules/settings/settings.routes.js';
+import {
+  createSettingsRouter,
+  readNotificationPrefs,
+} from './modules/settings/settings.routes.js';
 import { createAuditLogsRouter } from './modules/audit-logs/audit-logs.routes.js';
 import { createAccreditationRouter } from './modules/accreditation/accreditation.routes.js';
 import { createAcademicCalendarRepository } from './modules/academic-calendar/academic-calendar.repository.js';
@@ -108,7 +112,6 @@ export const REGISTERED_SPA_ROUTES = new Set([
   '/employees',
   '/departments',
   '/attendance',
-  '/documents',
   '/leave',
   '/on-duty',
   '/academic-calendar',
@@ -159,6 +162,7 @@ export function createApp(
   const notifications = createNotificationService(
     createNotificationRepository(prisma, env.PUSH_ENABLED),
     emailService,
+    () => readNotificationPrefs(prisma),
   );
   const departments = createDepartmentService(
     createDepartmentRepository(prisma),
@@ -180,6 +184,15 @@ export function createApp(
   // Liveness stays independent from database readiness.
   app.get('/api/v1/health', (_req, res) => {
     res.json({ status: 'ok', service: 'campushr-api' });
+  });
+  app.get('/api/v1/app-version', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      data: {
+        minMobileVersion: env.MIN_MOBILE_VERSION,
+        downloadUrl: env.MOBILE_APK_URL ?? null,
+      },
+    });
   });
   app.get('/api/v1/ready', async (_req, res) => {
     res.set('Cache-Control', 'no-store');
@@ -239,16 +252,23 @@ export function createApp(
   app.use('/api/v1/designations', createDesignationRouter(auth, departments));
 
   const academicCalendarRepo = createAcademicCalendarRepository(prisma);
-  const academicCalendarService = createAcademicCalendarService(academicCalendarRepo);
+  const academicCalendarService =
+    createAcademicCalendarService(academicCalendarRepo);
   const leaveRepo = createLeaveRepository(prisma);
   const leavePolicyRepo = createLeavePolicyRepository(prisma);
-  const leavePolicyService = createLeavePolicyService(leavePolicyRepo, leaveRepo, academicCalendarService);
-  const leaveService = createLeaveService(leaveRepo, notifications.notifier, academicCalendarService, leavePolicyService);
-
-  app.use(
-    '/api/v1/leave',
-    createLeaveRouter(auth, leaveService),
+  const leavePolicyService = createLeavePolicyService(
+    leavePolicyRepo,
+    leaveRepo,
+    academicCalendarService,
   );
+  const leaveService = createLeaveService(
+    leaveRepo,
+    notifications.notifier,
+    academicCalendarService,
+    leavePolicyService,
+  );
+
+  app.use('/api/v1/leave', createLeaveRouter(auth, leaveService));
   app.use(
     '/api/v1/leave-policies',
     createLeavePolicyRouter(auth, leavePolicyService),
@@ -310,10 +330,7 @@ export function createApp(
   );
   app.use(
     '/api/v1/users',
-    createUserRouter(
-      auth,
-      createUserService(createUserRepository(prisma)),
-    ),
+    createUserRouter(auth, createUserService(createUserRepository(prisma))),
   );
   app.use(
     '/api/v1/workload',
@@ -369,6 +386,7 @@ export function createApp(
       createOnDutyService(
         createOnDutyRepository(prisma),
         notifications.notifier,
+        academicCalendarService,
       ),
     ),
   );
@@ -412,6 +430,7 @@ export function createApp(
   app.use('/api/v1/settings', createSettingsRouter(auth, prisma));
   app.use('/api/v1/audit-logs', createAuditLogsRouter(auth, prisma));
   app.use('/api/v1/accreditation', createAccreditationRouter(auth, prisma));
+  app.use('/api/v1/cron', createCronCleanupRouter(prisma, env.CRON_SECRET));
   if (env.NODE_ENV === 'production' && existsSync(webDir)) {
     app.use(express.static(webDir, { index: false, maxAge: '1h' }));
     // Only registered SPA shell routes receive index.html (both GET and HEAD);

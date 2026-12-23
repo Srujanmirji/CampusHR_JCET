@@ -11,7 +11,11 @@ export function campusDay(value?: string | Date): Date {
   const instant = value ? new Date(value) : new Date();
   const campus = new Date(instant.getTime() + CAMPUS_OFFSET_MS);
   return new Date(
-    Date.UTC(campus.getUTCFullYear(), campus.getUTCMonth(), campus.getUTCDate()),
+    Date.UTC(
+      campus.getUTCFullYear(),
+      campus.getUTCMonth(),
+      campus.getUTCDate(),
+    ),
   );
 }
 

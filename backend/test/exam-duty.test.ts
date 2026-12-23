@@ -76,10 +76,16 @@ function createMemoryExamDutyRepository(): {
     },
     async listDuties(filters) {
       return duties.filter((d) => {
-        if (filters.sessionId && d.sessionId !== filters.sessionId) return false;
-        if (filters.facultyId && d.facultyId !== filters.facultyId) return false;
+        if (filters.sessionId && d.sessionId !== filters.sessionId)
+          return false;
+        if (filters.facultyId && d.facultyId !== filters.facultyId)
+          return false;
         if (filters.status && d.status !== filters.status) return false;
-        if (filters.departmentId && d.faculty?.departmentId !== filters.departmentId) return false;
+        if (
+          filters.departmentId &&
+          d.faculty?.departmentId !== filters.departmentId
+        )
+          return false;
         return true;
       });
     },
@@ -116,7 +122,9 @@ function createMemoryExamDutyRepository(): {
         sessionTime: data.sessionTime,
         reportingTime: data.reportingTime,
         roomId: data.roomId ?? null,
-        room: data.roomId ? { id: data.roomId, name: `Hall ${data.roomId}` } : null,
+        room: data.roomId
+          ? { id: data.roomId, name: `Hall ${data.roomId}` }
+          : null,
         facultyId: data.facultyId,
         faculty: faculty
           ? {

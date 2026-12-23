@@ -149,7 +149,9 @@ export function createEsslAdmsRouter(
       const sn = verifySerial(req, res);
       if (!sn) return;
 
-      const table = String(req.query.table ?? '').trim().toUpperCase();
+      const table = String(req.query.table ?? '')
+        .trim()
+        .toUpperCase();
       if (table && table !== 'ATTLOG') {
         res.status(200).type('text/plain').send('OK');
         return;

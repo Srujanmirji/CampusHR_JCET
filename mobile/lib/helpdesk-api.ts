@@ -1,12 +1,7 @@
 import { apiFetch } from './session';
 
 export type HelpdeskCategory =
-  | 'HR'
-  | 'ATTENDANCE'
-  | 'IT'
-  | 'ID_CARD'
-  | 'DOCUMENT'
-  | 'OTHER';
+  'HR' | 'ATTENDANCE' | 'IT' | 'ID_CARD' | 'DOCUMENT' | 'OTHER';
 
 export type HelpdeskPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
 export type HelpdeskStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
@@ -67,9 +62,11 @@ export const HELPDESK_STATUS_LABELS: Record<HelpdeskStatus, string> = {
 };
 
 async function parseJson<T>(res: Response, fallback: string): Promise<T> {
-  const body = (await res.json().catch(() => null)) as
-    | { data?: T; message?: string; error?: { message?: string } }
-    | null;
+  const body = (await res.json().catch(() => null)) as {
+    data?: T;
+    message?: string;
+    error?: { message?: string };
+  } | null;
   if (!res.ok) {
     throw new Error(body?.error?.message ?? body?.message ?? fallback);
   }
@@ -78,7 +75,9 @@ async function parseJson<T>(res: Response, fallback: string): Promise<T> {
 
 export async function listHelpdeskTickets(): Promise<HelpdeskTicket[]> {
   const res = await apiFetch('/helpdesk/tickets');
-  return (await parseJson<HelpdeskTicket[]>(res, 'Could not load tickets.')) ?? [];
+  return (
+    (await parseJson<HelpdeskTicket[]>(res, 'Could not load tickets.')) ?? []
+  );
 }
 
 export async function getHelpdeskTicket(id: string): Promise<HelpdeskTicket> {

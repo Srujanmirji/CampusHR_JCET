@@ -26,8 +26,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:db --workspace @campushr/api
-      - run: npm test --workspace @campushr/mobile
+      - run: npm run test:all --workspace @campushr/mobile
       - run: npm run build

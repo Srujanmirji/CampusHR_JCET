@@ -26,11 +26,12 @@ interface FairnessResponse {
   };
 }
 
-const FAIRNESS_STATUS: Record<'AVAILABLE' | 'BALANCED' | 'HIGH_LOAD', Status> = {
-  AVAILABLE: 'Available',
-  BALANCED: 'Normal',
-  HIGH_LOAD: 'Near Limit',
-};
+const FAIRNESS_STATUS: Record<'AVAILABLE' | 'BALANCED' | 'HIGH_LOAD', Status> =
+  {
+    AVAILABLE: 'Available',
+    BALANCED: 'Normal',
+    HIGH_LOAD: 'Near Limit',
+  };
 
 const FAIRNESS_LABEL = {
   AVAILABLE: 'Available',
@@ -44,7 +45,9 @@ export function SubstitutionFairnessPanel() {
   const query = useQuery({
     queryKey: ['substitution', 'fairness', days],
     queryFn: async () =>
-      (await apiRequest(`/substitution/fairness?days=${days}`)) as FairnessResponse,
+      (await apiRequest(
+        `/substitution/fairness?days=${days}`,
+      )) as FairnessResponse,
   });
 
   const data = query.data?.data;

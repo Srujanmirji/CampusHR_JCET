@@ -20,26 +20,90 @@ test('Academic Calendar ↔ Timetable: rejects scheduling on non-working day', a
   const mockCalendarService: Partial<AcademicCalendarService> = {
     async getWeeklyWorkingPatterns() {
       return [
-        { id: '1', dayOfWeek: 1, dayName: 'Monday', isWorkingDay: true, description: null, updatedAt: new Date() },
-        { id: '2', dayOfWeek: 2, dayName: 'Tuesday', isWorkingDay: true, description: null, updatedAt: new Date() },
-        { id: '3', dayOfWeek: 3, dayName: 'Wednesday', isWorkingDay: true, description: null, updatedAt: new Date() },
-        { id: '4', dayOfWeek: 4, dayName: 'Thursday', isWorkingDay: true, description: null, updatedAt: new Date() },
-        { id: '5', dayOfWeek: 5, dayName: 'Friday', isWorkingDay: true, description: null, updatedAt: new Date() },
-        { id: '6', dayOfWeek: 6, dayName: 'Saturday', isWorkingDay: false, description: 'Weekend Off', updatedAt: new Date() },
+        {
+          id: '1',
+          dayOfWeek: 1,
+          dayName: 'Monday',
+          isWorkingDay: true,
+          description: null,
+          updatedAt: new Date(),
+        },
+        {
+          id: '2',
+          dayOfWeek: 2,
+          dayName: 'Tuesday',
+          isWorkingDay: true,
+          description: null,
+          updatedAt: new Date(),
+        },
+        {
+          id: '3',
+          dayOfWeek: 3,
+          dayName: 'Wednesday',
+          isWorkingDay: true,
+          description: null,
+          updatedAt: new Date(),
+        },
+        {
+          id: '4',
+          dayOfWeek: 4,
+          dayName: 'Thursday',
+          isWorkingDay: true,
+          description: null,
+          updatedAt: new Date(),
+        },
+        {
+          id: '5',
+          dayOfWeek: 5,
+          dayName: 'Friday',
+          isWorkingDay: true,
+          description: null,
+          updatedAt: new Date(),
+        },
+        {
+          id: '6',
+          dayOfWeek: 6,
+          dayName: 'Saturday',
+          isWorkingDay: false,
+          description: 'Weekend Off',
+          updatedAt: new Date(),
+        },
       ];
     },
   };
 
   const mockRepo = {
-    async findDepartment() { return { id: 1 }; },
-    async findSubject() { return { id: 10, departmentId: 1, semester: 5, kind: 'THEORY' }; },
-    async findFaculty() { return { id: 'f1', status: 'ACTIVE', designation: { category: 'TEACHING' } }; },
-    async findRoom() { return { id: 20, kind: 'CLASSROOM' }; },
-    async periods() { return [{ number: 1 }, { number: 2 }, { number: 3 }]; },
+    async findDepartment() {
+      return { id: 1 };
+    },
+    async findSubject() {
+      return { id: 10, departmentId: 1, semester: 5, kind: 'THEORY' };
+    },
+    async findFaculty() {
+      return {
+        id: 'f1',
+        status: 'ACTIVE',
+        designation: { category: 'TEACHING' },
+      };
+    },
+    async findRoom() {
+      return { id: 20, kind: 'CLASSROOM' };
+    },
+    async periods() {
+      return [{ number: 1 }, { number: 2 }, { number: 3 }];
+    },
   };
 
-  const service = createTimetableService(mockRepo as unknown as TimetableRepository, mockCalendarService as AcademicCalendarService);
-  const access: Access = { userId: 'admin', scope: 'all', employeeId: null, departmentId: null };
+  const service = createTimetableService(
+    mockRepo as unknown as TimetableRepository,
+    mockCalendarService as AcademicCalendarService,
+  );
+  const access: Access = {
+    userId: 'admin',
+    scope: 'all',
+    employeeId: null,
+    departmentId: null,
+  };
 
   await assert.rejects(
     () =>
@@ -74,7 +138,10 @@ test('Smart Substitution: detects Exam Duty & On-Duty conflicts with clear reaso
       lastName: 'Kumar',
       experienceYears: 5,
       department: { id: 1, code: 'CSE' },
-      designation: { name: 'Assistant Professor', workload: { maxHours: 18, minHours: 12 } },
+      designation: {
+        name: 'Assistant Professor',
+        workload: { maxHours: 18, minHours: 12 },
+      },
       timetable: [],
     },
     {
@@ -84,7 +151,10 @@ test('Smart Substitution: detects Exam Duty & On-Duty conflicts with clear reaso
       lastName: 'Hegde',
       experienceYears: 8,
       department: { id: 1, code: 'CSE' },
-      designation: { name: 'Associate Professor', workload: { maxHours: 16, minHours: 10 } },
+      designation: {
+        name: 'Associate Professor',
+        workload: { maxHours: 16, minHours: 10 },
+      },
       timetable: [],
     },
     {
@@ -94,7 +164,10 @@ test('Smart Substitution: detects Exam Duty & On-Duty conflicts with clear reaso
       lastName: 'Patil',
       experienceYears: 6,
       department: { id: 1, code: 'CSE' },
-      designation: { name: 'Assistant Professor', workload: { maxHours: 18, minHours: 12 } },
+      designation: {
+        name: 'Assistant Professor',
+        workload: { maxHours: 18, minHours: 12 },
+      },
       timetable: [],
     },
   ];
@@ -105,7 +178,11 @@ test('Smart Substitution: detects Exam Duty & On-Duty conflicts with clear reaso
     onExamDuty: async () => new Set(['f-exam']),
     onApprovedOnDuty: async () => new Set(['f-onduty']),
     assignmentsBetween: async () => [],
-    periodStarts: async () => new Map([[1, '09:00'], [2, '10:00']]),
+    periodStarts: async () =>
+      new Map([
+        [1, '09:00'],
+        [2, '10:00'],
+      ]),
     classesOf: async () => [
       {
         id: 'tt-1',
@@ -115,7 +192,12 @@ test('Smart Substitution: detects Exam Duty & On-Duty conflicts with clear reaso
         section: 'A',
         batch: null,
         facultyId: 'f-onleave',
-        faculty: { id: 'f-onleave', employeeCode: 'JCET-00', firstName: 'Anita', lastName: 'Rao' },
+        faculty: {
+          id: 'f-onleave',
+          employeeCode: 'JCET-00',
+          firstName: 'Anita',
+          lastName: 'Rao',
+        },
         subjectId: 101,
         subject: { id: 101, code: 'CS501', name: 'DBMS', kind: 'THEORY' },
         roomId: 10,
@@ -132,26 +214,49 @@ test('Smart Substitution: detects Exam Duty & On-Duty conflicts with clear reaso
       endDate: new Date('2026-11-09T00:00:00Z'),
       halfDay: null,
       days: 1,
-      employee: { id: 'f-onleave', employeeCode: 'JCET-00', firstName: 'Anita', lastName: 'Rao' },
+      employee: {
+        id: 'f-onleave',
+        employeeCode: 'JCET-00',
+        firstName: 'Anita',
+        lastName: 'Rao',
+      },
       department: { id: 1, code: 'CSE', name: 'Computer Science' },
       leaveType: { id: 1, code: 'CL', name: 'Casual Leave' },
     }),
   };
 
-  const service = createSubstitutionService(mockRepo as unknown as SubstitutionRepository, mockNotifier);
-  const access: Access = { userId: 'hod-1', scope: 'department', employeeId: null, departmentId: 1 };
+  const service = createSubstitutionService(
+    mockRepo as unknown as SubstitutionRepository,
+    mockNotifier,
+  );
+  const access: Access = {
+    userId: 'hod-1',
+    scope: 'department',
+    employeeId: null,
+    departmentId: 1,
+  };
 
-  const candidates = await service.candidates(access, 'leave-1', 'tt-1', '2026-11-09');
+  const candidates = await service.candidates(
+    access,
+    'leave-1',
+    'tt-1',
+    '2026-11-09',
+  );
 
   const examCandidate = candidates.find((c) => c.faculty.id === 'f-exam');
   const onDutyCandidate = candidates.find((c) => c.faculty.id === 'f-onduty');
-  const availableCandidate = candidates.find((c) => c.faculty.id === 'f-available');
+  const availableCandidate = candidates.find(
+    (c) => c.faculty.id === 'f-available',
+  );
 
   assert.equal(examCandidate?.eligible, false);
   assert.equal(examCandidate?.reason, 'Assigned to Exam Duty on this date.');
 
   assert.equal(onDutyCandidate?.eligible, false);
-  assert.equal(onDutyCandidate?.reason, 'On approved Official On-Duty on this date.');
+  assert.equal(
+    onDutyCandidate?.reason,
+    'On approved Official On-Duty on this date.',
+  );
 
   assert.equal(availableCandidate?.eligible, true);
   assert.equal(availableCandidate?.reason, null);

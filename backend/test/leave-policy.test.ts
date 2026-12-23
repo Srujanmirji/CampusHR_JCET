@@ -23,17 +23,17 @@ const STAFF_GROUP_ID = randomUUID();
 function createMemoryPolicyRepository(): LeavePolicyRepository {
   const policies: LeavePolicyRecord[] = [];
   const adjustments: LeaveBalanceAdjustmentRecord[] = [];
-  const dutyMappings: OnDutyDutyMappingRecord[] = Object.entries(DEFAULT_DUTY_MAPPINGS).map(
-    ([dutyCategory, targetLeaveCode]) => ({
-      id: randomUUID(),
-      dutyCategory,
-      targetLeaveCode,
-      title: dutyCategory.replaceAll('_', ' '),
-      description: null,
-      active: true,
-      updatedAt: new Date(),
-    }),
-  );
+  const dutyMappings: OnDutyDutyMappingRecord[] = Object.entries(
+    DEFAULT_DUTY_MAPPINGS,
+  ).map(([dutyCategory, targetLeaveCode]) => ({
+    id: randomUUID(),
+    dutyCategory,
+    targetLeaveCode,
+    title: dutyCategory.replaceAll('_', ' '),
+    description: null,
+    active: true,
+    updatedAt: new Date(),
+  }));
 
   const employees: EmployeeWithCategoryRecord[] = [
     {
@@ -47,9 +47,16 @@ function createMemoryPolicyRepository(): LeavePolicyRepository {
       joiningDate: new Date('2026-01-01T00:00:00Z'),
       status: 'ACTIVE',
       designation: { id: 1, name: 'Assistant Professor', category: 'TEACHING' },
-      department: { id: 1, code: 'CSE', name: 'Computer Science & Engineering' },
+      department: {
+        id: 1,
+        code: 'CSE',
+        name: 'Computer Science & Engineering',
+      },
       policyGroupId: FACULTY_GROUP_ID,
-      policyGroup: { id: FACULTY_GROUP_ID, name: 'Teaching Faculty - Standard' },
+      policyGroup: {
+        id: FACULTY_GROUP_ID,
+        name: 'Teaching Faculty - Standard',
+      },
     },
     {
       id: 'emp-non-teaching-1',
@@ -61,10 +68,17 @@ function createMemoryPolicyRepository(): LeavePolicyRepository {
       employmentType: 'PERMANENT',
       joiningDate: new Date('2026-01-01T00:00:00Z'),
       status: 'ACTIVE',
-      designation: { id: 2, name: 'Office Superintendent', category: 'NON_TEACHING' },
+      designation: {
+        id: 2,
+        name: 'Office Superintendent',
+        category: 'NON_TEACHING',
+      },
       department: { id: 2, code: 'ADMIN', name: 'Administration' },
       policyGroupId: STAFF_GROUP_ID,
-      policyGroup: { id: STAFF_GROUP_ID, name: 'Non-Teaching Staff - Operational & Support' },
+      policyGroup: {
+        id: STAFF_GROUP_ID,
+        name: 'Non-Teaching Staff - Operational & Support',
+      },
     },
   ];
 
@@ -77,12 +91,23 @@ function createMemoryPolicyRepository(): LeavePolicyRepository {
       return policies.filter((p) => {
         if (where.policyYear && p.policyYear !== where.policyYear) return false;
         if (where.code && p.code !== where.code) return false;
-        if (where.active !== undefined && p.active !== where.active) return false;
-        if (where.employeeCategory && p.employeeCategory !== where.employeeCategory && !p.appliesToAllCategories) return false;
+        if (where.active !== undefined && p.active !== where.active)
+          return false;
+        if (
+          where.employeeCategory &&
+          p.employeeCategory !== where.employeeCategory &&
+          !p.appliesToAllCategories
+        )
+          return false;
         if (where.OR && Array.isArray(where.OR)) {
           const match = where.OR.some((clause: Record<string, unknown>) => {
-            if (clause.employeeCategory && p.employeeCategory === clause.employeeCategory) return true;
-            if (clause.appliesToAllCategories && p.appliesToAllCategories) return true;
+            if (
+              clause.employeeCategory &&
+              p.employeeCategory === clause.employeeCategory
+            )
+              return true;
+            if (clause.appliesToAllCategories && p.appliesToAllCategories)
+              return true;
             return false;
           });
           if (!match) return false;
@@ -106,8 +131,12 @@ function createMemoryPolicyRepository(): LeavePolicyRepository {
       const dateMatches = (p: LeavePolicyRecord) => {
         if (!referenceDate) return true;
         const ref =
-          referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
-        return p.effectiveFrom <= ref && (!p.effectiveTo || p.effectiveTo >= ref);
+          referenceDate instanceof Date
+            ? referenceDate
+            : new Date(referenceDate);
+        return (
+          p.effectiveFrom <= ref && (!p.effectiveTo || p.effectiveTo >= ref)
+        );
       };
 
       if (policyGroupId) {
@@ -115,7 +144,8 @@ function createMemoryPolicyRepository(): LeavePolicyRepository {
           (p) =>
             p.code === code &&
             p.policyYear === policyYear &&
-            (p.employeeCategory === employeeCategory || p.appliesToAllCategories) &&
+            (p.employeeCategory === employeeCategory ||
+              p.appliesToAllCategories) &&
             p.policyGroupId === policyGroupId &&
             p.active &&
             dateMatches(p),
@@ -127,7 +157,8 @@ function createMemoryPolicyRepository(): LeavePolicyRepository {
           (p) =>
             p.code === code &&
             p.policyYear === policyYear &&
-            (p.employeeCategory === employeeCategory || p.appliesToAllCategories) &&
+            (p.employeeCategory === employeeCategory ||
+              p.appliesToAllCategories) &&
             p.departmentId === departmentId &&
             p.active &&
             dateMatches(p),
@@ -138,7 +169,8 @@ function createMemoryPolicyRepository(): LeavePolicyRepository {
         (p) =>
           p.code === code &&
           p.policyYear === policyYear &&
-          (p.employeeCategory === employeeCategory || p.appliesToAllCategories) &&
+          (p.employeeCategory === employeeCategory ||
+            p.appliesToAllCategories) &&
           p.departmentId === null &&
           p.active &&
           dateMatches(p),
@@ -148,8 +180,20 @@ function createMemoryPolicyRepository(): LeavePolicyRepository {
 
     async findPolicyGroups(category) {
       const groups = [
-        { id: FACULTY_GROUP_ID, name: 'Teaching Faculty - Standard', description: null, employeeCategory: 'TEACHING' as const, active: true },
-        { id: STAFF_GROUP_ID, name: 'Non-Teaching Staff - Operational & Support', description: null, employeeCategory: 'NON_TEACHING' as const, active: true },
+        {
+          id: FACULTY_GROUP_ID,
+          name: 'Teaching Faculty - Standard',
+          description: null,
+          employeeCategory: 'TEACHING' as const,
+          active: true,
+        },
+        {
+          id: STAFF_GROUP_ID,
+          name: 'Non-Teaching Staff - Operational & Support',
+          description: null,
+          employeeCategory: 'NON_TEACHING' as const,
+          active: true,
+        },
       ];
       return groups.filter((g) => !category || g.employeeCategory === category);
     },
@@ -202,7 +246,11 @@ function createMemoryPolicyRepository(): LeavePolicyRepository {
     async updatePolicy(id, data) {
       const idx = policies.findIndex((p) => p.id === id);
       if (idx === -1) throw new Error('Not found');
-      const updated = { ...policies[idx]!, ...data, updatedAt: new Date() } as LeavePolicyRecord;
+      const updated = {
+        ...policies[idx]!,
+        ...data,
+        updatedAt: new Date(),
+      } as LeavePolicyRecord;
       policies[idx] = updated;
       return updated;
     },
@@ -219,10 +267,14 @@ function createMemoryPolicyRepository(): LeavePolicyRepository {
     },
 
     async findActiveEmployees(departmentId) {
-      return employees.filter((e) => !departmentId || e.departmentId === departmentId);
+      return employees.filter(
+        (e) => !departmentId || e.departmentId === departmentId,
+      );
     },
 
-    async createAdjustment(data: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput) {
+    async createAdjustment(
+      data: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput,
+    ) {
       const rolloverFromYear = (data.rolloverFromYear as number) ?? null;
       if (rolloverFromYear !== null) {
         const existing = adjustments.find(
@@ -298,7 +350,9 @@ function createMemoryPolicyRepository(): LeavePolicyRepository {
     },
 
     async upsertDutyMapping(data) {
-      const idx = dutyMappings.findIndex((m) => m.dutyCategory === data.dutyCategory);
+      const idx = dutyMappings.findIndex(
+        (m) => m.dutyCategory === data.dutyCategory,
+      );
       if (idx !== -1) {
         dutyMappings[idx] = {
           ...dutyMappings[idx]!,
@@ -326,13 +380,69 @@ function createMemoryPolicyRepository(): LeavePolicyRepository {
 }
 
 const dummyTypes = [
-  { id: 1, code: 'CL', name: 'Casual Leave', yearlyQuota: 12, allowHalfDay: true, carryForwardMax: 0, active: true },
-  { id: 2, code: 'EL', name: 'Earned Leave', yearlyQuota: 10, allowHalfDay: false, carryForwardMax: 15, active: true },
-  { id: 3, code: 'SPL_ML', name: 'Special / Medical Leave', yearlyQuota: null, allowHalfDay: false, carryForwardMax: 0, active: true },
-  { id: 4, code: 'OOD', name: 'On Official Duty', yearlyQuota: 12, allowHalfDay: true, carryForwardMax: 0, active: true },
-  { id: 5, code: 'ODE', name: 'Official / Examination Duty', yearlyQuota: 12, allowHalfDay: true, carryForwardMax: 0, active: true },
-  { id: 6, code: 'RH', name: 'Restricted Holiday', yearlyQuota: null, allowHalfDay: false, carryForwardMax: 0, active: true },
-  { id: 7, code: 'VL', name: 'Vacation Leave', yearlyQuota: null, allowHalfDay: false, carryForwardMax: 0, active: true },
+  {
+    id: 1,
+    code: 'CL',
+    name: 'Casual Leave',
+    yearlyQuota: 12,
+    allowHalfDay: true,
+    carryForwardMax: 0,
+    active: true,
+  },
+  {
+    id: 2,
+    code: 'EL',
+    name: 'Earned Leave',
+    yearlyQuota: 10,
+    allowHalfDay: false,
+    carryForwardMax: 15,
+    active: true,
+  },
+  {
+    id: 3,
+    code: 'SPL_ML',
+    name: 'Special / Medical Leave',
+    yearlyQuota: null,
+    allowHalfDay: false,
+    carryForwardMax: 0,
+    active: true,
+  },
+  {
+    id: 4,
+    code: 'OOD',
+    name: 'On Official Duty',
+    yearlyQuota: 12,
+    allowHalfDay: true,
+    carryForwardMax: 0,
+    active: true,
+  },
+  {
+    id: 5,
+    code: 'ODE',
+    name: 'Official / Examination Duty',
+    yearlyQuota: 12,
+    allowHalfDay: true,
+    carryForwardMax: 0,
+    active: true,
+  },
+  {
+    id: 6,
+    code: 'RH',
+    name: 'Restricted Holiday',
+    yearlyQuota: null,
+    allowHalfDay: false,
+    carryForwardMax: 0,
+    active: true,
+  },
+  {
+    id: 7,
+    code: 'VL',
+    name: 'Vacation Leave',
+    yearlyQuota: null,
+    allowHalfDay: false,
+    carryForwardMax: 0,
+    active: true,
+  },
 ];
 
 function createFakeLeaveRepository(): LeaveRepository & {
@@ -450,7 +560,8 @@ function createFakeLeaveRepository(): LeaveRepository & {
       const record = {
         id: randomUUID(),
         ...data,
-        policySnapshot: data.policySnapshot as Record<string, unknown> | null | undefined,
+        policySnapshot: data.policySnapshot as
+          Record<string, unknown> | null | undefined,
         createdAt: new Date(),
         updatedAt: new Date(),
         status: 'PENDING',
@@ -464,9 +575,7 @@ function createFakeLeaveRepository(): LeaveRepository & {
           lastName: data.employeeId === 'emp-faculty-1' ? 'Patil' : 'Kulkarni',
           designation: {
             category:
-              data.employeeId === 'emp-faculty-1'
-                ? 'TEACHING'
-                : 'NON_TEACHING',
+              data.employeeId === 'emp-faculty-1' ? 'TEACHING' : 'NON_TEACHING',
           },
         },
         department: {
@@ -656,7 +765,11 @@ test('Policy Engine: Seed & Support JCET 7 Leave Types with confirmed entitlemen
     effectiveFrom: '2026-01-01',
   });
 
-  const facultyPolicies = await service.getApplicablePolicies(facultyAccess, 'emp-faculty-1', '2026');
+  const facultyPolicies = await service.getApplicablePolicies(
+    facultyAccess,
+    'emp-faculty-1',
+    '2026',
+  );
   assert.equal(facultyPolicies.length, 7);
 
   const cl = facultyPolicies.find((p) => p.code === 'CL')!;
@@ -734,7 +847,11 @@ test('Dual Workforce: Teaching Faculty vs Non-Teaching Staff separation', async 
   });
 
   // Faculty checks
-  const facultyPolicies = await service.getApplicablePolicies(facultyAccess, 'emp-faculty-1', '2026');
+  const facultyPolicies = await service.getApplicablePolicies(
+    facultyAccess,
+    'emp-faculty-1',
+    '2026',
+  );
   const facCl = facultyPolicies.find((p) => p.code === 'CL')!;
   assert.equal(facCl.affectsTimetable, true);
   assert.equal(facCl.requiresAcademicCoverage, true);
@@ -742,7 +859,11 @@ test('Dual Workforce: Teaching Faculty vs Non-Teaching Staff separation', async 
   assert.ok(facultyPolicies.some((p) => p.code === 'VL' && p.active));
 
   // Non-Teaching Staff checks
-  const staffPolicies = await service.getApplicablePolicies(staffAccess, 'emp-non-teaching-1', '2026');
+  const staffPolicies = await service.getApplicablePolicies(
+    staffAccess,
+    'emp-non-teaching-1',
+    '2026',
+  );
   const staffCl = staffPolicies.find((p) => p.code === 'CL')!;
   assert.equal(staffCl.affectsTimetable, false);
   assert.equal(staffCl.requiresAcademicCoverage, false);
@@ -766,7 +887,12 @@ test('Balance Calculation: Entitlement + Carried Forward + Adjustments - Used - 
   });
 
   // Initially: 12 entitled, 0 used, 0 pending, 12 remaining
-  let balance = await service.calculateEmployeeBalance(facultyAccess, 'emp-faculty-1', 'CL', '2026');
+  let balance = await service.calculateEmployeeBalance(
+    facultyAccess,
+    'emp-faculty-1',
+    'CL',
+    '2026',
+  );
   assert.equal(balance.entitled, 12);
   assert.equal(balance.used, 0);
   assert.equal(balance.pending, 0);
@@ -782,7 +908,12 @@ test('Balance Calculation: Entitlement + Carried Forward + Adjustments - Used - 
     reason: 'Institutional lieu credit for Sunday exam coordination',
   });
 
-  balance = await service.calculateEmployeeBalance(facultyAccess, 'emp-faculty-1', 'CL', '2026');
+  balance = await service.calculateEmployeeBalance(
+    facultyAccess,
+    'emp-faculty-1',
+    'CL',
+    '2026',
+  );
   assert.equal(balance.entitled, 14); // 12 + 2
   assert.equal(balance.adjustments, 2);
   assert.equal(balance.remaining, 14);
@@ -797,7 +928,12 @@ test('Balance Calculation: Entitlement + Carried Forward + Adjustments - Used - 
     reason: 'Correction of duplicate credit',
   });
 
-  balance = await service.calculateEmployeeBalance(facultyAccess, 'emp-faculty-1', 'CL', '2026');
+  balance = await service.calculateEmployeeBalance(
+    facultyAccess,
+    'emp-faculty-1',
+    'CL',
+    '2026',
+  );
   assert.equal(balance.entitled, 13); // 14 - 1
   assert.equal(balance.adjustments, 1);
   assert.equal(balance.remaining, 13);
@@ -809,12 +945,18 @@ test('OOD / ODE Mapping: Configurable duty category mapping', async () => {
   const service = createLeavePolicyService(policyRepo, leaveRepo);
 
   // Verify standard mappings
-  assert.equal(await service.resolveDutyLeaveCode('UNIVERSITY_VALUATION'), 'ODE');
+  assert.equal(
+    await service.resolveDutyLeaveCode('UNIVERSITY_VALUATION'),
+    'ODE',
+  );
   assert.equal(await service.resolveDutyLeaveCode('EXTERNAL_EXAMINER'), 'ODE');
   assert.equal(await service.resolveDutyLeaveCode('CONFERENCE_SEMINAR'), 'OOD');
   assert.equal(await service.resolveDutyLeaveCode('FDP_WORKSHOP'), 'OOD');
   assert.equal(await service.resolveDutyLeaveCode('BOS_BOE_MEETING'), 'OOD');
-  assert.equal(await service.resolveDutyLeaveCode('OFFICIAL_COLLEGE_DUTY'), 'OOD');
+  assert.equal(
+    await service.resolveDutyLeaveCode('OFFICIAL_COLLEGE_DUTY'),
+    'OOD',
+  );
 
   // Update a mapping dynamically (e.g. conference mapped to ODE for special research summit)
   await service.updateDutyMapping(hrAccess, {
@@ -951,7 +1093,11 @@ test('EmployeePolicyGroup: Policy group scoping overrides general category polic
   });
 
   // Resolve applicable policies for emp-non-teaching-1 (who belongs to STAFF_GROUP_ID)
-  const applicable = await service.getApplicablePolicies(hrAccess, 'emp-non-teaching-1', '2026');
+  const applicable = await service.getApplicablePolicies(
+    hrAccess,
+    'emp-non-teaching-1',
+    '2026',
+  );
   const cl = applicable.find((p) => p.code === 'CL');
   assert.ok(cl);
   assert.equal(cl.name, 'Casual Leave (Operational Staff Group)');
@@ -987,10 +1133,17 @@ test('Policy Versioning & Historical Immutability: Changes in future/current pol
     startDate: new Date('2026-02-01T00:00:00Z'),
     endDate: new Date('2026-02-03T00:00:00Z'),
   };
-  (leaveRepo as unknown as { taken: () => Promise<typeof requestRecord[]> }).taken = async () => [requestRecord];
+  (
+    leaveRepo as unknown as { taken: () => Promise<(typeof requestRecord)[]> }
+  ).taken = async () => [requestRecord];
 
   // 3. Balance in 2026 reflects: Entitled 12, Used 3, Remaining 9
-  const bal2026 = await service.calculateEmployeeBalance(hrAccess, 'emp-faculty-1', 'CL', '2026');
+  const bal2026 = await service.calculateEmployeeBalance(
+    hrAccess,
+    'emp-faculty-1',
+    'CL',
+    '2026',
+  );
   assert.equal(bal2026.entitled, 12);
   assert.equal(bal2026.used, 3);
   assert.equal(bal2026.remaining, 9);
@@ -1014,13 +1167,23 @@ test('Policy Versioning & Historical Immutability: Changes in future/current pol
 
   // 6. Verify 2026 historical record still points to pol2026 and historical calculation is intact
   assert.equal(requestRecord.policyId, pol2026.id);
-  const bal2026After = await service.calculateEmployeeBalance(hrAccess, 'emp-faculty-1', 'CL', '2026');
+  const bal2026After = await service.calculateEmployeeBalance(
+    hrAccess,
+    'emp-faculty-1',
+    'CL',
+    '2026',
+  );
   assert.equal(bal2026After.entitled, 12);
   assert.equal(bal2026After.used, 3);
   assert.equal(bal2026After.remaining, 9);
 
   // 7. Verify 2027 is distinct
-  const bal2027 = await service.calculateEmployeeBalance(hrAccess, 'emp-faculty-1', 'CL', '2027');
+  const bal2027 = await service.calculateEmployeeBalance(
+    hrAccess,
+    'emp-faculty-1',
+    'CL',
+    '2027',
+  );
   assert.equal(bal2027.entitled, 14);
   assert.equal(bal2027.used, 0);
   assert.equal(bal2027.policyId, pol2027.id);
@@ -1059,7 +1222,8 @@ test('Annual Rollover Integration: Consumes policy rules, writes balance adjustm
   });
 
   // Leave service with policyService
-  const { createLeaveService } = await import('../src/modules/leave/leave.service.js');
+  const { createLeaveService } =
+    await import('../src/modules/leave/leave.service.js');
   const leaveService = createLeaveService(
     leaveRepo,
     undefined,
@@ -1074,7 +1238,9 @@ test('Annual Rollover Integration: Consumes policy rules, writes balance adjustm
     targetYear: 2027,
   });
 
-  const facultyRecord = preview.records.find((r) => r.employeeId === 'emp-faculty-1');
+  const facultyRecord = preview.records.find(
+    (r) => r.employeeId === 'emp-faculty-1',
+  );
   assert.ok(facultyRecord);
   const elBal = facultyRecord.balances.find((b) => b.leaveTypeCode === 'EL');
   assert.ok(elBal);
@@ -1093,7 +1259,9 @@ test('Annual Rollover Integration: Consumes policy rules, writes balance adjustm
     policyYear: '2027',
   });
   const cfAdj = adjustments.find(
-    (a) => a.employeeId === 'emp-faculty-1' && a.adjustmentType === 'CARRY_FORWARD_CORRECTION',
+    (a) =>
+      a.employeeId === 'emp-faculty-1' &&
+      a.adjustmentType === 'CARRY_FORWARD_CORRECTION',
   );
   assert.ok(cfAdj);
   assert.equal(cfAdj.days, 8);
@@ -1127,7 +1295,12 @@ test('Balance Ledger: Pending cancellation and rejection releases reserved days 
   });
 
   // 1. Initial balance: 12 remaining
-  let bal = await policyService.calculateEmployeeBalance(hrAccess, 'emp-faculty-1', 'CL', '2026');
+  let bal = await policyService.calculateEmployeeBalance(
+    hrAccess,
+    'emp-faculty-1',
+    'CL',
+    '2026',
+  );
   assert.equal(bal.remaining, 12);
 
   // 2. Add PENDING request of 2 days
@@ -1140,15 +1313,27 @@ test('Balance Ledger: Pending cancellation and rejection releases reserved days 
     days: 2,
     status: 'PENDING',
   };
-  (leaveRepo as unknown as { taken: () => Promise<typeof pendingReq[]> }).taken = async () => [pendingReq];
+  (
+    leaveRepo as unknown as { taken: () => Promise<(typeof pendingReq)[]> }
+  ).taken = async () => [pendingReq];
 
-  bal = await policyService.calculateEmployeeBalance(hrAccess, 'emp-faculty-1', 'CL', '2026');
+  bal = await policyService.calculateEmployeeBalance(
+    hrAccess,
+    'emp-faculty-1',
+    'CL',
+    '2026',
+  );
   assert.equal(bal.pending, 2);
   assert.equal(bal.remaining, 10); // 12 - 2 = 10
 
   // 3. Reject or Cancel the request -> status changed to REJECTED
   pendingReq.status = 'REJECTED';
-  bal = await policyService.calculateEmployeeBalance(hrAccess, 'emp-faculty-1', 'CL', '2026');
+  bal = await policyService.calculateEmployeeBalance(
+    hrAccess,
+    'emp-faculty-1',
+    'CL',
+    '2026',
+  );
   assert.equal(bal.pending, 0);
   assert.equal(bal.used, 0);
   assert.equal(bal.remaining, 12); // Released completely back to 12
@@ -1163,7 +1348,12 @@ test('Balance Ledger: Pending cancellation and rejection releases reserved days 
     reason: 'Duty lieu credit for weekend institutional event duty',
   });
 
-  bal = await policyService.calculateEmployeeBalance(hrAccess, 'emp-faculty-1', 'CL', '2026');
+  bal = await policyService.calculateEmployeeBalance(
+    hrAccess,
+    'emp-faculty-1',
+    'CL',
+    '2026',
+  );
   assert.equal(bal.adjustments, 3);
   assert.equal(bal.remaining, 15); // 12 + 3 = 15
 });
@@ -1235,7 +1425,8 @@ test('Immutable Policy History: Historical leave requests retain version and sna
   );
   assert.ok(persistedRecord);
   assert.equal(persistedRecord.policyVersion, 1);
-  const snapshot = persistedRecord.policySnapshot as Record<string, unknown> | null | undefined;
+  const snapshot = persistedRecord.policySnapshot as
+    Record<string, unknown> | null | undefined;
   assert.ok(snapshot);
   assert.equal(snapshot.annualEntitlement, 12);
   assert.equal(snapshot.halfDayAllowed, true);
@@ -1483,5 +1674,3 @@ test('Workforce-Specific Coverage: Non-teaching operational coverage is policy-s
   assert.equal(rhRequest.coverageRequired, false);
   assert.equal(rhRequest.operationalCoverageRole, null);
 });
-
-

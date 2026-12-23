@@ -85,14 +85,17 @@ export async function fetchExamDuties(params?: {
   if (params?.sessionId) searchParams.set('sessionId', params.sessionId);
   if (params?.date) searchParams.set('date', params.date);
   if (params?.facultyId) searchParams.set('facultyId', params.facultyId);
-  if (params?.departmentId) searchParams.set('departmentId', String(params.departmentId));
+  if (params?.departmentId)
+    searchParams.set('departmentId', String(params.departmentId));
   if (params?.status) searchParams.set('status', params.status);
 
   const query = searchParams.toString() ? `?${searchParams.toString()}` : '';
   const response = await apiFetch(`/exam-duty/duties${query}`);
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`Failed to load exam duties: ${response.status} ${errorText}`);
+    throw new Error(
+      `Failed to load exam duties: ${response.status} ${errorText}`,
+    );
   }
   const result = await response.json();
   return result.data || [];

@@ -57,8 +57,13 @@ export interface AcademicCalendarRepository {
   findAcademicYearById(id: string): Promise<AcademicYearRecord | null>;
   findAcademicYearByName(name: string): Promise<AcademicYearRecord | null>;
   findCurrentAcademicYear(): Promise<AcademicYearRecord | null>;
-  createAcademicYear(data: Prisma.AcademicYearCreateInput): Promise<AcademicYearRecord>;
-  updateAcademicYear(id: string, data: Prisma.AcademicYearUpdateInput): Promise<AcademicYearRecord>;
+  createAcademicYear(
+    data: Prisma.AcademicYearCreateInput,
+  ): Promise<AcademicYearRecord>;
+  updateAcademicYear(
+    id: string,
+    data: Prisma.AcademicYearUpdateInput,
+  ): Promise<AcademicYearRecord>;
   setCurrentAcademicYear(id: string): Promise<AcademicYearRecord>;
 
   // Semesters
@@ -66,7 +71,10 @@ export interface AcademicCalendarRepository {
   findSemesterById(id: string): Promise<SemesterRecord | null>;
   findCurrentSemester(): Promise<SemesterRecord | null>;
   createSemester(data: Prisma.SemesterCreateInput): Promise<SemesterRecord>;
-  updateSemester(id: string, data: Prisma.SemesterUpdateInput): Promise<SemesterRecord>;
+  updateSemester(
+    id: string,
+    data: Prisma.SemesterUpdateInput,
+  ): Promise<SemesterRecord>;
   setCurrentSemester(id: string): Promise<SemesterRecord>;
 
   // Calendar Days
@@ -77,34 +85,62 @@ export interface AcademicCalendarRepository {
   findCalendarDayById(id: string): Promise<CalendarDayRecord | null>;
   findCalendarDayByDate(
     date: Date,
-    options?: { departmentId?: number | null; appliesToEmployeeType?: string | null },
+    options?: {
+      departmentId?: number | null;
+      appliesToEmployeeType?: string | null;
+    },
   ): Promise<CalendarDayRecord | null>;
   findCalendarDaysByDateRange(
     startDate: Date,
     endDate: Date,
-    options?: { departmentId?: number | null; appliesToEmployeeType?: string | null },
+    options?: {
+      departmentId?: number | null;
+      appliesToEmployeeType?: string | null;
+    },
   ): Promise<CalendarDayRecord[]>;
-  createCalendarDay(data: Prisma.CalendarDayCreateInput): Promise<CalendarDayRecord>;
-  createManyCalendarDays(data: Prisma.CalendarDayCreateManyInput[]): Promise<number>;
-  updateCalendarDay(id: string, data: Prisma.CalendarDayUpdateInput): Promise<CalendarDayRecord>;
+  createCalendarDay(
+    data: Prisma.CalendarDayCreateInput,
+  ): Promise<CalendarDayRecord>;
+  createManyCalendarDays(
+    data: Prisma.CalendarDayCreateManyInput[],
+  ): Promise<number>;
+  updateCalendarDay(
+    id: string,
+    data: Prisma.CalendarDayUpdateInput,
+  ): Promise<CalendarDayRecord>;
   deleteCalendarDay(id: string): Promise<CalendarDayRecord>;
 
   // Restricted Holidays
-  findRestrictedHolidays(annualYear?: string): Promise<RestrictedHolidayRecord[]>;
-  findRestrictedHolidayById(id: string): Promise<RestrictedHolidayRecord | null>;
-  createRestrictedHoliday(data: Prisma.RestrictedHolidayCreateInput): Promise<RestrictedHolidayRecord>;
-  updateRestrictedHoliday(id: string, data: Prisma.RestrictedHolidayUpdateInput): Promise<RestrictedHolidayRecord>;
+  findRestrictedHolidays(
+    annualYear?: string,
+  ): Promise<RestrictedHolidayRecord[]>;
+  findRestrictedHolidayById(
+    id: string,
+  ): Promise<RestrictedHolidayRecord | null>;
+  createRestrictedHoliday(
+    data: Prisma.RestrictedHolidayCreateInput,
+  ): Promise<RestrictedHolidayRecord>;
+  updateRestrictedHoliday(
+    id: string,
+    data: Prisma.RestrictedHolidayUpdateInput,
+  ): Promise<RestrictedHolidayRecord>;
   deleteRestrictedHoliday(id: string): Promise<RestrictedHolidayRecord>;
 
   // Weekly Working Patterns
   getWeeklyWorkingPatterns(): Promise<WeeklyWorkingPatternRecord[]>;
   upsertWeeklyWorkingPattern(
     dayOfWeek: number,
-    data: { dayName: string; isWorkingDay: boolean; description?: string | null },
+    data: {
+      dayName: string;
+      isWorkingDay: boolean;
+      description?: string | null;
+    },
   ): Promise<WeeklyWorkingPatternRecord>;
 }
 
-export function createAcademicCalendarRepository(prisma: PrismaClient): AcademicCalendarRepository {
+export function createAcademicCalendarRepository(
+  prisma: PrismaClient,
+): AcademicCalendarRepository {
   return {
     async findAcademicYears() {
       return prisma.academicYear.findMany({
@@ -302,10 +338,7 @@ export function createAcademicCalendarRepository(prisma: PrismaClient): Academic
           conditions.push({ departmentId: null });
         } else {
           conditions.push({
-            OR: [
-              { departmentId: filter.departmentId },
-              { departmentId: null },
-            ],
+            OR: [{ departmentId: filter.departmentId }, { departmentId: null }],
           });
         }
       }
@@ -329,7 +362,8 @@ export function createAcademicCalendarRepository(prisma: PrismaClient): Academic
         conditions.push({ date: dateFilter });
       }
 
-      const where: Prisma.CalendarDayWhereInput = conditions.length > 0 ? { AND: conditions } : {};
+      const where: Prisma.CalendarDayWhereInput =
+        conditions.length > 0 ? { AND: conditions } : {};
 
       const page = filter.page ?? 1;
       const pageSize = filter.pageSize ?? 50;
@@ -377,7 +411,10 @@ export function createAcademicCalendarRepository(prisma: PrismaClient): Academic
 
     async findCalendarDayByDate(
       date: Date,
-      options?: { departmentId?: number | null; appliesToEmployeeType?: string | null },
+      options?: {
+        departmentId?: number | null;
+        appliesToEmployeeType?: string | null;
+      },
     ) {
       // Find candidate matches for that date
       const days = await prisma.calendarDay.findMany({
@@ -402,24 +439,33 @@ export function createAcademicCalendarRepository(prisma: PrismaClient): Academic
             (d) =>
               !d.appliesToEmployeeType ||
               d.appliesToEmployeeType === 'ALL' ||
-              d.appliesToEmployeeType.toUpperCase() === options.appliesToEmployeeType!.toUpperCase(),
+              d.appliesToEmployeeType.toUpperCase() ===
+                options.appliesToEmployeeType!.toUpperCase(),
           )
         : days;
 
       if (applicableDays.length === 0) return null;
 
       if (options?.departmentId) {
-        const deptSpecific = applicableDays.find((d) => d.departmentId === options.departmentId);
+        const deptSpecific = applicableDays.find(
+          (d) => d.departmentId === options.departmentId,
+        );
         if (deptSpecific) return deptSpecific;
       }
 
-      return applicableDays.find((d) => d.departmentId === null) ?? applicableDays[0]!;
+      return (
+        applicableDays.find((d) => d.departmentId === null) ??
+        applicableDays[0]!
+      );
     },
 
     async findCalendarDaysByDateRange(
       startDate: Date,
       endDate: Date,
-      options?: { departmentId?: number | null; appliesToEmployeeType?: string | null },
+      options?: {
+        departmentId?: number | null;
+        appliesToEmployeeType?: string | null;
+      },
     ) {
       const conditions: Prisma.CalendarDayWhereInput[] = [
         {
@@ -430,12 +476,12 @@ export function createAcademicCalendarRepository(prisma: PrismaClient): Academic
         },
       ];
 
-      if (options?.departmentId !== undefined && options?.departmentId !== null) {
+      if (
+        options?.departmentId !== undefined &&
+        options?.departmentId !== null
+      ) {
         conditions.push({
-          OR: [
-            { departmentId: options.departmentId },
-            { departmentId: null },
-          ],
+          OR: [{ departmentId: options.departmentId }, { departmentId: null }],
         });
       }
 

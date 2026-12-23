@@ -36,7 +36,10 @@ export function createAcademicCalendarRouter(
 
   router.patch('/working-pattern', ...canManage, async (req, res, next) => {
     try {
-      const patterns = await service.updateWeeklyWorkingPatterns(access(res), req.body);
+      const patterns = await service.updateWeeklyWorkingPatterns(
+        access(res),
+        req.body,
+      );
       res.json(patterns);
     } catch (err) {
       next(err);
@@ -47,42 +50,68 @@ export function createAcademicCalendarRouter(
   router.get('/integration/check-day', ...canRead, async (req, res, next) => {
     try {
       const date = String(req.query.date ?? '');
-      const departmentId = req.query.departmentId ? Number(req.query.departmentId) : undefined;
-      const employeeType = req.query.employeeType ? String(req.query.employeeType) : undefined;
+      const departmentId = req.query.departmentId
+        ? Number(req.query.departmentId)
+        : undefined;
+      const employeeType = req.query.employeeType
+        ? String(req.query.employeeType)
+        : undefined;
 
-      const result = await service.getDayClassification(date, { departmentId, employeeType });
+      const result = await service.getDayClassification(date, {
+        departmentId,
+        employeeType,
+      });
       res.json(result);
     } catch (err) {
       next(err);
     }
   });
 
-  router.get('/integration/working-days', ...canRead, async (req, res, next) => {
-    try {
-      const startDate = String(req.query.startDate ?? '');
-      const endDate = String(req.query.endDate ?? '');
-      const departmentId = req.query.departmentId ? Number(req.query.departmentId) : undefined;
-      const employeeType = req.query.employeeType ? String(req.query.employeeType) : undefined;
+  router.get(
+    '/integration/working-days',
+    ...canRead,
+    async (req, res, next) => {
+      try {
+        const startDate = String(req.query.startDate ?? '');
+        const endDate = String(req.query.endDate ?? '');
+        const departmentId = req.query.departmentId
+          ? Number(req.query.departmentId)
+          : undefined;
+        const employeeType = req.query.employeeType
+          ? String(req.query.employeeType)
+          : undefined;
 
-      const workingDays = await service.getWorkingDaysBetween(startDate, endDate, {
-        departmentId,
-        employeeType,
-      });
-      const nonWorkingDays = await service.getNonWorkingDaysBetween(startDate, endDate, {
-        departmentId,
-        employeeType,
-      });
+        const workingDays = await service.getWorkingDaysBetween(
+          startDate,
+          endDate,
+          {
+            departmentId,
+            employeeType,
+          },
+        );
+        const nonWorkingDays = await service.getNonWorkingDaysBetween(
+          startDate,
+          endDate,
+          {
+            departmentId,
+            employeeType,
+          },
+        );
 
-      res.json({ startDate, endDate, workingDays, nonWorkingDays });
-    } catch (err) {
-      next(err);
-    }
-  });
+        res.json({ startDate, endDate, workingDays, nonWorkingDays });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   // Calendar Days CRUD
   router.get('/', ...canRead, async (req, res, next) => {
     try {
-      const result = await service.listCalendarDays(access(res), req.query as unknown as QueryCalendarInput);
+      const result = await service.listCalendarDays(
+        access(res),
+        req.query as unknown as QueryCalendarInput,
+      );
       res.json(result);
     } catch (err) {
       next(err);
@@ -109,7 +138,10 @@ export function createAcademicCalendarRouter(
 
   router.get('/:id', ...canRead, async (req, res, next) => {
     try {
-      const day = await service.getCalendarDayById(access(res), String(req.params.id));
+      const day = await service.getCalendarDayById(
+        access(res),
+        String(req.params.id),
+      );
       res.json(day);
     } catch (err) {
       next(err);
@@ -118,7 +150,11 @@ export function createAcademicCalendarRouter(
 
   router.patch('/:id', ...canManage, async (req, res, next) => {
     try {
-      const updated = await service.updateCalendarDay(access(res), String(req.params.id), req.body);
+      const updated = await service.updateCalendarDay(
+        access(res),
+        String(req.params.id),
+        req.body,
+      );
       res.json(updated);
     } catch (err) {
       next(err);
@@ -127,7 +163,10 @@ export function createAcademicCalendarRouter(
 
   router.delete('/:id', ...canManage, async (req, res, next) => {
     try {
-      const deleted = await service.deleteCalendarDay(access(res), String(req.params.id));
+      const deleted = await service.deleteCalendarDay(
+        access(res),
+        String(req.params.id),
+      );
       res.json(deleted);
     } catch (err) {
       next(err);
@@ -165,7 +204,10 @@ export function createAcademicYearsRouter(
 
   router.get('/:id', ...canRead, async (req, res, next) => {
     try {
-      const year = await service.getAcademicYearById(access(res), String(req.params.id));
+      const year = await service.getAcademicYearById(
+        access(res),
+        String(req.params.id),
+      );
       res.json(year);
     } catch (err) {
       next(err);
@@ -183,7 +225,11 @@ export function createAcademicYearsRouter(
 
   router.patch('/:id', ...canManage, async (req, res, next) => {
     try {
-      const updated = await service.updateAcademicYear(access(res), String(req.params.id), req.body);
+      const updated = await service.updateAcademicYear(
+        access(res),
+        String(req.params.id),
+        req.body,
+      );
       res.json(updated);
     } catch (err) {
       next(err);
@@ -192,7 +238,10 @@ export function createAcademicYearsRouter(
 
   router.post('/:id/set-current', ...canManage, async (req, res, next) => {
     try {
-      const updated = await service.setCurrentAcademicYear(access(res), String(req.params.id));
+      const updated = await service.setCurrentAcademicYear(
+        access(res),
+        String(req.params.id),
+      );
       res.json(updated);
     } catch (err) {
       next(err);
@@ -221,8 +270,13 @@ export function createSemestersRouter(
 
   router.get('/', ...canRead, async (req, res, next) => {
     try {
-      const academicYearId = req.query.academicYearId ? String(req.query.academicYearId) : undefined;
-      const semesters = await service.listSemesters(access(res), academicYearId);
+      const academicYearId = req.query.academicYearId
+        ? String(req.query.academicYearId)
+        : undefined;
+      const semesters = await service.listSemesters(
+        access(res),
+        academicYearId,
+      );
       res.json(semesters);
     } catch (err) {
       next(err);
@@ -231,7 +285,10 @@ export function createSemestersRouter(
 
   router.get('/:id', ...canRead, async (req, res, next) => {
     try {
-      const semester = await service.getSemesterById(access(res), String(req.params.id));
+      const semester = await service.getSemesterById(
+        access(res),
+        String(req.params.id),
+      );
       res.json(semester);
     } catch (err) {
       next(err);
@@ -249,7 +306,11 @@ export function createSemestersRouter(
 
   router.patch('/:id', ...canManage, async (req, res, next) => {
     try {
-      const updated = await service.updateSemester(access(res), String(req.params.id), req.body);
+      const updated = await service.updateSemester(
+        access(res),
+        String(req.params.id),
+        req.body,
+      );
       res.json(updated);
     } catch (err) {
       next(err);
@@ -258,7 +319,10 @@ export function createSemestersRouter(
 
   router.post('/:id/set-current', ...canManage, async (req, res, next) => {
     try {
-      const updated = await service.setCurrentSemester(access(res), String(req.params.id));
+      const updated = await service.setCurrentSemester(
+        access(res),
+        String(req.params.id),
+      );
       res.json(updated);
     } catch (err) {
       next(err);
@@ -277,7 +341,9 @@ export function createHolidaysRouter(
 
   router.get('/', ...canRead, async (req, res, next) => {
     try {
-      const academicYearId = req.query.academicYearId ? String(req.query.academicYearId) : undefined;
+      const academicYearId = req.query.academicYearId
+        ? String(req.query.academicYearId)
+        : undefined;
       const holidays = await service.listHolidays(access(res), academicYearId);
       res.json(holidays);
     } catch (err) {
@@ -298,8 +364,13 @@ export function createRestrictedHolidaysRouter(
 
   router.get('/', ...canRead, async (req, res, next) => {
     try {
-      const annualYear = req.query.annualYear ? String(req.query.annualYear) : undefined;
-      const rhList = await service.listRestrictedHolidays(access(res), annualYear);
+      const annualYear = req.query.annualYear
+        ? String(req.query.annualYear)
+        : undefined;
+      const rhList = await service.listRestrictedHolidays(
+        access(res),
+        annualYear,
+      );
       res.json(rhList);
     } catch (err) {
       next(err);
@@ -308,7 +379,10 @@ export function createRestrictedHolidaysRouter(
 
   router.post('/', ...canManage, async (req, res, next) => {
     try {
-      const created = await service.createRestrictedHoliday(access(res), req.body);
+      const created = await service.createRestrictedHoliday(
+        access(res),
+        req.body,
+      );
       res.status(201).json(created);
     } catch (err) {
       next(err);
@@ -317,7 +391,11 @@ export function createRestrictedHolidaysRouter(
 
   router.patch('/:id', ...canManage, async (req, res, next) => {
     try {
-      const updated = await service.updateRestrictedHoliday(access(res), String(req.params.id), req.body);
+      const updated = await service.updateRestrictedHoliday(
+        access(res),
+        String(req.params.id),
+        req.body,
+      );
       res.json(updated);
     } catch (err) {
       next(err);

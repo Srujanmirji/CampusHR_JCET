@@ -67,7 +67,9 @@ export default function WorkAssignmentsScreen() {
     params.view === 'assigned-by-me' || params.view === 'all'
       ? params.view
       : 'assigned-to-me';
-  const [activeView, setActiveView] = useState<'assigned-to-me' | 'assigned-by-me' | 'all'>(initialView);
+  const [activeView, setActiveView] = useState<
+    'assigned-to-me' | 'assigned-by-me' | 'all'
+  >(initialView);
   const [selectedCategory, setSelectedCategory] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [now, setNow] = useState(Date.now);
@@ -115,12 +117,7 @@ export default function WorkAssignmentsScreen() {
   const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>([]);
 
   const { data, isLoading, isError, refetch, isRefetching } = useQuery({
-    queryKey: [
-      'work-assignments',
-      activeView,
-      selectedCategory,
-      searchQuery,
-    ],
+    queryKey: ['work-assignments', activeView, selectedCategory, searchQuery],
     queryFn: () =>
       fetchWorkAssignments({
         view: activeView,
@@ -357,8 +354,8 @@ export default function WorkAssignmentsScreen() {
 
       {linked.isError && (
         <Text accessibilityRole="alert" style={styles.emptySubtitle}>
-          The task from your notification could not be opened. It may have
-          been removed, or you no longer have access to it.
+          The task from your notification could not be opened. It may have been
+          removed, or you no longer have access to it.
         </Text>
       )}
 

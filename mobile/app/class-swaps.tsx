@@ -113,7 +113,10 @@ export default function ClassSwapsScreen() {
       setFormError('Select both your class and a colleague class.');
       return;
     }
-    if (!ISO_DATE_RE.test(reqDate.trim()) || !ISO_DATE_RE.test(peerDate.trim())) {
+    if (
+      !ISO_DATE_RE.test(reqDate.trim()) ||
+      !ISO_DATE_RE.test(peerDate.trim())
+    ) {
       setFormError('Enter both dates in YYYY-MM-DD format.');
       return;
     }
@@ -202,9 +205,7 @@ export default function ClassSwapsScreen() {
                 onChangeText={setReqDate}
               />
 
-              <Text style={styles.fieldLabel}>
-                2. Select colleague’s class
-              </Text>
+              <Text style={styles.fieldLabel}>2. Select colleague’s class</Text>
               <View style={styles.chipCol}>
                 {peerSlots.length === 0 ? (
                   <Text style={styles.meta}>

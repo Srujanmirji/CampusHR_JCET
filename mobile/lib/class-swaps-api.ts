@@ -1,11 +1,7 @@
 import { apiFetch } from './session';
 
 export type ClassSwapStatus =
-  | 'PENDING_PEER'
-  | 'PENDING_HOD'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'CANCELLED';
+  'PENDING_PEER' | 'PENDING_HOD' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
 export interface ClassSwapEntrySummary {
   id: string;
@@ -64,9 +60,11 @@ export const CLASS_SWAP_STATUS_LABELS: Record<ClassSwapStatus, string> = {
 };
 
 async function parseJson<T>(res: Response, fallback: string): Promise<T> {
-  const body = (await res.json().catch(() => null)) as
-    | { data?: T; message?: string; error?: { message?: string } }
-    | null;
+  const body = (await res.json().catch(() => null)) as {
+    data?: T;
+    message?: string;
+    error?: { message?: string };
+  } | null;
   if (!res.ok) {
     throw new Error(body?.error?.message ?? body?.message ?? fallback);
   }
@@ -75,7 +73,9 @@ async function parseJson<T>(res: Response, fallback: string): Promise<T> {
 
 export async function listClassSwaps(): Promise<ClassSwapItem[]> {
   const res = await apiFetch('/substitution/swaps');
-  return (await parseJson<ClassSwapItem[]>(res, 'Could not load class swaps.')) ?? [];
+  return (
+    (await parseJson<ClassSwapItem[]>(res, 'Could not load class swaps.')) ?? []
+  );
 }
 
 export async function listDepartmentTimetableSlots(

@@ -364,7 +364,10 @@ export default function CircularsPage() {
                     </span>
                   </div>
 
-                  <Badge variant="secondary" className="text-[11px] font-normal">
+                  <Badge
+                    variant="secondary"
+                    className="text-[11px] font-normal"
+                  >
                     {circ.category.replace('_', ' ')}
                   </Badge>
                 </div>
@@ -372,407 +375,412 @@ export default function CircularsPage() {
             ))}
           </div>
         )}
-      {!searching && circularList.isSuccess && (page > 1 || totalPages > 1) && (
-        <nav
-          aria-label="Circular archive pages"
-          className="flex flex-wrap items-center justify-end gap-2"
-        >
-          <p role="status" className="text-sm text-muted-foreground">
-            {circulars.length > 0
-              ? `Showing ${firstNotice}–${firstNotice + circulars.length - 1} of ${totalCount} notices`
-              : `Page ${page} is empty`}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={page <= 1}
-            onClick={() => setPage(page - 1)}
-          >
-            Previous page
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={page >= totalPages}
-            onClick={() => setPage(page + 1)}
-          >
-            Next page
-          </Button>
-        </nav>
-      )}
-
-      {/* Circular Reader Modal */}
-      {selectedCircular && (
-        <WorkflowDialog
-          error={actionError}
-          busy={actionPending}
-          onDismiss={() => setSelectedCircular(null)}
-          className="p-0 sm:max-w-2xl"
-        >
-          {/* Modal Header */}
-          <div className="p-6 border-b flex items-start justify-between">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="font-mono text-xs">
-                  {selectedCircular.circularNumber}
-                </Badge>
-                <Badge variant="secondary" className="text-xs font-normal">
-                  {selectedCircular.category}
-                </Badge>
-                {selectedCircular.targetAudience !== 'ALL' && (
-                  <Badge variant="outline" className="text-xs font-normal">
-                    Audience:{' '}
-                    {selectedCircular.targetAudience.replace('_', ' ')}
-                  </Badge>
-                )}
-              </div>
-              <DialogTitle className="mt-2 text-xl font-semibold">
-                {selectedCircular.title}
-              </DialogTitle>
-              <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
-                <span className="tabular-nums">
-                  Published on{' '}
-                  {new Date(selectedCircular.publishedAt).toLocaleString(
-                    'en-IN',
-                  )}
-                </span>
-                {selectedCircular.hasRead && (
-                  <StatusBadge status="Approved" label="Acknowledged" />
-                )}
-              </div>
-            </div>
-
-            <button
-              onClick={() => setSelectedCircular(null)}
-              className="p-1 text-muted-foreground hover:text-slate-600 dark:hover:text-slate-200"
+        {!searching &&
+          circularList.isSuccess &&
+          (page > 1 || totalPages > 1) && (
+            <nav
+              aria-label="Circular archive pages"
+              className="flex flex-wrap items-center justify-end gap-2"
             >
-              ✕
-            </button>
-          </div>
-
-          {/* Modal Body */}
-          <div className="p-6 overflow-y-auto space-y-4 text-sm text-slate-800 dark:text-slate-200 flex-1">
-            <div className="whitespace-pre-wrap leading-relaxed font-sans bg-slate-50/50 dark:bg-slate-900/30 p-4 rounded-lg border">
-              {selectedCircular.content}
-            </div>
-
-            {selectedCircular.attachmentUrl && (
-              <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
-                <div className="flex items-center gap-2">
-                  <FileText className="size-4 text-muted-foreground" />
-                  <span className="text-xs font-medium text-foreground">
-                    {selectedCircular.attachmentName ||
-                      'Official Attached Document'}
-                  </span>
-                </div>
-                <a
-                  href={selectedCircular.attachmentUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                >
-                  <Download className="size-3.5" /> View / Download
-                </a>
-              </div>
-            )}
-
-            {/* Compliance Section for Admins / HODs */}
-            {canManage && (
-              <div className="border-t pt-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Read Receipt Compliance Register
-                  </span>
-                  {!complianceData && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleLoadCompliance(selectedCircular.id)}
-                      disabled={loadingCompliance}
-                    >
-                      <Eye className="size-3.5" />
-                      {loadingCompliance
-                        ? 'Loading...'
-                        : 'Check Reader Compliance'}
-                    </Button>
-                  )}
-                </div>
-
-                {complianceData && (
-                  <div className="space-y-3 rounded-lg border bg-muted/30 p-4">
-                    <div className="flex items-center justify-between text-xs tabular-nums">
-                      <span>
-                        <strong>{complianceData.readCount}</strong> of{' '}
-                        <strong>{complianceData.eligibleCount}</strong> staff
-                        acknowledged
-                      </span>
-                      <span className="font-semibold text-foreground">
-                        {complianceData.compliancePercentage}% Compliance
-                      </span>
-                    </div>
-
-                    {/* Progress bar */}
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-2 rounded-full bg-primary transition-all"
-                        style={{
-                          width: `${complianceData.compliancePercentage}%`,
-                        }}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2">
-                      <span className="text-xs text-muted-foreground">
-                        Audited read receipt timestamps with client IP
-                        verification
-                      </span>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          handleExportComplianceCsv(selectedCircular.id)
-                        }
-                      >
-                        <Download className="size-3.5" /> Export Compliance CSV
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Modal Footer */}
-          <div className="flex items-center justify-between border-t bg-muted/20 p-4">
-            <span className="text-xs text-muted-foreground">
-              Official Document · JCET Hubballi
-            </span>
-
-            <div className="flex items-center gap-2">
+              <p role="status" className="text-sm text-muted-foreground">
+                {circulars.length > 0
+                  ? `Showing ${firstNotice}–${firstNotice + circulars.length - 1} of ${totalCount} notices`
+                  : `Page ${page} is empty`}
+              </p>
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setSelectedCircular(null)}
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
               >
-                Close
+                Previous page
               </Button>
-              {!selectedCircular.hasRead && (
-                <Button
-                  type="button"
-                  onClick={() => handleAcknowledge(selectedCircular.id)}
-                >
-                  <Check className="size-4" />
-                  Acknowledge Notice
-                </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={page >= totalPages}
+                onClick={() => setPage(page + 1)}
+              >
+                Next page
+              </Button>
+            </nav>
+          )}
+
+        {/* Circular Reader Modal */}
+        {selectedCircular && (
+          <WorkflowDialog
+            error={actionError}
+            busy={actionPending}
+            onDismiss={() => setSelectedCircular(null)}
+            className="p-0 sm:max-w-2xl"
+          >
+            {/* Modal Header */}
+            <div className="p-6 border-b flex items-start justify-between">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline" className="font-mono text-xs">
+                    {selectedCircular.circularNumber}
+                  </Badge>
+                  <Badge variant="secondary" className="text-xs font-normal">
+                    {selectedCircular.category}
+                  </Badge>
+                  {selectedCircular.targetAudience !== 'ALL' && (
+                    <Badge variant="outline" className="text-xs font-normal">
+                      Audience:{' '}
+                      {selectedCircular.targetAudience.replace('_', ' ')}
+                    </Badge>
+                  )}
+                </div>
+                <DialogTitle className="mt-2 text-xl font-semibold">
+                  {selectedCircular.title}
+                </DialogTitle>
+                <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
+                  <span className="tabular-nums">
+                    Published on{' '}
+                    {new Date(selectedCircular.publishedAt).toLocaleString(
+                      'en-IN',
+                    )}
+                  </span>
+                  {selectedCircular.hasRead && (
+                    <StatusBadge status="Approved" label="Acknowledged" />
+                  )}
+                </div>
+              </div>
+
+              <button
+                onClick={() => setSelectedCircular(null)}
+                className="p-1 text-muted-foreground hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 overflow-y-auto space-y-4 text-sm text-slate-800 dark:text-slate-200 flex-1">
+              <div className="whitespace-pre-wrap leading-relaxed font-sans bg-slate-50/50 dark:bg-slate-900/30 p-4 rounded-lg border">
+                {selectedCircular.content}
+              </div>
+
+              {selectedCircular.attachmentUrl && (
+                <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
+                  <div className="flex items-center gap-2">
+                    <FileText className="size-4 text-muted-foreground" />
+                    <span className="text-xs font-medium text-foreground">
+                      {selectedCircular.attachmentName ||
+                        'Official Attached Document'}
+                    </span>
+                  </div>
+                  <a
+                    href={selectedCircular.attachmentUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                  >
+                    <Download className="size-3.5" /> View / Download
+                  </a>
+                </div>
+              )}
+
+              {/* Compliance Section for Admins / HODs */}
+              {canManage && (
+                <div className="border-t pt-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Read Receipt Compliance Register
+                    </span>
+                    {!complianceData && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          handleLoadCompliance(selectedCircular.id)
+                        }
+                        disabled={loadingCompliance}
+                      >
+                        <Eye className="size-3.5" />
+                        {loadingCompliance
+                          ? 'Loading...'
+                          : 'Check Reader Compliance'}
+                      </Button>
+                    )}
+                  </div>
+
+                  {complianceData && (
+                    <div className="space-y-3 rounded-lg border bg-muted/30 p-4">
+                      <div className="flex items-center justify-between text-xs tabular-nums">
+                        <span>
+                          <strong>{complianceData.readCount}</strong> of{' '}
+                          <strong>{complianceData.eligibleCount}</strong> staff
+                          acknowledged
+                        </span>
+                        <span className="font-semibold text-foreground">
+                          {complianceData.compliancePercentage}% Compliance
+                        </span>
+                      </div>
+
+                      {/* Progress bar */}
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-2 rounded-full bg-primary transition-all"
+                          style={{
+                            width: `${complianceData.compliancePercentage}%`,
+                          }}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2">
+                        <span className="text-xs text-muted-foreground">
+                          Audited read receipt timestamps with client IP
+                          verification
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            handleExportComplianceCsv(selectedCircular.id)
+                          }
+                        >
+                          <Download className="size-3.5" /> Export Compliance
+                          CSV
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
-          </div>
-        </WorkflowDialog>
-      )}
 
-      {/* Publish Circular Modal */}
-      {showCreateModal && (
-        <WorkflowDialog
-          error={actionError}
-          busy={actionPending}
-          onDismiss={() => setShowCreateModal(false)}
-          className="p-6 sm:max-w-lg"
-        >
-          <DialogTitle className="text-lg font-semibold">
-            Publish Official Circular
-          </DialogTitle>
+            {/* Modal Footer */}
+            <div className="flex items-center justify-between border-t bg-muted/20 p-4">
+              <span className="text-xs text-muted-foreground">
+                Official Document · JCET Hubballi
+              </span>
 
-          <form
-            aria-busy={actionPending}
-            onSubmit={(event) => {
-              event.preventDefault();
-              void runAction(() => handleCreateCircular(event));
-            }}
-            className="mt-4 space-y-4"
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setSelectedCircular(null)}
+                >
+                  Close
+                </Button>
+                {!selectedCircular.hasRead && (
+                  <Button
+                    type="button"
+                    onClick={() => handleAcknowledge(selectedCircular.id)}
+                  >
+                    <Check className="size-4" />
+                    Acknowledge Notice
+                  </Button>
+                )}
+              </div>
+            </div>
+          </WorkflowDialog>
+        )}
+
+        {/* Publish Circular Modal */}
+        {showCreateModal && (
+          <WorkflowDialog
+            error={actionError}
+            busy={actionPending}
+            onDismiss={() => setShowCreateModal(false)}
+            className="p-6 sm:max-w-lg"
           >
-            <div>
-              <label
-                htmlFor="circulars-field-1"
-                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-              >
-                Circular Title
-              </label>
-              <input
-                id="circulars-field-1"
-                type="text"
-                placeholder="e.g. Schedule of VTU Practical & Theory Examinations"
-                value={createForm.title}
-                onChange={(e) =>
-                  setCreateForm({ ...createForm, title: e.target.value })
-                }
-                required
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-              />
-            </div>
+            <DialogTitle className="text-lg font-semibold">
+              Publish Official Circular
+            </DialogTitle>
 
-            <div className="grid grid-cols-2 gap-3">
+            <form
+              aria-busy={actionPending}
+              onSubmit={(event) => {
+                event.preventDefault();
+                void runAction(() => handleCreateCircular(event));
+              }}
+              className="mt-4 space-y-4"
+            >
               <div>
                 <label
-                  htmlFor="circulars-field-2"
+                  htmlFor="circulars-field-1"
                   className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
                 >
-                  Category
-                </label>
-                <select
-                  id="circulars-field-2"
-                  value={createForm.category}
-                  onChange={(e) =>
-                    setCreateForm({ ...createForm, category: e.target.value })
-                  }
-                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                >
-                  <option value="ADMINISTRATIVE">Administrative</option>
-                  <option value="ACADEMIC">Academic</option>
-                  <option value="VTU_NOTIFICATION">VTU Circular</option>
-                  <option value="EXAMINATION">Examination</option>
-                  <option value="HOLIDAY">Holiday</option>
-                  <option value="EVENT">Event</option>
-                  <option value="URGENT">Urgent Notice</option>
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="circulars-field-3"
-                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                >
-                  Priority
-                </label>
-                <select
-                  id="circulars-field-3"
-                  value={createForm.priority}
-                  onChange={(e) =>
-                    setCreateForm({ ...createForm, priority: e.target.value })
-                  }
-                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                >
-                  <option value="NORMAL">Normal</option>
-                  <option value="HIGH">High Priority</option>
-                  <option value="URGENT">Urgent / Red Alert</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="circulars-field-4"
-                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-              >
-                Target Audience
-              </label>
-              <select
-                id="circulars-field-4"
-                value={createForm.targetAudience}
-                onChange={(e) =>
-                  setCreateForm({
-                    ...createForm,
-                    targetAudience: e.target.value,
-                  })
-                }
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-              >
-                <option value="ALL">
-                  All College (Teaching & Non-Teaching)
-                </option>
-                <option value="TEACHING_ONLY">
-                  Faculty & Teaching Staff Only
-                </option>
-                <option value="NON_TEACHING_ONLY">
-                  Non-Teaching Staff Only
-                </option>
-                <option value="DEPARTMENT">Specific Department</option>
-              </select>
-            </div>
-
-            {createForm.targetAudience === 'DEPARTMENT' && (
-              <div>
-                <label
-                  htmlFor="circulars-field-5"
-                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                >
-                  Department ID
+                  Circular Title
                 </label>
                 <input
-                  id="circulars-field-5"
-                  type="number"
-                  placeholder="Enter Department ID (e.g. 1 for CSE)"
-                  value={createForm.targetDepartmentId}
+                  id="circulars-field-1"
+                  type="text"
+                  placeholder="e.g. Schedule of VTU Practical & Theory Examinations"
+                  value={createForm.title}
                   onChange={(e) =>
-                    setCreateForm({
-                      ...createForm,
-                      targetDepartmentId: e.target.value,
-                    })
+                    setCreateForm({ ...createForm, title: e.target.value })
                   }
                   required
                   className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                 />
               </div>
-            )}
 
-            <div>
-              <label
-                htmlFor="circulars-field-6"
-                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-              >
-                Circular Content / Body
-              </label>
-              <textarea
-                id="circulars-field-6"
-                placeholder="Draft the official notification details..."
-                rows={5}
-                value={createForm.content}
-                onChange={(e) =>
-                  setCreateForm({ ...createForm, content: e.target.value })
-                }
-                required
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-              />
-            </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="circulars-field-2"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  >
+                    Category
+                  </label>
+                  <select
+                    id="circulars-field-2"
+                    value={createForm.category}
+                    onChange={(e) =>
+                      setCreateForm({ ...createForm, category: e.target.value })
+                    }
+                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                  >
+                    <option value="ADMINISTRATIVE">Administrative</option>
+                    <option value="ACADEMIC">Academic</option>
+                    <option value="VTU_NOTIFICATION">VTU Circular</option>
+                    <option value="EXAMINATION">Examination</option>
+                    <option value="HOLIDAY">Holiday</option>
+                    <option value="EVENT">Event</option>
+                    <option value="URGENT">Urgent Notice</option>
+                  </select>
+                </div>
 
-            <div>
-              <label
-                htmlFor="circulars-field-7"
-                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-              >
-                Optional Document Attachment URL
-              </label>
-              <input
-                id="circulars-field-7"
-                type="text"
-                placeholder="https://... or /uploads/documents/..."
-                value={createForm.attachmentUrl}
-                onChange={(e) =>
-                  setCreateForm({
-                    ...createForm,
-                    attachmentUrl: e.target.value,
-                  })
-                }
-                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-              />
-            </div>
+                <div>
+                  <label
+                    htmlFor="circulars-field-3"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  >
+                    Priority
+                  </label>
+                  <select
+                    id="circulars-field-3"
+                    value={createForm.priority}
+                    onChange={(e) =>
+                      setCreateForm({ ...createForm, priority: e.target.value })
+                    }
+                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                  >
+                    <option value="NORMAL">Normal</option>
+                    <option value="HIGH">High Priority</option>
+                    <option value="URGENT">Urgent / Red Alert</option>
+                  </select>
+                </div>
+              </div>
 
-            <div className="flex justify-end gap-2 border-t pt-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowCreateModal(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={actionPending}>
-                Publish Notice
-              </Button>
-            </div>
-          </form>
-        </WorkflowDialog>
-      )}
+              <div>
+                <label
+                  htmlFor="circulars-field-4"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Target Audience
+                </label>
+                <select
+                  id="circulars-field-4"
+                  value={createForm.targetAudience}
+                  onChange={(e) =>
+                    setCreateForm({
+                      ...createForm,
+                      targetAudience: e.target.value,
+                    })
+                  }
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                >
+                  <option value="ALL">
+                    All College (Teaching & Non-Teaching)
+                  </option>
+                  <option value="TEACHING_ONLY">
+                    Faculty & Teaching Staff Only
+                  </option>
+                  <option value="NON_TEACHING_ONLY">
+                    Non-Teaching Staff Only
+                  </option>
+                  <option value="DEPARTMENT">Specific Department</option>
+                </select>
+              </div>
+
+              {createForm.targetAudience === 'DEPARTMENT' && (
+                <div>
+                  <label
+                    htmlFor="circulars-field-5"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  >
+                    Department ID
+                  </label>
+                  <input
+                    id="circulars-field-5"
+                    type="number"
+                    placeholder="Enter Department ID (e.g. 1 for CSE)"
+                    value={createForm.targetDepartmentId}
+                    onChange={(e) =>
+                      setCreateForm({
+                        ...createForm,
+                        targetDepartmentId: e.target.value,
+                      })
+                    }
+                    required
+                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="circulars-field-6"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Circular Content / Body
+                </label>
+                <textarea
+                  id="circulars-field-6"
+                  placeholder="Draft the official notification details..."
+                  rows={5}
+                  value={createForm.content}
+                  onChange={(e) =>
+                    setCreateForm({ ...createForm, content: e.target.value })
+                  }
+                  required
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="circulars-field-7"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Optional Document Attachment URL
+                </label>
+                <input
+                  id="circulars-field-7"
+                  type="text"
+                  placeholder="https://... or /uploads/documents/..."
+                  value={createForm.attachmentUrl}
+                  onChange={(e) =>
+                    setCreateForm({
+                      ...createForm,
+                      attachmentUrl: e.target.value,
+                    })
+                  }
+                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 border-t pt-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowCreateModal(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={actionPending}>
+                  Publish Notice
+                </Button>
+              </div>
+            </form>
+          </WorkflowDialog>
+        )}
       </div>
     </PageTransition>
   );

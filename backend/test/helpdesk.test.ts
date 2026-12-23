@@ -93,7 +93,9 @@ function createMemoryHelpdeskRepo(): HelpdeskRepository {
       const updated: HelpdeskTicketRecord = {
         ...existing,
         ...data,
-        assignedTo: data.assignedToId ? user(data.assignedToId) : existing.assignedTo,
+        assignedTo: data.assignedToId
+          ? user(data.assignedToId)
+          : existing.assignedTo,
         updatedAt: new Date(),
       };
       tickets.set(id, updated);

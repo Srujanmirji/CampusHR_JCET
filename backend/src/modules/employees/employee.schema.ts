@@ -26,7 +26,10 @@ const phoneSchema = z
 const biometricPinSchema = z
   .string()
   .trim()
-  .regex(/^[A-Za-z0-9_-]{1,32}$/, 'Use letters, digits, underscores, or hyphens.')
+  .regex(
+    /^[A-Za-z0-9_-]{1,32}$/,
+    'Use letters, digits, underscores, or hyphens.',
+  )
   .or(z.literal('').transform(() => null))
   .nullable()
   .optional();

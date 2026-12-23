@@ -40,13 +40,17 @@ function memoryRepo(): AcademicRecordsRepository {
       return row;
     },
     async removeQualification(employeeId, id) {
-      const i = qualifications.findIndex((q) => q.id === id && q.employeeId === employeeId);
+      const i = qualifications.findIndex(
+        (q) => q.id === id && q.employeeId === employeeId,
+      );
       if (i < 0) return false;
       qualifications.splice(i, 1);
       return true;
     },
     async removePublication(employeeId, id) {
-      const i = publications.findIndex((p) => p.id === id && p.employeeId === employeeId);
+      const i = publications.findIndex(
+        (p) => p.id === id && p.employeeId === employeeId,
+      );
       if (i < 0) return false;
       publications.splice(i, 1);
       return true;
@@ -54,7 +58,11 @@ function memoryRepo(): AcademicRecordsRepository {
   };
 }
 
-const as = (scope: Access['scope'], employeeId: string | null, departmentId: number | null): Access => ({
+const as = (
+  scope: Access['scope'],
+  employeeId: string | null,
+  departmentId: number | null,
+): Access => ({
   scope,
   userId: randomUUID(),
   employeeId,
@@ -63,7 +71,12 @@ const as = (scope: Access['scope'], employeeId: string | null, departmentId: num
 const faculty = as('own', CSE_FACULTY, 1);
 const cseHod = as('department', randomUUID(), 1);
 const hr = as('all', null, null);
-const mtech = { degree: 'M.Tech', specialization: 'Machine Learning', institution: 'VTU', year: 2018 };
+const mtech = {
+  degree: 'M.Tech',
+  specialization: 'Machine Learning',
+  institution: 'VTU',
+  year: 2018,
+};
 const paper = {
   title: 'Attendance anomaly detection',
   type: 'JOURNAL' as const,
@@ -71,27 +84,39 @@ const paper = {
   year: 2024,
   url: null,
 };
-const isNotFound = (error: unknown) => (error as { status?: number }).status === 404;
+const isNotFound = (error: unknown) =>
+  (error as { status?: number }).status === 404;
 
 test('staff manage their own records; HR can manage anyone without approval', async () => {
   const service = createAcademicRecordsService(memoryRepo());
   const own = await service.addQualification(faculty, CSE_FACULTY, mtech);
   await service.addPublication(hr, ECE_FACULTY, paper);
 
-  assert.deepEqual((await service.list(faculty, CSE_FACULTY)).qualifications, [own]);
+  assert.deepEqual((await service.list(faculty, CSE_FACULTY)).qualifications, [
+    own,
+  ]);
   assert.equal((await service.list(hr, ECE_FACULTY)).publications.length, 1);
 
   await service.removeQualification(faculty, CSE_FACULTY, own.id);
-  assert.equal((await service.list(faculty, CSE_FACULTY)).qualifications.length, 0);
+  assert.equal(
+    (await service.list(faculty, CSE_FACULTY)).qualifications.length,
+    0,
+  );
 });
 
 test("staff cannot see or change someone else's records", async () => {
   const service = createAcademicRecordsService(memoryRepo());
   const theirs = await service.addPublication(hr, ECE_FACULTY, paper);
   await assert.rejects(service.list(faculty, ECE_FACULTY), isNotFound);
-  await assert.rejects(service.addQualification(faculty, ECE_FACULTY, mtech), isNotFound);
+  await assert.rejects(
+    service.addQualification(faculty, ECE_FACULTY, mtech),
+    isNotFound,
+  );
   // Deleting through your own id still cannot reach another person's record.
-  await assert.rejects(service.removePublication(faculty, CSE_FACULTY, theirs.id), isNotFound);
+  await assert.rejects(
+    service.removePublication(faculty, CSE_FACULTY, theirs.id),
+    isNotFound,
+  );
   await assert.rejects(service.list(hr, randomUUID()), isNotFound);
 });
 
@@ -102,10 +127,32 @@ test('an HOD can read records in their own department only', async () => {
 });
 
 test('input is validated: years, required fields and links', () => {
-  assert.equal(qualificationSchema.safeParse({ ...mtech, year: new Date().getUTCFullYear() + 2 }).success, false);
-  assert.equal(qualificationSchema.safeParse({ ...mtech, institution: ' ' }).success, false);
-  assert.equal(qualificationSchema.parse({ ...mtech, specialization: '' }).specialization, null);
-  assert.equal(publicationSchema.safeParse({ ...paper, url: 'javascript:alert(1)' }).success, false);
-  assert.equal(publicationSchema.safeParse({ ...paper, type: 'BLOG' }).success, false);
-  assert.equal(publicationSchema.parse({ ...paper, url: 'https://doi.org/10.1/x' }).url, 'https://doi.org/10.1/x');
+  assert.equal(
+    qualificationSchema.safeParse({
+      ...mtech,
+      year: new Date().getUTCFullYear() + 2,
+    }).success,
+    false,
+  );
+  assert.equal(
+    qualificationSchema.safeParse({ ...mtech, institution: ' ' }).success,
+    false,
+  );
+  assert.equal(
+    qualificationSchema.parse({ ...mtech, specialization: '' }).specialization,
+    null,
+  );
+  assert.equal(
+    publicationSchema.safeParse({ ...paper, url: 'javascript:alert(1)' })
+      .success,
+    false,
+  );
+  assert.equal(
+    publicationSchema.safeParse({ ...paper, type: 'BLOG' }).success,
+    false,
+  );
+  assert.equal(
+    publicationSchema.parse({ ...paper, url: 'https://doi.org/10.1/x' }).url,
+    'https://doi.org/10.1/x',
+  );
 });

@@ -281,7 +281,9 @@ export function createLeaveService(
       if (!employee || employee.status !== 'ACTIVE') {
         throw forbidden('Your login is not linked to an active employee.');
       }
-      const category = (employee as { designation?: { category?: string } }).designation?.category ?? 'TEACHING';
+      const category =
+        (employee as { designation?: { category?: string } }).designation
+          ?.category ?? 'TEACHING';
       const chain = APPROVER_CHAIN[user.role.name as RoleName];
       if (!chain) throw forbidden('Your role does not apply for leave.');
       const type = await repo.findType(input.leaveTypeId);
@@ -310,7 +312,8 @@ export function createLeaveService(
       } else {
         days = countLeaveDays(start, end, input.halfDay !== null);
       }
-      if (days === 0) throw invalid('Those dates are all Sundays or non-working days.');
+      if (days === 0)
+        throw invalid('Those dates are all Sundays or non-working days.');
 
       // Policy checks
       let resolvedPolicy: LeavePolicyRecord | undefined;
@@ -336,7 +339,9 @@ export function createLeaveService(
 
           resolvedPolicy = policy;
           if (!policy.active) {
-            throw invalid(`${policy.name} is currently inactive for your role.`);
+            throw invalid(
+              `${policy.name} is currently inactive for your role.`,
+            );
           }
           if (input.halfDay && !policy.halfDayAllowed) {
             throw invalid(`${policy.name} cannot be taken as a half day.`);
@@ -419,7 +424,9 @@ export function createLeaveService(
             leaveTypeId: type.id,
             policyId: resolvedPolicy?.id ?? null,
             policyVersion: resolvedPolicy?.version ?? null,
-            policySnapshot: resolvedPolicy ? toPolicySnapshot(resolvedPolicy) : null,
+            policySnapshot: resolvedPolicy
+              ? toPolicySnapshot(resolvedPolicy)
+              : null,
             startDate: start,
             endDate: end,
             halfDay: input.halfDay,
@@ -792,8 +799,9 @@ export function createLeaveService(
                   ? polTo.carryForwardAllowed
                   : polFrom.carryForwardAllowed;
                 const carryForwardCap =
-                  (polTo ? polTo.carryForwardLimit : polFrom.carryForwardLimit) ??
-                  0;
+                  (polTo
+                    ? polTo.carryForwardLimit
+                    : polFrom.carryForwardLimit) ?? 0;
                 carriedForward = carryForwardAllowed
                   ? Math.min(carryForwardCap, closingBalance)
                   : 0;
@@ -801,13 +809,14 @@ export function createLeaveService(
                 const lapseAtYearEnd = polTo
                   ? polTo.lapseAtYearEnd
                   : polFrom.lapseAtYearEnd;
-                lapsed =
-                  lapseAtYearEnd || carryForwardAllowed ? surplus : 0;
+                lapsed = lapseAtYearEnd || carryForwardAllowed ? surplus : 0;
 
                 const toEntitlement =
                   polTo?.annualEntitlement ?? polFrom.annualEntitlement;
                 nextYearOpening =
-                  toEntitlement !== null ? toEntitlement + carriedForward : null;
+                  toEntitlement !== null
+                    ? toEntitlement + carriedForward
+                    : null;
               }
 
               totalDaysCarriedForward += carriedForward;
@@ -845,7 +854,9 @@ export function createLeaveService(
               if (type.yearlyQuota !== null && type.yearlyQuota !== undefined) {
                 closingBalance = Math.max(
                   0,
-                  balFrom.entitled !== null ? balFrom.entitled - balFrom.used : 0,
+                  balFrom.entitled !== null
+                    ? balFrom.entitled - balFrom.used
+                    : 0,
                 );
                 carriedForward = balTo.carriedIn;
                 const surplus = Math.max(0, closingBalance - carriedForward);

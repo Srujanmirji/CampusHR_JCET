@@ -14,6 +14,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 
 const external = process.env.TEST_DATABASE_URL;
+const patterns = process.argv.slice(2);
+const testTargets = patterns.length > 0 ? patterns : ['test/db/*.test.ts'];
 
 const server = (value: string | undefined) => {
   if (!value) return undefined;
@@ -34,7 +36,17 @@ if (external && server(external) === server(process.env.DATABASE_URL)) {
 // Asynchronous on purpose: the in-memory server runs in this process and must
 // keep answering while the commands run.
 async function run(url: string, first: [string, string[]]) {
-  const env = { ...process.env, DATABASE_URL: url };
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    NODE_ENV: 'test',
+    DATABASE_URL: url,
+  };
+  delete env.RESEND_API_KEY;
+  delete env.RESEND_FROM;
+  delete env.PASSWORD_RESET_ENABLED;
+  delete env.PASSWORD_RESET_SCRIPT_URL;
+  delete env.PASSWORD_RESET_SCRIPT_SECRET;
+
   for (const [command, args] of [
     first,
     [
@@ -45,7 +57,7 @@ async function run(url: string, first: [string, string[]]) {
         '--test',
         // One file at a time: they share one database.
         '--test-concurrency=1',
-        'test/db/*.test.ts',
+        ...testTargets,
       ],
     ] as const,
   ]) {
@@ -77,10 +89,12 @@ const pg = new PGLiteSocketServer({
 await pg.start();
 const url = `postgresql://postgres:postgres@${pg.getServerConn()}/postgres?sslmode=disable`;
 console.log(`In-memory PostgreSQL at ${pg.getServerConn()}`);
+let exitCode: number;
 try {
   // A brand-new database, so applying migrations is all the setup needed.
-  process.exitCode = await run(url, ['npx', ['prisma', 'migrate', 'deploy']]);
+  exitCode = await run(url, ['npx', ['prisma', 'migrate', 'deploy']]);
 } finally {
   await pg.stop();
   await db.close();
 }
+process.exit(exitCode);

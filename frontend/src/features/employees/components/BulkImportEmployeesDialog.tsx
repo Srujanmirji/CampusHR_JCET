@@ -141,17 +141,15 @@ export function BulkImportEmployeesDialog({
               setRows(parsed);
               setPreview(null);
               setError(
-                parsed.length === 0
-                  ? 'No data rows found in CSV file.'
-                  : '',
+                parsed.length === 0 ? 'No data rows found in CSV file.' : '',
               );
             }}
           />
 
           {rows.length > 0 && (
             <p className="text-xs text-muted-foreground">
-              Loaded <strong>{rows.length}</strong> rows from CSV. Run validation
-              before importing.
+              Loaded <strong>{rows.length}</strong> rows from CSV. Run
+              validation before importing.
             </p>
           )}
 

@@ -68,7 +68,6 @@ export async function getExecutiveSummary(
   const reason = principalSummaryUnavailable(user, token);
   if (reason) throw new Error(reason);
   const response = await apiFetch('/reports/summary');
-  return z
-    .object({ data: executiveSummarySchema })
-    .parse(await response.json()).data;
+  return z.object({ data: executiveSummarySchema }).parse(await response.json())
+    .data;
 }

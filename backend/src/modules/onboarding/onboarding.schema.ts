@@ -36,7 +36,9 @@ export const createCandidateSchema = z.object({
   qualification: z.string().trim().min(1, 'Qualification is required'),
   specialization: z.string().trim().optional(),
   experienceYears: z.number().int().min(0).default(0),
-  expectedJoiningDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD'),
+  expectedJoiningDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD'),
   probationMonths: z.number().int().positive().default(12),
   noticePeriodMonths: z.number().int().positive().default(3),
   notes: z.string().optional(),
@@ -51,11 +53,16 @@ export const updateCandidateSchema = z.object({
   phone: z.string().trim().min(8).optional(),
   departmentId: z.number().int().positive().optional(),
   designationId: z.number().int().positive().optional(),
-  employmentType: z.enum(['PERMANENT', 'CONTRACT', 'PROBATIONARY', 'VISITING']).optional(),
+  employmentType: z
+    .enum(['PERMANENT', 'CONTRACT', 'PROBATIONARY', 'VISITING'])
+    .optional(),
   qualification: z.string().trim().min(1).optional(),
   specialization: z.string().trim().optional(),
   experienceYears: z.number().int().min(0).optional(),
-  expectedJoiningDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  expectedJoiningDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
   probationMonths: z.number().int().positive().optional(),
   noticePeriodMonths: z.number().int().positive().optional(),
   documentsChecklist: documentsChecklistSchema.partial().optional(),
@@ -69,12 +76,17 @@ export const updateCandidateStatusSchema = z.object({
   notes: z.string().optional(),
 });
 
-export type UpdateCandidateStatusInput = z.input<typeof updateCandidateStatusSchema>;
+export type UpdateCandidateStatusInput = z.input<
+  typeof updateCandidateStatusSchema
+>;
 
 export const completeOnboardingSchema = z.object({
   createLoginAccount: z.boolean().default(true),
   temporaryPassword: z.string().min(8).optional(),
-  joiningDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  joiningDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
 });
 
 export type CompleteOnboardingInput = z.input<typeof completeOnboardingSchema>;

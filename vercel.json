@@ -11,10 +11,20 @@
       "maxDuration": 30
     }
   },
+  "crons": [
+    {
+      "path": "/api/v1/cron/cleanup",
+      "schedule": "0 21 * * *"
+    }
+  ],
   "rewrites": [
     { "source": "/api/v1/:path*", "destination": "/api" },
     { "source": "/iclock/:path*", "destination": "/api" },
-    { "source": "/((?!api/|iclock/).*)", "destination": "/index.html" }
+    { "source": "/", "destination": "/index.html" },
+    {
+      "source": "/:route(login|forgot-password|reset-password|dashboard|employees|departments|attendance|leave|on-duty|academic-calendar|timetable|workload|substitution|exam-duty|circulars|work-assignments|onboarding|reports|accreditation|notifications|helpdesk|audit-logs|settings)(/?)",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
     {

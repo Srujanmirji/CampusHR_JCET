@@ -19,7 +19,15 @@ import {
   saveInstitutionSettings,
 } from '../api/settings';
 import { ApiError } from '@/services/api';
-import { Building2, Clock, Bell, Save, Sun, Moon, LoaderCircle } from 'lucide-react';
+import {
+  Building2,
+  Clock,
+  Bell,
+  Save,
+  Sun,
+  Moon,
+  LoaderCircle,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function SettingsPage() {
@@ -78,10 +86,15 @@ export default function SettingsPage() {
       />
 
       <form onSubmit={handleSaveSettings} className="space-y-6">
+        {query.isError && !query.data && (
+          <p role="alert" className="text-sm text-destructive">
+            Could not load the saved settings. Reload the page before making
+            changes.
+          </p>
+        )}
         {query.data?.updatedAt && (
           <p className="text-xs text-muted-foreground">
-            Last saved:{' '}
-            {new Date(query.data.updatedAt).toLocaleString('en-IN')}
+            Last saved: {new Date(query.data.updatedAt).toLocaleString('en-IN')}
           </p>
         )}
         {/* Section 0: Apple Appearance Mode */}
@@ -379,8 +392,8 @@ export default function SettingsPage() {
                   In-App Notification Alerts
                 </Label>
                 <p className="text-[11px] text-muted-foreground">
-                  Display real-time badge updates and activity logs in the
-                  Topbar bell dropdown.
+                  Display live badge updates and activity logs in the Topbar
+                  bell dropdown and mobile inbox.
                 </p>
               </div>
               <Checkbox
@@ -397,39 +410,15 @@ export default function SettingsPage() {
                 }
               />
             </div>
-
-            <div className="flex items-center justify-between rounded-lg border p-3">
-              <div>
-                <Label
-                  className="text-xs font-semibold cursor-pointer"
-                  htmlFor="push-notif"
-                >
-                  Mobile SMS & WhatsApp Circulars
-                </Label>
-                <p className="text-[11px] text-muted-foreground">
-                  Send high-priority SMS alerts for urgent timetable changes or
-                  college declarations.
-                </p>
-              </div>
-              <Checkbox
-                id="push-notif"
-                checked={settings.notifications.mobilePush}
-                onCheckedChange={(checked) =>
-                  setSettings({
-                    ...settings,
-                    notifications: {
-                      ...settings.notifications,
-                      mobilePush: Boolean(checked),
-                    },
-                  })
-                }
-              />
-            </div>
           </CardContent>
         </Card>
 
         <div className="flex justify-end gap-3 pt-2">
-          <Button type="submit" disabled={saveMutation.isPending} className="gap-2">
+          <Button
+            type="submit"
+            disabled={saveMutation.isPending || !query.data}
+            className="gap-2"
+          >
             {saveMutation.isPending ? (
               <LoaderCircle className="h-4 w-4 animate-spin" />
             ) : (

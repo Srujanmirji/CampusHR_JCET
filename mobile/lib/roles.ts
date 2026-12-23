@@ -15,23 +15,33 @@ export const ROLES = {
 
 export type CanonicalRole = (typeof ROLES)[keyof typeof ROLES];
 
-export function isSuperAdmin(user: Pick<AuthUser, 'role'> | null | undefined): boolean {
+export function isSuperAdmin(
+  user: Pick<AuthUser, 'role'> | null | undefined,
+): boolean {
   return user?.role === ROLES.SUPER_ADMIN;
 }
 
-export function isHrAdmin(user: Pick<AuthUser, 'role'> | null | undefined): boolean {
+export function isHrAdmin(
+  user: Pick<AuthUser, 'role'> | null | undefined,
+): boolean {
   return user?.role === ROLES.HR_ADMIN;
 }
 
-export function isPrincipal(user: Pick<AuthUser, 'role'> | null | undefined): boolean {
+export function isPrincipal(
+  user: Pick<AuthUser, 'role'> | null | undefined,
+): boolean {
   return user?.role === ROLES.PRINCIPAL;
 }
 
-export function isHod(user: Pick<AuthUser, 'role'> | null | undefined): boolean {
+export function isHod(
+  user: Pick<AuthUser, 'role'> | null | undefined,
+): boolean {
   return user?.role === ROLES.HOD;
 }
 
-export function isFaculty(user: Pick<AuthUser, 'role'> | null | undefined): boolean {
+export function isFaculty(
+  user: Pick<AuthUser, 'role'> | null | undefined,
+): boolean {
   return user?.role === ROLES.FACULTY;
 }
 

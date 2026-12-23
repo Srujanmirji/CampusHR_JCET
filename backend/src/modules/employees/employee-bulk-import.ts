@@ -40,7 +40,9 @@ export function createEmployeeBulkImportHandler(prisma: PrismaClient) {
     const actor = res.locals.access as Access;
 
     const [departments, designations, existingEmployees] = await Promise.all([
-      prisma.department.findMany({ select: { id: true, code: true, name: true } }),
+      prisma.department.findMany({
+        select: { id: true, code: true, name: true },
+      }),
       prisma.designation.findMany({ select: { id: true, name: true } }),
       prisma.employee.findMany({
         select: { employeeCode: true, email: true, biometricPin: true },

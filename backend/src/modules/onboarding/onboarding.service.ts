@@ -44,7 +44,8 @@ export function formatAppointmentLetter(candidate: OnboardingCandidateRecord) {
     expectedJoiningDate: joiningDate,
     institution: {
       name: 'Jain College of Engineering & Technology (JCET), Hubballi',
-      address: '404/4/5, Hebballi Road, Sai Nagar, Unkal, Hubballi – 580031, Karnataka',
+      address:
+        '404/4/5, Hebballi Road, Sai Nagar, Unkal, Hubballi – 580031, Karnataka',
       affiliation: 'Approved by AICTE, New Delhi & Affiliated to VTU, Belagavi',
       authorizedSignatory: 'Principal & Member Secretary',
     },
@@ -58,7 +59,10 @@ export function formatAppointmentLetter(candidate: OnboardingCandidateRecord) {
 }
 
 export interface OnboardingService {
-  list(access: Access, rawQuery: QueryCandidatesInput): Promise<{
+  list(
+    access: Access,
+    rawQuery: QueryCandidatesInput,
+  ): Promise<{
     data: OnboardingCandidateRecord[];
     meta: {
       page: number;
@@ -70,12 +74,41 @@ export interface OnboardingService {
       onboarded: number;
     };
   }>;
-  getById(access: Access, id: string): Promise<OnboardingCandidateRecord & { letter: ReturnType<typeof formatAppointmentLetter> }>;
-  create(access: Access, rawInput: CreateCandidateInput): Promise<OnboardingCandidateRecord>;
-  update(access: Access, id: string, rawInput: UpdateCandidateInput): Promise<OnboardingCandidateRecord>;
-  issueLetter(access: Access, id: string): Promise<OnboardingCandidateRecord & { letter: ReturnType<typeof formatAppointmentLetter> }>;
-  updateStatus(access: Access, id: string, rawInput: UpdateCandidateStatusInput): Promise<OnboardingCandidateRecord>;
-  complete(access: Access, id: string, rawInput: CompleteOnboardingInput): Promise<{
+  getById(
+    access: Access,
+    id: string,
+  ): Promise<
+    OnboardingCandidateRecord & {
+      letter: ReturnType<typeof formatAppointmentLetter>;
+    }
+  >;
+  create(
+    access: Access,
+    rawInput: CreateCandidateInput,
+  ): Promise<OnboardingCandidateRecord>;
+  update(
+    access: Access,
+    id: string,
+    rawInput: UpdateCandidateInput,
+  ): Promise<OnboardingCandidateRecord>;
+  issueLetter(
+    access: Access,
+    id: string,
+  ): Promise<
+    OnboardingCandidateRecord & {
+      letter: ReturnType<typeof formatAppointmentLetter>;
+    }
+  >;
+  updateStatus(
+    access: Access,
+    id: string,
+    rawInput: UpdateCandidateStatusInput,
+  ): Promise<OnboardingCandidateRecord>;
+  complete(
+    access: Access,
+    id: string,
+    rawInput: CompleteOnboardingInput,
+  ): Promise<{
     candidate: OnboardingCandidateRecord;
     employee: { id: string; employeeCode: string };
     generatedPassword?: string;
@@ -92,14 +125,22 @@ export function createOnboardingService(
   ): Prisma.OnboardingCandidateWhereInput {
     if (access.scope === 'department') {
       if (access.departmentId === null) {
-        throw new HttpError(403, 'FORBIDDEN', 'No department linked to user account.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'No department linked to user account.',
+        );
       }
       return { departmentId: access.departmentId };
     }
     if (access.scope === 'all') {
       return queryDept ? { departmentId: queryDept } : {};
     }
-    throw new HttpError(403, 'FORBIDDEN', 'Insufficient permissions for recruitment.');
+    throw new HttpError(
+      403,
+      'FORBIDDEN',
+      'Insufficient permissions for recruitment.',
+    );
   }
 
   return {
@@ -114,10 +155,17 @@ export function createOnboardingService(
           query.search
             ? {
                 OR: [
-                  { firstName: { contains: query.search, mode: 'insensitive' } },
+                  {
+                    firstName: { contains: query.search, mode: 'insensitive' },
+                  },
                   { lastName: { contains: query.search, mode: 'insensitive' } },
                   { email: { contains: query.search, mode: 'insensitive' } },
-                  { appointmentRefNo: { contains: query.search, mode: 'insensitive' } },
+                  {
+                    appointmentRefNo: {
+                      contains: query.search,
+                      mode: 'insensitive',
+                    },
+                  },
                 ],
               }
             : {},
@@ -155,7 +203,11 @@ export function createOnboardingService(
         access.scope === 'department' &&
         candidate.departmentId !== access.departmentId
       ) {
-        throw new HttpError(403, 'FORBIDDEN', 'Candidate belongs to another department.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'Candidate belongs to another department.',
+        );
       }
 
       return {
@@ -166,7 +218,11 @@ export function createOnboardingService(
 
     async create(access, rawInput) {
       if (access.scope !== 'all') {
-        throw new HttpError(403, 'FORBIDDEN', 'Only HR Admin can add candidates.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'Only HR Admin can add candidates.',
+        );
       }
 
       const input = createCandidateSchema.parse(rawInput);
@@ -176,8 +232,10 @@ export function createOnboardingService(
         repo.findDepartment(input.departmentId),
         repo.findDesignation(input.designationId),
       ]);
-      if (!dept) throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid department.');
-      if (!desig) throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid designation.');
+      if (!dept)
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid department.');
+      if (!desig)
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid designation.');
 
       // Check email uniqueness across both candidates and existing employees
       const [existingCand, existingEmp] = await Promise.all([
@@ -185,7 +243,11 @@ export function createOnboardingService(
         repo.findEmployeeByEmail(input.email),
       ]);
       if (existingCand || existingEmp) {
-        throw new HttpError(409, 'ALREADY_EXISTS', 'A candidate or employee with this email already exists.');
+        throw new HttpError(
+          409,
+          'ALREADY_EXISTS',
+          'A candidate or employee with this email already exists.',
+        );
       }
 
       const currentYear = new Date().getFullYear();
@@ -223,13 +285,22 @@ export function createOnboardingService(
 
     async update(access, id, rawInput) {
       if (access.scope !== 'all') {
-        throw new HttpError(403, 'FORBIDDEN', 'Only HR Admin can edit candidate details.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'Only HR Admin can edit candidate details.',
+        );
       }
 
       const existing = await repo.findById(id);
-      if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Candidate not found.');
+      if (!existing)
+        throw new HttpError(404, 'NOT_FOUND', 'Candidate not found.');
       if (existing.status === 'ONBOARDED') {
-        throw new HttpError(409, 'CONFLICT', 'Cannot edit a candidate who is already onboarded.');
+        throw new HttpError(
+          409,
+          'CONFLICT',
+          'Cannot edit a candidate who is already onboarded.',
+        );
       }
 
       const input = updateCandidateSchema.parse(rawInput);
@@ -237,12 +308,19 @@ export function createOnboardingService(
       if (input.email && input.email !== existing.email) {
         const conflict = await repo.findByEmail(input.email);
         if (conflict && conflict.id !== id) {
-          throw new HttpError(409, 'ALREADY_EXISTS', 'Email is already taken by another candidate.');
+          throw new HttpError(
+            409,
+            'ALREADY_EXISTS',
+            'Email is already taken by another candidate.',
+          );
         }
       }
 
       const mergedChecklist = input.documentsChecklist
-        ? { ...(existing.documentsChecklist || {}), ...input.documentsChecklist }
+        ? {
+            ...(existing.documentsChecklist || {}),
+            ...input.documentsChecklist,
+          }
         : existing.documentsChecklist;
 
       const updated = await repo.update(id, {
@@ -250,8 +328,12 @@ export function createOnboardingService(
         lastName: input.lastName,
         email: input.email?.toLowerCase(),
         phone: input.phone,
-        department: input.departmentId ? { connect: { id: input.departmentId } } : undefined,
-        designation: input.designationId ? { connect: { id: input.designationId } } : undefined,
+        department: input.departmentId
+          ? { connect: { id: input.departmentId } }
+          : undefined,
+        designation: input.designationId
+          ? { connect: { id: input.designationId } }
+          : undefined,
         employmentType: input.employmentType,
         qualification: input.qualification,
         specialization: input.specialization,
@@ -272,11 +354,16 @@ export function createOnboardingService(
 
     async issueLetter(access, id) {
       if (access.scope !== 'all') {
-        throw new HttpError(403, 'FORBIDDEN', 'Only HR Admin can issue appointment letters.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'Only HR Admin can issue appointment letters.',
+        );
       }
 
       const existing = await repo.findById(id);
-      if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Candidate not found.');
+      if (!existing)
+        throw new HttpError(404, 'NOT_FOUND', 'Candidate not found.');
 
       const updated = await repo.update(id, {
         status: 'OFFER_ISSUED',
@@ -292,19 +379,30 @@ export function createOnboardingService(
 
     async updateStatus(access, id, rawInput) {
       if (access.scope !== 'all') {
-        throw new HttpError(403, 'FORBIDDEN', 'Only HR Admin can update candidate status.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'Only HR Admin can update candidate status.',
+        );
       }
 
       const existing = await repo.findById(id);
-      if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Candidate not found.');
+      if (!existing)
+        throw new HttpError(404, 'NOT_FOUND', 'Candidate not found.');
       if (existing.status === 'ONBOARDED') {
-        throw new HttpError(409, 'CONFLICT', 'Cannot change status of onboarded candidate.');
+        throw new HttpError(
+          409,
+          'CONFLICT',
+          'Cannot change status of onboarded candidate.',
+        );
       }
 
       const input = updateCandidateStatusSchema.parse(rawInput);
       const updated = await repo.update(id, {
         status: input.status,
-        notes: input.notes ? `${existing.notes || ''}\n${input.notes}`.trim() : existing.notes,
+        notes: input.notes
+          ? `${existing.notes || ''}\n${input.notes}`.trim()
+          : existing.notes,
       });
 
       return updated;
@@ -312,13 +410,22 @@ export function createOnboardingService(
 
     async complete(access, id, rawInput) {
       if (access.scope !== 'all') {
-        throw new HttpError(403, 'FORBIDDEN', 'Only HR Admin can complete onboarding.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'Only HR Admin can complete onboarding.',
+        );
       }
 
       const candidate = await repo.findById(id);
-      if (!candidate) throw new HttpError(404, 'NOT_FOUND', 'Candidate not found.');
+      if (!candidate)
+        throw new HttpError(404, 'NOT_FOUND', 'Candidate not found.');
       if (candidate.status === 'ONBOARDED') {
-        throw new HttpError(409, 'CONFLICT', 'Candidate has already been onboarded.');
+        throw new HttpError(
+          409,
+          'CONFLICT',
+          'Candidate has already been onboarded.',
+        );
       }
 
       const input = completeOnboardingSchema.parse(rawInput);
@@ -326,7 +433,10 @@ export function createOnboardingService(
       // Generate next employee code in JCET-<DEPT>-<NNN>
       const prefix = `JCET-${candidate.department.code}-`;
       const existingCodes = await repo.codesWithPrefix(prefix);
-      const employeeCode = nextEmployeeCode(candidate.department.code, existingCodes);
+      const employeeCode = nextEmployeeCode(
+        candidate.department.code,
+        existingCodes,
+      );
 
       const joiningDate = input.joiningDate
         ? new Date(`${input.joiningDate}T00:00:00Z`)
@@ -361,7 +471,11 @@ export function createOnboardingService(
 
         const role = await repo.findRoleByName(roleName);
         if (!role) {
-          throw new HttpError(500, 'SERVER_ERROR', `Role ${roleName} not found.`);
+          throw new HttpError(
+            500,
+            'SERVER_ERROR',
+            `Role ${roleName} not found.`,
+          );
         }
 
         const passwordHash = await bcrypt.hash(generatedPassword, BCRYPT_COST);
@@ -381,18 +495,22 @@ export function createOnboardingService(
 
       // Send welcome notification if notifier is available
       if (notifier && result.employee.id) {
-        notifier.notifyEmployee(result.employee.id, {
-          kind: 'onboarding_welcome',
-          title: 'Welcome to JCET!',
-          body: `Congratulations ${candidate.firstName}! Your onboarding is complete. Your Employee Code is ${employeeCode}.`,
-          link: '/dashboard',
-        }).catch(() => {});
+        notifier
+          .notifyEmployee(result.employee.id, {
+            kind: 'onboarding_welcome',
+            title: 'Welcome to JCET!',
+            body: `Congratulations ${candidate.firstName}! Your onboarding is complete. Your Employee Code is ${employeeCode}.`,
+            link: '/dashboard',
+          })
+          .catch(() => {});
       }
 
       return {
         candidate: result.candidate,
         employee: result.employee,
-        generatedPassword: input.createLoginAccount ? generatedPassword : undefined,
+        generatedPassword: input.createLoginAccount
+          ? generatedPassword
+          : undefined,
       };
     },
   };

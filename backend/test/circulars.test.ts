@@ -202,11 +202,17 @@ test('audience scoping filters circulars by department', async () => {
   });
 
   // CSE faculty can see both
-  const cseView = await service.listCirculars(facultyAccess, { page: 1, pageSize: 10 });
+  const cseView = await service.listCirculars(facultyAccess, {
+    page: 1,
+    pageSize: 10,
+  });
   assert.equal(cseView.total, 2);
 
   // ECE faculty (deptId 2) only sees the college-wide circular
-  const eceView = await service.listCirculars(otherDeptAccess, { page: 1, pageSize: 10 });
+  const eceView = await service.listCirculars(otherDeptAccess, {
+    page: 1,
+    pageSize: 10,
+  });
   assert.equal(eceView.total, 1);
   assert.equal(eceView.items[0]?.title, 'College Annual Day Notice');
 });

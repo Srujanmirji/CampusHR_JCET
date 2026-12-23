@@ -8,9 +8,9 @@ from its approved interface toward a production system.
 
 | Part | State |
 | --- | --- |
-| Web app (`frontend/`) | API-backed employee directory, attendance, documents, leave, academic scheduling, announcements, work delegation, onboarding and reporting. Institutional Settings includes a labeled preview. |
-| API (`backend/`) | Express routes enforce scoped permissions over PostgreSQL. Background jobs handle document reminders and configured email or push delivery. |
-| Mobile app (`mobile/`) | Expo client with staff and HOD workflows, native authentication and optional push. See the mobile and launch checklists for deployment acceptance. |
+| Web app (`frontend/`) | API-backed employee directory (with CSV bulk import), attendance & biometric PINs, leave & policy engine, on-duty, academic calendar, timetable, VTU workload, smart substitution & mutual swaps, exam duty, circulars, work delegation, onboarding, helpdesk, audit logs, NAAC/NBA accreditation & reporting, and persisted institutional settings. |
+| API (`backend/`) | Express serverless API enforcing scoped RBAC over PostgreSQL on Railway, with Resend email delivery, eSSL ADMS `/iclock` biometric push ingestion, and a daily maintenance cron. |
+| Mobile app (`mobile/`) | Expo Android client for Faculty, Non-Teaching Staff, HOD, and Principal workflows with secure native sessions, 30s live notification polling, and minimum-version update checks. |
 
 Payroll is out of scope and is not part of this product.
 

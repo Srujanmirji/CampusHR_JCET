@@ -36,7 +36,8 @@ interface SwapItem {
   requesterDate: string;
   peerDate: string;
   reason: string;
-  status: 'PENDING_PEER' | 'PENDING_HOD' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  status:
+    'PENDING_PEER' | 'PENDING_HOD' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
   requesterEmployee: { firstName: string; lastName: string };
   peerEmployee: { firstName: string; lastName: string };
   requesterEntry: {
@@ -119,7 +120,9 @@ export function ClassSwapsPanel({ canReview }: { canReview: boolean }) {
         },
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['substitution', 'swaps'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['substitution', 'swaps'],
+      });
       toast.success('Class swap proposal sent to colleague.');
       setOpen(false);
       setReqEntryId('');
@@ -143,7 +146,9 @@ export function ClassSwapsPanel({ canReview }: { canReview: boolean }) {
         body: { accept },
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['substitution', 'swaps'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['substitution', 'swaps'],
+      });
       toast.success('Response recorded.');
     },
   });
@@ -155,7 +160,9 @@ export function ClassSwapsPanel({ canReview }: { canReview: boolean }) {
         body: { approve },
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['substitution', 'swaps'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['substitution', 'swaps'],
+      });
       toast.success('Swap decision saved.');
     },
   });
@@ -164,14 +171,22 @@ export function ClassSwapsPanel({ canReview }: { canReview: boolean }) {
     mutationFn: (id: string) =>
       apiRequest(`/substitution/swaps/${id}/cancel`, { method: 'PATCH' }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['substitution', 'swaps'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['substitution', 'swaps'],
+      });
       toast.success('Swap request cancelled.');
     },
   });
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!reqEntryId || !peerEntryId || !reqDate || !peerDate || reason.trim().length < 5) {
+    if (
+      !reqEntryId ||
+      !peerEntryId ||
+      !reqDate ||
+      !peerDate ||
+      reason.trim().length < 5
+    ) {
       setFormError('Fill all fields and enter a short reason (5+ characters).');
       return;
     }
@@ -220,8 +235,9 @@ export function ClassSwapsPanel({ canReview }: { canReview: boolean }) {
                     />
                     <span className="font-medium text-foreground">
                       {s.requesterEmployee.firstName}{' '}
-                      {s.requesterEmployee.lastName} ({s.requesterEntry.subject.code}
-                      , {s.requesterDate.slice(0, 10)}) ↔{' '}
+                      {s.requesterEmployee.lastName} (
+                      {s.requesterEntry.subject.code},{' '}
+                      {s.requesterDate.slice(0, 10)}) ↔{' '}
                       {s.peerEmployee.firstName} {s.peerEmployee.lastName} (
                       {s.peerEntry.subject.code}, {s.peerDate.slice(0, 10)})
                     </span>

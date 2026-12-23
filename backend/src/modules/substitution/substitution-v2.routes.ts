@@ -164,7 +164,10 @@ export function createSubstitutionV2Router(
         stats.set(s.substituteId, cur);
       }
 
-      const totalSubs = [...stats.values()].reduce((sum, x) => sum + x.count, 0);
+      const totalSubs = [...stats.values()].reduce(
+        (sum, x) => sum + x.count,
+        0,
+      );
       const departmentAverage =
         faculty.length > 0
           ? Math.round((totalSubs / faculty.length) * 10) / 10
@@ -172,7 +175,11 @@ export function createSubstitutionV2Router(
 
       const records = faculty
         .map((f) => {
-          const st = stats.get(f.id) ?? { count: 0, periods: 0, lastDate: null };
+          const st = stats.get(f.id) ?? {
+            count: 0,
+            periods: 0,
+            lastDate: null,
+          };
           return {
             employeeId: f.id,
             employeeCode: f.employeeCode,

@@ -192,7 +192,9 @@ const dutySelect = {
   updatedAt: true,
 } as const;
 
-export function createExamDutyRepository(prisma: PrismaClient): ExamDutyRepository {
+export function createExamDutyRepository(
+  prisma: PrismaClient,
+): ExamDutyRepository {
   return {
     async findSessionById(id: string) {
       return prisma.examSession.findUnique({

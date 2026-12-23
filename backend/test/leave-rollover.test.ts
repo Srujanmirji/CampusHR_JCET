@@ -268,7 +268,11 @@ test('exportRolloverCsv outputs structured CSV format with valid headers', async
 });
 
 test('executeRollover rejects non-admin callers and triggers notifications for admins', async () => {
-  let capturedNotification: { role: string; dept: unknown; data: { kind?: string } } | null = null;
+  let capturedNotification: {
+    role: string;
+    dept: unknown;
+    data: { kind?: string };
+  } | null = null;
   const mockNotifier = {
     notifyRole: async (role: string, dept: unknown, data: unknown) => {
       capturedNotification = { role, dept, data: data as { kind?: string } };
@@ -297,7 +301,11 @@ test('executeRollover rejects non-admin callers and triggers notifications for a
   });
 
   assert.equal(result.success, true);
-  const notification = capturedNotification as { role: string; dept: unknown; data: { kind?: string } } | null;
+  const notification = capturedNotification as {
+    role: string;
+    dept: unknown;
+    data: { kind?: string };
+  } | null;
   assert.ok(notification);
   assert.equal(notification.role, 'HOD');
   assert.equal(notification.data.kind, 'leave.rollover.completed');

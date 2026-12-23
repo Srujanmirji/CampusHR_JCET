@@ -113,16 +113,18 @@ const typeSchema = named.extend({
   carryForwardMax: z.number().nonnegative(),
   active: z.boolean(),
 });
-const balanceSchema = z.object({
-  leaveType: named,
-  active: z.boolean(),
-  year: z.number().int(),
-  entitled: z.number().nullable(),
-  carriedIn: z.number().nonnegative(),
-  used: z.number().nonnegative(),
-  pending: z.number().nonnegative(),
-  remaining: z.number().nullable(),
-}).passthrough();
+const balanceSchema = z
+  .object({
+    leaveType: named,
+    active: z.boolean(),
+    year: z.number().int(),
+    entitled: z.number().nullable(),
+    carriedIn: z.number().nonnegative(),
+    used: z.number().nonnegative(),
+    pending: z.number().nonnegative(),
+    remaining: z.number().nullable(),
+  })
+  .passthrough();
 export const requestSchema = z.object({
   id: z.uuid(),
   employee: z.object({
@@ -653,11 +655,7 @@ export async function decideLeaveRequest(
   token: string | null,
   requestId: string,
   approvedOrAction:
-    | boolean
-    | 'approve'
-    | 'recommend'
-    | 'recommend_coverage'
-    | 'reject',
+    boolean | 'approve' | 'recommend' | 'recommend_coverage' | 'reject',
   note?: string,
   deciderName?: string,
 ): Promise<LeaveRequestDto> {
@@ -814,7 +812,9 @@ export interface LeavePolicyDto {
   version: number;
 }
 
-export async function fetchApplicablePolicies(policyYear?: string): Promise<LeavePolicyDto[]> {
+export async function fetchApplicablePolicies(
+  policyYear?: string,
+): Promise<LeavePolicyDto[]> {
   const search = policyYear ? `?policyYear=${policyYear}` : '';
   const response = await apiFetch(`/leave-policies/applicable${search}`);
   const json = (await response.json()) as { data: LeavePolicyDto[] };

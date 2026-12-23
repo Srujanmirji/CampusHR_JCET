@@ -12,13 +12,7 @@ import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
-import {
-  Fingerprint,
-  UploadCloud,
-  RefreshCw,
-  Copy,
-  Check,
-} from 'lucide-react';
+import { Fingerprint, UploadCloud, RefreshCw, Copy, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   getBiometricDevices,
@@ -222,9 +216,7 @@ export function BiometricSyncModal({
         {syncResult && (
           <div className="rounded-lg border bg-card p-3 text-sm">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-medium text-foreground">
-                Sync complete
-              </span>
+              <span className="font-medium text-foreground">Sync complete</span>
               <StatusBadge status="Active" label="Synced" />
             </div>
             <p className="mt-1 text-xs text-muted-foreground">

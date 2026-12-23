@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { campusDay } from '../../src/common/campus-time.js';
 import { startTestApp } from './helpers.js';
 import { createReportsRepository } from '../../src/modules/reports/reports.repository.js';
 
@@ -147,9 +148,7 @@ test('reports use recorded values, period spans and uncovered dated classes with
       to: '2026-10-21',
     });
     assert.equal(clipped.summary.totalDays, 2);
-    const today = new Date(
-      `${new Date().toISOString().slice(0, 10)}T00:00:00Z`,
-    );
+    const today = campusDay();
     await p.attendance.create({
       data: {
         employeeId: employee.id,

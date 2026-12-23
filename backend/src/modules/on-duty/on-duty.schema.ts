@@ -40,9 +40,13 @@ export type OnDutyCategory = (typeof ON_DUTY_CATEGORIES)[number];
  * The upcoming Leave Policy Engine will serve as the policy source of truth for dynamic,
  * rules-based policy evaluation and balance deductions for this mapping.
  */
-export type InstitutionalLeaveCode = 'CL' | 'EL' | 'SPL_ML' | 'OOD' | 'ODE' | 'RH' | 'VL';
+export type InstitutionalLeaveCode =
+  'CL' | 'EL' | 'SPL_ML' | 'OOD' | 'ODE' | 'RH' | 'VL';
 
-export const DEFAULT_ON_DUTY_LEAVE_MAPPING: Record<OnDutyCategory, 'OOD' | 'ODE'> = {
+export const DEFAULT_ON_DUTY_LEAVE_MAPPING: Record<
+  OnDutyCategory,
+  'OOD' | 'ODE'
+> = {
   UNIVERSITY_VALUATION: 'ODE',
   EXTERNAL_EXAMINER: 'ODE',
   CONFERENCE_SEMINAR: 'OOD',

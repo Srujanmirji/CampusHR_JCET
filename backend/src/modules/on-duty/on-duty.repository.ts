@@ -74,18 +74,29 @@ export interface OnDutyRepository {
   findById(id: string): Promise<OnDutyRecord | null>;
   getMetrics(where: Prisma.OnDutyRequestWhereInput): Promise<OnDutyMetrics>;
   create(data: Prisma.OnDutyRequestCreateInput): Promise<OnDutyRecord>;
-  update(id: string, data: Prisma.OnDutyRequestUpdateInput): Promise<OnDutyRecord>;
+  update(
+    id: string,
+    data: Prisma.OnDutyRequestUpdateInput,
+  ): Promise<OnDutyRecord>;
   transition(
     id: string,
     expectedStatus: OnDutyRecord['status'],
     data: Prisma.OnDutyRequestUncheckedUpdateManyInput,
     attendance?: { employeeId: string; dates: Date[]; dutyTitle: string },
   ): Promise<OnDutyRecord | null>;
-  findEmployee(
-    id: string,
-  ): Promise<{ id: string; employeeCode: string; departmentId: number; firstName: string; lastName: string } | null>;
+  findEmployee(id: string): Promise<{
+    id: string;
+    employeeCode: string;
+    departmentId: number;
+    firstName: string;
+    lastName: string;
+    designation: { category: 'TEACHING' | 'NON_TEACHING' };
+  } | null>;
   /** Whether an active HOD other than this employee can recommend their request. */
-  hasHodReviewer(departmentId: number, applicantEmployeeId: string): Promise<boolean>;
+  hasHodReviewer(
+    departmentId: number,
+    applicantEmployeeId: string,
+  ): Promise<boolean>;
 }
 
 const defaultInclude = {
@@ -129,16 +140,25 @@ export function createOnDutyRepository(prisma: PrismaClient): OnDutyRepository {
     },
 
     async getMetrics(where) {
-      const [total, pending, recommended, approved, rejected, valuation] = await Promise.all([
-        prisma.onDutyRequest.count({ where }),
-        prisma.onDutyRequest.count({ where: { ...where, status: 'PENDING' } }),
-        prisma.onDutyRequest.count({ where: { ...where, status: 'RECOMMENDED' } }),
-        prisma.onDutyRequest.count({ where: { ...where, status: 'APPROVED' } }),
-        prisma.onDutyRequest.count({ where: { ...where, status: 'REJECTED' } }),
-        prisma.onDutyRequest.count({
-          where: { ...where, category: 'UNIVERSITY_VALUATION' },
-        }),
-      ]);
+      const [total, pending, recommended, approved, rejected, valuation] =
+        await Promise.all([
+          prisma.onDutyRequest.count({ where }),
+          prisma.onDutyRequest.count({
+            where: { ...where, status: 'PENDING' },
+          }),
+          prisma.onDutyRequest.count({
+            where: { ...where, status: 'RECOMMENDED' },
+          }),
+          prisma.onDutyRequest.count({
+            where: { ...where, status: 'APPROVED' },
+          }),
+          prisma.onDutyRequest.count({
+            where: { ...where, status: 'REJECTED' },
+          }),
+          prisma.onDutyRequest.count({
+            where: { ...where, category: 'UNIVERSITY_VALUATION' },
+          }),
+        ]);
       return { total, pending, recommended, approved, rejected, valuation };
     },
 
@@ -210,9 +230,9 @@ export function createOnDutyRepository(prisma: PrismaClient): OnDutyRepository {
           departmentId: true,
           firstName: true,
           lastName: true,
+          designation: { select: { category: true } },
         },
       });
     },
-
   };
 }

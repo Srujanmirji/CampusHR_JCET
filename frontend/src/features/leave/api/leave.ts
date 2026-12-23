@@ -333,12 +333,22 @@ export interface LeavePolicyDto {
 export interface LeaveBalanceAdjustmentDto {
   id: string;
   employeeId: string;
-  employee?: { id: string; employeeCode: string; firstName: string; lastName: string };
+  employee?: {
+    id: string;
+    employeeCode: string;
+    firstName: string;
+    lastName: string;
+  };
   leaveTypeId: number | null;
   policyId: string | null;
   leaveCode: string;
   policyYear: string;
-  adjustmentType: 'CREDIT' | 'DEBIT' | 'OPENING_CORRECTION' | 'CARRY_FORWARD_CORRECTION' | 'LAPSE';
+  adjustmentType:
+    | 'CREDIT'
+    | 'DEBIT'
+    | 'OPENING_CORRECTION'
+    | 'CARRY_FORWARD_CORRECTION'
+    | 'LAPSE';
   days: number;
   reason: string;
   actorUserId: string;
@@ -355,24 +365,29 @@ export interface OnDutyDutyMappingDto {
   updatedAt: string;
 }
 
-export async function listLeavePolicies(query: {
-  policyYear?: string;
-  employeeCategory?: 'TEACHING' | 'NON_TEACHING';
-  active?: boolean;
-} = {}): Promise<LeavePolicyDto[]> {
+export async function listLeavePolicies(
+  query: {
+    policyYear?: string;
+    employeeCategory?: 'TEACHING' | 'NON_TEACHING';
+    active?: boolean;
+  } = {},
+): Promise<LeavePolicyDto[]> {
   const search = new URLSearchParams();
   if (query.policyYear) search.set('policyYear', query.policyYear);
-  if (query.employeeCategory) search.set('employeeCategory', query.employeeCategory);
+  if (query.employeeCategory)
+    search.set('employeeCategory', query.employeeCategory);
   if (query.active !== undefined) search.set('active', String(query.active));
 
   const res = await apiRequest(`/leave-policies?${search}`);
   return (res as { data: LeavePolicyDto[] }).data;
 }
 
-export async function getApplicableLeavePolicies(query: {
-  employeeId?: string;
-  policyYear?: string;
-} = {}): Promise<LeavePolicyDto[]> {
+export async function getApplicableLeavePolicies(
+  query: {
+    employeeId?: string;
+    policyYear?: string;
+  } = {},
+): Promise<LeavePolicyDto[]> {
   const search = new URLSearchParams();
   if (query.employeeId) search.set('employeeId', query.employeeId);
   if (query.policyYear) search.set('policyYear', query.policyYear);
@@ -385,10 +400,13 @@ export async function saveLeavePolicy(
   id: string | undefined,
   input: Partial<LeavePolicyDto>,
 ): Promise<LeavePolicyDto> {
-  const res = await apiRequest(id ? `/leave-policies/${id}` : '/leave-policies', {
-    method: id ? 'PATCH' : 'POST',
-    body: input,
-  });
+  const res = await apiRequest(
+    id ? `/leave-policies/${id}` : '/leave-policies',
+    {
+      method: id ? 'PATCH' : 'POST',
+      body: input,
+    },
+  );
   return (res as { data: LeavePolicyDto }).data;
 }
 
@@ -399,11 +417,13 @@ export async function deleteLeavePolicy(id: string): Promise<LeavePolicyDto> {
   return (res as { data: LeavePolicyDto }).data;
 }
 
-export async function listLeaveAdjustments(query: {
-  employeeId?: string;
-  policyYear?: string;
-  leaveCode?: string;
-} = {}): Promise<LeaveBalanceAdjustmentDto[]> {
+export async function listLeaveAdjustments(
+  query: {
+    employeeId?: string;
+    policyYear?: string;
+    leaveCode?: string;
+  } = {},
+): Promise<LeaveBalanceAdjustmentDto[]> {
   const search = new URLSearchParams();
   if (query.employeeId) search.set('employeeId', query.employeeId);
   if (query.policyYear) search.set('policyYear', query.policyYear);
@@ -417,7 +437,12 @@ export async function createLeaveAdjustment(input: {
   employeeId: string;
   leaveCode: string;
   policyYear: string;
-  adjustmentType: 'CREDIT' | 'DEBIT' | 'OPENING_CORRECTION' | 'CARRY_FORWARD_CORRECTION' | 'LAPSE';
+  adjustmentType:
+    | 'CREDIT'
+    | 'DEBIT'
+    | 'OPENING_CORRECTION'
+    | 'CARRY_FORWARD_CORRECTION'
+    | 'LAPSE';
   days: number;
   reason: string;
 }): Promise<LeaveBalanceAdjustmentDto> {
@@ -433,16 +458,28 @@ export async function getDutyMappings(): Promise<OnDutyDutyMappingDto[]> {
   return (res as { data: OnDutyDutyMappingDto[] }).data;
 }
 
-export async function fetchPolicyGroups(category?: string): Promise<Array<{
-  id: string;
-  name: string;
-  description: string | null;
-  employeeCategory: 'TEACHING' | 'NON_TEACHING';
-  active: boolean;
-}>> {
+export async function fetchPolicyGroups(category?: string): Promise<
+  Array<{
+    id: string;
+    name: string;
+    description: string | null;
+    employeeCategory: 'TEACHING' | 'NON_TEACHING';
+    active: boolean;
+  }>
+> {
   const search = category ? `?category=${category}` : '';
   const res = await apiRequest(`/leave-policies/groups${search}`);
-  return (res as { data: Array<{ id: string; name: string; description: string | null; employeeCategory: 'TEACHING' | 'NON_TEACHING'; active: boolean }> }).data;
+  return (
+    res as {
+      data: Array<{
+        id: string;
+        name: string;
+        description: string | null;
+        employeeCategory: 'TEACHING' | 'NON_TEACHING';
+        active: boolean;
+      }>;
+    }
+  ).data;
 }
 
 export async function updateDutyMapping(input: {
@@ -458,4 +495,3 @@ export async function updateDutyMapping(input: {
   });
   return (res as { data: OnDutyDutyMappingDto }).data;
 }
-

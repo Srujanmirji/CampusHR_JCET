@@ -2,7 +2,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 type BuildEnvironment = Record<string, string | undefined>;
 
-/** Android is the only native build target. Staging requires an approved Expo project and API. */
+/** Android is the only native build target. Hosted builds require an approved Expo project and HTTPS API. */
 export function makeAppConfig(
   config: ExpoConfig,
   env: BuildEnvironment,
@@ -17,17 +17,23 @@ export function makeAppConfig(
   if (!variant || variant === 'local') {
     if (env.EAS_BUILD_PROFILE?.startsWith('staging'))
       throw new Error('APP_VARIANT=staging is required for staging builds.');
+    if (env.EAS_BUILD_PROFILE?.startsWith('production'))
+      throw new Error(
+        'APP_VARIANT=production is required for production builds.',
+      );
     return androidConfig;
   }
-  if (variant !== 'staging') throw new Error('Unsupported APP_VARIANT.');
+  if (variant !== 'staging' && variant !== 'production')
+    throw new Error('Unsupported APP_VARIANT.');
+
   function required(key: string) {
     const value = env[key]?.trim();
-    if (!value) throw new Error(`${key} is required for staging builds.`);
+    if (!value) throw new Error(`${key} is required for ${variant} builds.`);
     return value;
   }
   const owner = env.EXPO_ACCOUNT_OWNER?.trim() || config.owner;
   if (!owner)
-    throw new Error('EXPO_ACCOUNT_OWNER is required for staging builds.');
+    throw new Error(`EXPO_ACCOUNT_OWNER is required for ${variant} builds.`);
   const projectId =
     env.EXPO_PUBLIC_EXPO_PROJECT_ID?.trim() || config.extra?.eas?.projectId;
   if (
@@ -51,20 +57,21 @@ export function makeAppConfig(
     /(?:^|\.)(?:localhost|local|internal|test|invalid)$/.test(api.hostname)
   )
     throw new Error('EXPO_PUBLIC_API_URL must be a public HTTPS /api/v1 URL.');
+
+  const isStaging = variant === 'staging';
   return {
     ...androidConfig,
-    name: 'CampusHR Staging',
+    name: isStaging ? 'CampusHR Staging' : 'CampusHR',
     owner,
-    scheme: 'campushr-staging',
+    scheme: isStaging ? 'campushr-staging' : 'campushr',
     android: {
       ...config.android,
       package: 'in.jcet.campushr',
     },
-    // No OTA update channel is enabled for the first pilot.
     updates: { ...config.updates, enabled: false },
     extra: {
       ...config.extra,
-      appVariant: 'staging',
+      appVariant: variant,
       eas: { ...config.extra?.eas, projectId },
     },
   };

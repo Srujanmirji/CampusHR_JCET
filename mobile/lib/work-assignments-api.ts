@@ -12,11 +12,7 @@ export type WorkCategory =
 export type WorkPriority = 'NORMAL' | 'HIGH' | 'URGENT';
 
 export type WorkStatus =
-  | 'ASSIGNED'
-  | 'IN_PROGRESS'
-  | 'SUBMITTED'
-  | 'COMPLETED'
-  | 'CANCELLED';
+  'ASSIGNED' | 'IN_PROGRESS' | 'SUBMITTED' | 'COMPLETED' | 'CANCELLED';
 
 export interface MobileWorkAssignment {
   id: string;
@@ -95,7 +91,9 @@ export async function fetchWorkAssignments(params?: {
   const response = await apiFetch(`/work-assignments${query}`);
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`Failed to load work assignments: ${response.status} ${errorText}`);
+    throw new Error(
+      `Failed to load work assignments: ${response.status} ${errorText}`,
+    );
   }
   return response.json();
 }
@@ -106,7 +104,9 @@ export async function fetchWorkAssignmentById(
   const response = await apiFetch(`/work-assignments/${id}`);
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`Failed to fetch assignment: ${response.status} ${errorText}`);
+    throw new Error(
+      `Failed to fetch assignment: ${response.status} ${errorText}`,
+    );
   }
   const result = await response.json();
   return result.data;
@@ -129,7 +129,9 @@ export async function createWorkAssignments(data: {
   });
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`Failed to create assignment: ${response.status} ${errorText}`);
+    throw new Error(
+      `Failed to create assignment: ${response.status} ${errorText}`,
+    );
   }
   const result = await response.json();
   return result.data;
@@ -170,7 +172,9 @@ export async function reviewWorkAssignment(
   });
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`Failed to review assignment: ${response.status} ${errorText}`);
+    throw new Error(
+      `Failed to review assignment: ${response.status} ${errorText}`,
+    );
   }
   const result = await response.json();
   return result.data;

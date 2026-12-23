@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, after, describe, test } from 'node:test';
+import { campusDay } from '../../src/common/campus-time.js';
 import { startTestApp } from './helpers.js';
 
 describe('mobile attendance (PostgreSQL)', () => {
@@ -7,7 +8,7 @@ describe('mobile attendance (PostgreSQL)', () => {
   let faculty: { id: string; token: string },
     hod: { id: string; token: string },
     outsider: { id: string; token: string };
-  const today = new Date().toISOString().slice(0, 10);
+  const today = campusDay().toISOString().slice(0, 10);
   before(async () => {
     t = await startTestApp();
     faculty = await t.person({

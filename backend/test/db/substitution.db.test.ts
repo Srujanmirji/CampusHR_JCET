@@ -178,9 +178,20 @@ describe('substitution (PostgreSQL)', () => {
       hod.token,
     );
     const names = data.map((c: Candidate) => c.faculty.id);
+    const eligibleNames = data
+      .filter((c: Candidate) => c.eligible)
+      .map((c: Candidate) => c.faculty.id);
     assert.ok(!names.includes(asha.id), 'not the absent faculty');
-    assert.ok(!names.includes(kiran.id), 'busy in the slot');
-    assert.ok(!names.includes(lata.id), 'on leave that day');
+    assert.ok(!eligibleNames.includes(kiran.id), 'busy in the slot');
+    assert.ok(!eligibleNames.includes(lata.id), 'on leave that day');
+    assert.equal(
+      data.find((c: Candidate) => c.faculty.id === kiran.id)?.eligible,
+      false,
+    );
+    assert.equal(
+      data.find((c: Candidate) => c.faculty.id === lata.id)?.eligible,
+      false,
+    );
     assert.equal(data[0].faculty.id, ravi.id, 'teaches the subject: first');
     assert.equal(data[0].points.subject, 35);
     const meenaRow = data.find((c: Candidate) => c.faculty.id === meena.id);
@@ -191,9 +202,9 @@ describe('substitution (PostgreSQL)', () => {
     );
     const priyaRow = data.find((c: Candidate) => c.faculty.id === priya.id);
     assert.equal(priyaRow.points.department, 5);
-    const last = data.at(-1);
-    assert.equal(last.faculty.id, heavy.id);
-    assert.equal(last.eligible, false, 'would pass 18 hours');
+    const heavyRow = data.find((c: Candidate) => c.faculty.id === heavy.id);
+    assert.ok(heavyRow);
+    assert.equal(heavyRow.eligible, false, 'would pass 18 hours');
   });
 
   test('the HOD assigns a substitute or records no substitute needed', async () => {

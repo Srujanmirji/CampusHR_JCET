@@ -331,16 +331,18 @@ export default function AttendanceTab() {
       setFields({});
       setCorrectionFormOpen(false);
       setPage(1);
-      client.setQueryData<Awaited<ReturnType<typeof getAttendanceCorrections>>>([...key, 'corrections', 1], (current) =>
-        current
-          ? {
-              ...current,
-              data: [
-                result,
-                ...current.data.filter((item) => item.id !== result.id),
-              ],
-            }
-          : current,
+      client.setQueryData<Awaited<ReturnType<typeof getAttendanceCorrections>>>(
+        [...key, 'corrections', 1],
+        (current) =>
+          current
+            ? {
+                ...current,
+                data: [
+                  result,
+                  ...current.data.filter((item) => item.id !== result.id),
+                ],
+              }
+            : current,
       );
       refresh();
     } catch (error) {
@@ -674,7 +676,8 @@ export default function AttendanceTab() {
             <Text style={styles.detail}>
               Policy: {policy.data.workDayStart}–{policy.data.workDayEnd} IST ·{' '}
               {policy.data.gracePeriodMinutes} minute grace · half day{' '}
-              {policy.data.halfDayHours}h / full day {policy.data.fullDayHours}h.
+              {policy.data.halfDayHours}h / full day {policy.data.fullDayHours}
+              h.
             </Text>
           )}
 
