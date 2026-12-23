@@ -42,6 +42,7 @@ export default defineConfig(({ mode }) => {
               return 'motion';
             if (id.includes('radix-ui') || id.includes('@radix-ui'))
               return 'radix';
+            if (id.includes('@tanstack/')) return 'query';
             return undefined;
           },
         },

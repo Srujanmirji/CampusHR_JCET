@@ -1,22 +1,22 @@
 # CampusHR Production Operations, Backup & Launch Runbook
 
-This runbook closes the operational documentation gaps for **OPS-02, OPS-03, OPS-04, and OPS-05** ahead of institutional launch. Keep production credentials, Railway tokens, and database URLs strictly outside Git.
+This runbook documents the production architecture, deployment gates, backup/restore drill, rollback workflow, and operational ownership for **Vercel (Web + Serverless Express API) + Railway PostgreSQL** ahead of institutional launch at JCET Hubballi. Keep all production secrets, Railway credentials, and API keys strictly outside Git.
 
 ---
 
 ## 1. Branch Protection & CI Release Gate (`OPS-03`)
 
-`.github/workflows/quality.yml` runs the `verify` job on every PR and push to `main`:
+`.github/workflows/quality.yml` runs the `verify` job on every pull request and push to `main`:
 - `npm ci`
 - `npm run lint`
+- `npm run format:check`
 - `npm run typecheck`
-- `npm test`
-- `npm run test:db --workspace @campushr/api`
-- `npm test --workspace @campushr/mobile`
-- `npm run staging:check`
+- `npm test` (168+ API unit & contract tests)
+- `npm run test:db --workspace @campushr/api` (57 PostgreSQL integration tests with enforced non-zero exit status)
+- `npm run test:all --workspace @campushr/mobile` (148+ mobile unit & security tests)
 - `npm run build`
 
-`.github/workflows/deploy.yml` deploys `main` to Railway production only after `CampusHR quality` succeeds on `main`.
+Once `Srujanmirji/CampusHR_JCET` is connected in Vercel (**Settings → Git**), merges to `main` build and deploy automatically to Production, running `prisma migrate deploy` only when `VERCEL_ENV === 'production'` (`scripts/vercel-build.mjs` fails fast if `DATABASE_URL` is missing or points to localhost).
 
 ### Enable `main` Branch Protection on GitHub
 Run once as a repository admin (or configure under **Settings → Branches → Branch protection rules**):
@@ -43,111 +43,115 @@ EOF
 
 ---
 
-## 2. Health, Readiness & Promotion Verification (`OPS-02`)
+## 2. Production Environment Variables & Vercel Configuration
+
+Set Node.js Version to **`24.x`** in **Vercel → Settings → General**, align `regions` in `vercel.json` with the nearest region to Railway PostgreSQL, and configure these **Production** variables:
+
+| Variable | Required | Purpose |
+| --- | :---: | --- |
+| `DATABASE_URL` | Yes | Railway PostgreSQL **public TCP proxy** URL (`postgresql://...proxy.rlwy.net:...`) |
+| `JWT_ACCESS_SECRET` | Yes | Random 32+ character secret signing short-lived access JWTs |
+| `CORS_ORIGIN` | Yes | Exact production HTTPS origin (e.g., `https://campushr-jcet.vercel.app` or `https://hr.jcethbl.edu.in`) |
+| `VITE_API_URL` | Yes | `/api/v1` (same-origin path for `SameSite=Strict` refresh cookies) |
+| `CRON_SECRET` | Recommended | 16+ char secret authorizing Vercel's daily `GET /api/v1/cron/cleanup` job (`0 21 * * *` UTC / `02:30 IST`) |
+| `RESEND_API_KEY` | Recommended | Live Resend API key for password reset OTPs and notification emails |
+| `RESEND_FROM` | Recommended | Verified JCET sender (e.g., `CampusHR JCET <noreply@jcethbl.edu.in>`) |
+| `PASSWORD_RESET_ENABLED` | Optional | Set `true` once `RESEND_API_KEY` and DNS-verified `RESEND_FROM` are active |
+| `ESSL_ALLOWED_SNS` | Optional | Comma-separated campus eSSL ADMS terminal serial numbers (`/iclock/*`) |
+| `BIOMETRIC_SYNC_SECRET` | Optional | Secret header for LAN biometric bridge (`POST /api/v1/attendance/biometric/sync`) |
+| `MIN_MOBILE_VERSION` | Optional | Minimum supported Android APK semver (default `1.0.0`) |
+| `MOBILE_APK_URL` | Optional | HTTPS download link surfaced in the mobile update banner when an APK is outdated |
+
+### Vercel Firewall Auth Rate Limit (`SEC-04`)
+Because serverless instances maintain per-instance memory, add a **Vercel Firewall** rule on Request Path starting with `/api/v1/auth/` (`20 requests / 60 seconds` per IP → `Throttle 429`).
+
+---
+
+## 3. Health, Readiness & Post-Deploy Smoke Check (`OPS-02`)
 
 | Endpoint | Purpose | Expected when DB is up | Expected when DB is down |
-|---|---|---|---|
-| `GET /api/v1/health` | Process liveness | `200 OK` | `200 OK` |
-| `GET /api/v1/ready` | DB-backed readiness (used by Railway `healthcheckPath`) | `200 OK` | `503 Service Unavailable` (no raw DB errors) |
+| --- | --- | --- | --- |
+| `GET /api/v1/health` | Function liveness | `200 OK` | `200 OK` |
+| `GET /api/v1/ready` | DB-backed readiness (`SELECT 1`, 3s timeout) | `200 OK` | `503 Service Unavailable` (no raw DB errors) |
+| `GET /api/v1/app-version` | Mobile APK minimum-version policy | `200 OK` | `200 OK` |
 
-### Post-Deploy Smoke Check
-After every staging or production deployment, run:
+After every staging/preview or production deployment, run:
 
 ```bash
 node scripts/staging/smoke.mjs https://<target-host>
 ```
 
-Confirm:
-1. `/api/v1/ready` returns `200`
-2. `/login` returns `200` with `X-Robots-Tag: noindex, nofollow`
-3. Unknown paths (e.g. `/nonexistent-route`, `/sitemap.xml`) return `404`
-4. Unauthenticated `/api/v1/auth/me` returns `401`
-5. Direct `/uploads/documents/*` returns `404`
+Confirms:
+1. `/api/v1/health` (`200 ok`) and `/api/v1/ready` (`200 ready`)
+2. `/api/v1/auth/me` and `/api/v1/employees` return `401`
+3. `/api/v1/documents`, `/does-not-exist`, and `/uploads/documents/*` return `404`
+4. `/login` returns `200` HTML with `X-Robots-Tag: noindex, nofollow`
 
 ---
 
-## 3. Backup & Restore Procedure (`OPS-04`)
+## 4. Database Backup, Isolated Restore Drill & Rollback (`OPS-04`)
 
-CampusHR stores persistent state in two coupled stores that **must be backed up and restored together**:
-1. **PostgreSQL database** (`DATABASE_URL`)
-2. **Private uploaded documents volume** (`DOCUMENTS_DIR=/data/documents`, mounted at `/data`)
+All persistent institutional state resides in **Railway PostgreSQL** (in-app document file uploads were removed in the December 2026 Vercel migration).
 
 ### Target Recovery Objectives (Confirm with JCET)
-- **RPO (Recovery Point Objective):** ≤ 24 hours (daily automated snapshots before business hours)
-- **RTO (Recovery Time Objective):** ≤ 2 hours (restore DB + volume + smoke verification)
+- **RPO (Recovery Point Objective):** ≤ 24 hours (Railway automated daily snapshots + daily encrypted `pg_dump`)
+- **RTO (Recovery Time Objective):** ≤ 1 hour (restore PostgreSQL dump + Vercel alias rollback + smoke check)
 
-### Coordinated Backup Procedure
+### Logical Backup Procedure
 ```bash
 export BACKUP_STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 export BACKUP_DIR="./campushr-backup-${BACKUP_STAMP}"
 mkdir -p "${BACKUP_DIR}"
 
-# 1. Logical PostgreSQL dump (custom format, compressed)
 pg_dump --format=custom --no-owner --no-privileges \
   --file="${BACKUP_DIR}/campushr.pgdump" \
   "${DATABASE_URL}"
 
-# 2. Private documents archive (run inside or via Railway volume snapshot/SSH)
-tar -czf "${BACKUP_DIR}/documents.tar.gz" -C "${DOCUMENTS_DIR}" .
-
-# 3. Record integrity checksums
-shasum -a 256 "${BACKUP_DIR}/campushr.pgdump" "${BACKUP_DIR}/documents.tar.gz" \
-  > "${BACKUP_DIR}/SHA256SUMS.txt"
+shasum -a 256 "${BACKUP_DIR}/campushr.pgdump" > "${BACKUP_DIR}/SHA256SUMS.txt"
 ```
 
-Store encrypted backup archives in institution-controlled object storage with at least 30 days retention (or longer per JCET HR retention policy).
+Store encrypted backup archives in institution-controlled cloud storage with ≥ 30 days retention per JCET HR policy.
 
-### Isolated Restore Drill (Required Before Launch)
-Never run restore drills against production. Use a disposable PostgreSQL instance and temporary directory:
+### Isolated Restore Drill (Required Before Real Staff Onboarding)
+Never run restore drills against production. Use an isolated disposable PostgreSQL database (`ISOLATED_DATABASE_URL`):
 
 ```bash
-# 1. Verify archive integrity
 shasum -a 256 -c "${BACKUP_DIR}/SHA256SUMS.txt"
 
-# 2. Restore PostgreSQL into an empty isolated database
 pg_restore --clean --if-exists --no-owner --no-privileges \
   --dbname="${ISOLATED_DATABASE_URL}" \
   "${BACKUP_DIR}/campushr.pgdump"
 
-# 3. Restore private documents into an isolated directory
-mkdir -p "${ISOLATED_DOCUMENTS_DIR}"
-tar -xzf "${BACKUP_DIR}/documents.tar.gz" -C "${ISOLATED_DOCUMENTS_DIR}"
-
-# 4. Verify schema migrations match the restored database
 DATABASE_URL="${ISOLATED_DATABASE_URL}" npx --prefix backend prisma migrate status
-
-# 5. Verify DB Document records match restored files on disk
 DATABASE_URL="${ISOLATED_DATABASE_URL}" psql "${ISOLATED_DATABASE_URL}" \
-  -c "SELECT count(*) AS document_rows FROM \"Document\";"
-ls -1 "${ISOLATED_DOCUMENTS_DIR}" | wc -l
+  -c "SELECT count(*) AS employees FROM employees; SELECT count(*) AS users FROM users;"
 ```
 
-Record the drill date, elapsed RTO, row/file counts, and operator name in the release sign-off log.
+Record the drill date, elapsed RTO, row counts, and operator name in the release sign-off log.
 
 ### Rollback Procedure
-1. **Application-only regression (no destructive DB migration):** Roll back to the previous healthy Railway deployment in the Railway dashboard or via CLI, then re-run `node scripts/staging/smoke.mjs`.
-2. **Migration regression:** Put the service in maintenance mode, restore the pre-deploy PostgreSQL snapshot + matching `/data/documents` backup, deploy the previous commit SHA, and verify `/api/v1/ready`.
+1. **Application-only regression (no destructive DB migration):** Promote the previous healthy production deployment via **Vercel Dashboard → Deployments → Instant Rollback**, then run `node scripts/staging/smoke.mjs https://<prod-host>`.
+2. **Migration regression:** Pause writes, restore the pre-deploy `campushr.pgdump` backup into Railway PostgreSQL, roll back the Vercel production alias to the matching commit, and verify `/api/v1/ready`.
 
 ---
 
-## 4. Monitoring, Alerting & Ownership (`OPS-05`)
+## 5. Monitoring, Alerting & Ownership (`OPS-05`)
 
-### Minimum Launch Monitoring
-- **Uptime & Readiness Monitor:** External HTTP monitor polling `GET https://<prod-host>/api/v1/ready` every 60 seconds; alert on non-200 for 2 consecutive minutes.
-- **Railway Resource Alerts:** Alert on container OOM/restarts, PostgreSQL disk > 80%, and `/data` volume > 80%.
-- **Error Tracking:** Review Railway logs daily during pilot; watch for `5xx` spikes, failed password-reset relays, and document expiry worker warnings.
+- **Uptime & Readiness Monitor:** Poll `GET https://<prod-host>/api/v1/ready` every 60 seconds; alert on non-`200` for 2 consecutive checks.
+- **Error Retention:** Vercel Hobby retains function logs for ~30–60 minutes; connect Sentry (or log drain) so `5xx` errors survive beyond 1 hour.
+- **Database Health:** Enable Railway PostgreSQL disk (>80%) and memory/connection alerts.
 
-### Institutional & Technical Ownership Sign-Off (Fill Before Launch)
+### Institutional & Technical Ownership Sign-Off (Fill Before Go-Live)
 | Area | Primary Owner | Backup Owner | Contact / Escalation |
-|---|---|---|---|
-| Railway / PostgreSQL / Backups | _TBD_ | _TBD_ | _TBD_ |
+| --- | --- | --- | --- |
+| Vercel + Railway PostgreSQL + Backups | _TBD_ | _TBD_ | _TBD_ |
 | Android APK Signing & EAS Distribution | _TBD_ | _TBD_ | _TBD_ |
-| Password Recovery Provider (Resend / Relay) | _TBD_ | _TBD_ | _TBD_ |
+| Password Recovery Provider (Resend) | _TBD_ | _TBD_ | _TBD_ |
 | JCET HR Data Governance & Helpdesk | _TBD_ | _TBD_ | _TBD_ |
 
 ---
 
-## 5. Dependency Security Disposition (`SEC-06`)
+## 6. Dependency Security Disposition (`SEC-06`)
 
-- **Server / Production Runtime:** `0 critical`, `0 high` vulnerabilities.
-- **Remaining Build-Time Advisory:** `minimatch` (moderate, via `@expo/fingerprint` inside `expo` CLI/mobile tooling only — not loaded by the Node/Express API server or web bundle). Tracked for upgrade when moving to the next Expo SDK major version.
+- **Web & API Production Runtime (`npm audit --omit=dev`):** `0 critical`, `0 high` runtime vulnerabilities (`prisma` CLI is a build-time devDependency).
+- **Build-Time Tooling:** `vite` patched to `>=8.3.7` (`0 critical` workspace advisories); remaining Expo CLI transitive advisories exist only inside mobile build-time tooling and never ship in the Vercel API or web bundle.
