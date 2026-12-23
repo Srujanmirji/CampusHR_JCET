@@ -607,6 +607,66 @@ describe('year-end rollover (PostgreSQL)', () => {
     }
   });
 
+  test('the preview counts only the people the next run will do', async () => {
+    const [a, b, c] = departments as [number, number, number];
+    const figures = (summary: Awaited<ReturnType<typeof preview>>) => ({
+      people: summary.totalEmployees,
+      carried: summary.totalDaysCarriedForward,
+      lapsed: summary.totalDaysLapsed,
+      departments: summary.departmentSummaries,
+      rolledOverIds: summary.rolledOverIds,
+      nothingLeft: summary.nothingLeft,
+    });
+    const statement = () =>
+      one.leave.exportRolloverCsv(access, { year: YEAR, targetYear: NEXT });
+    try {
+      const before = await preview();
+      const csv = await statement();
+      assert.deepEqual(before.rolledOverIds, []);
+      assert.equal(before.nothingLeft, false);
+
+      const first = await execute(one, a);
+      const after = await preview();
+      assert.deepEqual(
+        after.rolledOverIds,
+        first.summary.records.map((record) => record.employeeId),
+      );
+      assert.equal(
+        after.totalEmployees,
+        before.totalEmployees - first.summary.totalEmployees,
+      );
+      assert.equal(
+        after.totalDaysLapsed,
+        before.totalDaysLapsed - first.summary.totalDaysLapsed,
+      );
+      assert.ok(
+        !after.departmentSummaries.some((row) => row.departmentCode === 'ROA'),
+      );
+      // The statement still lists everyone.
+      assert.deepEqual(after.records, before.records);
+      assert.equal(await statement(), csv);
+
+      assert.equal((await preview(a)).nothingLeft, true);
+      assert.equal((await preview(b)).nothingLeft, false);
+      await execute(one, b);
+      const expected = figures(await preview());
+      assert.deepEqual(figures((await execute()).summary), expected);
+
+      // One person has nothing to carry or lapse, so no ledger entry either.
+      const done = await preview();
+      assert.equal(done.nothingLeft, true);
+      assert.ok(!done.rolledOverIds.includes(staff.nothing!));
+      assert.deepEqual(
+        [done.totalDaysCarriedForward, done.totalDaysLapsed],
+        [0, 0],
+      );
+      assert.equal((await preview(c)).nothingLeft, true);
+      await assert.rejects(execute(), refusal);
+    } finally {
+      await undo();
+    }
+  });
+
   test('runs started together never do anyone twice', async () => {
     const [a, b] = departments as [number, number];
     for (const [left, right] of [

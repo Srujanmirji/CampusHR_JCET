@@ -245,9 +245,13 @@ export interface EmployeeRolloverRecord {
   }>;
 }
 
+/** The totals and departments count only the people a run would still do. */
 export interface RolloverSummary {
   fromYear: number;
   toYear: number;
+  rolledOverIds: string[];
+  /** Everyone with days to carry or lapse is done: a run is refused. */
+  nothingLeft: boolean;
   totalEmployees: number;
   totalDaysCarriedForward: number;
   totalDaysLapsed: number;

@@ -34,9 +34,17 @@ export interface EmployeeRolloverRecord {
   }>;
 }
 
+/**
+ * The totals and departments count only the people a run would still do. The
+ * records of a preview list everyone.
+ */
 export interface RolloverSummary {
   fromYear: number;
   toYear: number;
+  /** People already rolled over into `toYear`. */
+  rolledOverIds: string[];
+  /** Some are done and nobody else has days to write: a run is refused. */
+  nothingLeft: boolean;
   totalEmployees: number;
   totalDaysCarriedForward: number;
   totalDaysLapsed: number;
@@ -139,12 +147,14 @@ function summarise(
   fromYear: number,
   toYear: number,
   records: EmployeeRolloverRecord[],
+  rolledOver: Set<string>,
 ): RolloverSummary {
+  const left = records.filter((record) => !rolledOver.has(record.employeeId));
   const departments = new Map<
     string,
     RolloverSummary['departmentSummaries'][number]
   >();
-  for (const { department, balances } of records) {
+  for (const { department, balances } of left) {
     const before = departments.get(department.code);
     departments.set(department.code, {
       departmentCode: department.code,
@@ -155,13 +165,20 @@ function summarise(
       lapsed: (before?.lapsed ?? 0) + total(balances, 'lapsed'),
     });
   }
-  const all = records.flatMap((record) => record.balances);
+  const all = left.flatMap((record) => record.balances);
+  const totalDaysCarriedForward = total(all, 'carriedForward');
+  const totalDaysLapsed = total(all, 'lapsed');
   return {
     fromYear,
     toYear,
-    totalEmployees: records.length,
-    totalDaysCarriedForward: total(all, 'carriedForward'),
-    totalDaysLapsed: total(all, 'lapsed'),
+    rolledOverIds: records
+      .filter((record) => rolledOver.has(record.employeeId))
+      .map((record) => record.employeeId),
+    nothingLeft:
+      rolledOver.size > 0 && totalDaysCarriedForward + totalDaysLapsed === 0,
+    totalEmployees: left.length,
+    totalDaysCarriedForward,
+    totalDaysLapsed,
     departmentSummaries: [...departments.values()],
     records,
   };
@@ -296,8 +313,11 @@ export function createLeaveRollover(
       access: Access,
       query: RolloverQuery,
     ): Promise<RolloverSummary> {
-      const { fromYear, toYear, records } = await load(access, query);
-      return summarise(fromYear, toYear, records);
+      const { fromYear, toYear, records, rolledOver } = await load(
+        access,
+        query,
+      );
+      return summarise(fromYear, toYear, records, rolledOver);
     },
 
     /**
@@ -321,11 +341,17 @@ export function createLeaveRollover(
         targetYear: input.toYear,
         departmentId: input.departmentId,
       });
-      const summary = summarise(
-        fromYear,
-        toYear,
-        records.filter((record) => !rolledOver.has(record.employeeId)),
-      );
+      const summary = {
+        ...summarise(fromYear, toYear, records, rolledOver),
+        records: records.filter((record) => !rolledOver.has(record.employeeId)),
+      };
+      if (summary.nothingLeft) {
+        throw new HttpError(
+          409,
+          'ROLLOVER_ALREADY_EXECUTED',
+          `Annual leave rollover from ${fromYear} to ${toYear} has already been executed.`,
+        );
+      }
 
       if (policyService) {
         const rolloverTag = `[ANNUAL_ROLLOVER_${fromYear}_${toYear}]`;
@@ -352,13 +378,6 @@ export function createLeaveRollover(
             ].filter(({ days }) => days > 0);
           }),
         );
-        if (entries.length === 0 && rolledOver.size > 0) {
-          throw new HttpError(
-            409,
-            'ROLLOVER_ALREADY_EXECUTED',
-            `Annual leave rollover from ${fromYear} to ${toYear} has already been executed.`,
-          );
-        }
         await policyService.executeRolloverLedger(
           access,
           fromYear,

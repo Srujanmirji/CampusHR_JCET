@@ -93,7 +93,6 @@ export function LeaveRolloverModal({
         notes: `Annual institutional rollover from ${fromYear} to ${toYear}`,
       }),
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['leave'] });
       toast.success(
         `Leave rollover for ${data.summary.totalEmployees} employees completed successfully!`,
       );
@@ -103,6 +102,8 @@ export function LeaveRolloverModal({
     onError: (err: Error) => {
       toast.error(`Rollover execution failed: ${err.message}`);
     },
+    // Also after a refusal: someone else may have run it meanwhile.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['leave'] }),
   });
 
   const exportMutation = useMutation({
@@ -120,6 +121,12 @@ export function LeaveRolloverModal({
       toast.error(`Couldn’t download the statement: ${err.message}`);
     },
   });
+
+  const rolledOver = new Set(summary?.rolledOverIds);
+  const departmentsLeft = (summary?.departmentSummaries ?? [])
+    .filter((row) => row.carriedForward + row.lapsed > 0)
+    .map((row) => row.departmentCode);
+  const cannotRun = !summary || summary.nothingLeft;
 
   // Filter records
   const filteredRecords = (summary?.records || []).filter((rec) => {
@@ -223,7 +230,7 @@ export function LeaveRolloverModal({
         <div className="grid grid-cols-3 gap-3">
           <div className="p-3 border rounded-xl bg-card">
             <span className="text-[11px] text-muted-foreground block font-medium">
-              Staff Evaluated
+              Staff to Roll Over
             </span>
             <span className="text-xl font-bold text-foreground">
               {isLoading ? '...' : (summary?.totalEmployees ?? 0)}
@@ -248,9 +255,26 @@ export function LeaveRolloverModal({
           </div>
         </div>
 
+        <div role="status">
+          {summary && rolledOver.size > 0 && (
+            <p
+              id="rollover-progress"
+              className="rounded-xl border bg-muted/40 p-3 text-sm"
+            >
+              <strong>
+                {rolledOver.size} of {summary.records.length} already rolled
+                over into {toYear}.
+              </strong>{' '}
+              {summary.nothingLeft
+                ? 'Nobody else has days to carry forward or lapse, so there is nothing left to run.'
+                : `This run will do ${summary.totalEmployees}. Still to do: ${departmentsLeft.join(', ')}.`}
+            </p>
+          )}
+        </div>
+
         {/* Search & Export Controls */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative min-w-40 flex-1 max-w-xs">
             <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               placeholder="Search faculty or code..."
@@ -259,7 +283,7 @@ export function LeaveRolloverModal({
               className="pl-8 h-8 text-xs"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               variant="outline"
@@ -274,6 +298,10 @@ export function LeaveRolloverModal({
               <Button
                 size="sm"
                 onClick={() => setConfirmingExecute(true)}
+                disabled={cannotRun}
+                aria-describedby={
+                  summary?.nothingLeft ? 'rollover-progress' : undefined
+                }
                 className="h-8 text-xs bg-violet-600 hover:bg-violet-700 text-white"
               >
                 <Sparkles className="h-3.5 w-3.5 mr-1" />
@@ -292,7 +320,7 @@ export function LeaveRolloverModal({
                 <Button
                   size="sm"
                   onClick={() => executeMutation.mutate()}
-                  disabled={executeMutation.isPending}
+                  disabled={executeMutation.isPending || cannotRun}
                   className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                 >
                   {executeMutation.isPending ? (
@@ -308,7 +336,7 @@ export function LeaveRolloverModal({
         </div>
 
         {/* Table */}
-        <div className="rounded-xl border overflow-hidden">
+        <div className="rounded-xl border overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead className="bg-muted/50 border-b text-muted-foreground">
               <tr>
@@ -353,6 +381,11 @@ export function LeaveRolloverModal({
                           <div className="text-[10px] text-muted-foreground font-mono">
                             {rec.employeeCode}
                           </div>
+                          {rolledOver.has(rec.employeeId) && (
+                            <Badge variant="outline" className="mt-1">
+                              Rolled over
+                            </Badge>
+                          )}
                         </td>
                       )}
                       {idx === 0 && (

@@ -361,13 +361,16 @@ applicant, HR Admin, Super Admin and that request's approver roles.
 ### Year-end rollover
 
 - `GET /leave/rollover/preview?year&targetYear&departmentId` (`leave.read`) → `{ fromYear,
-toYear, totalEmployees, totalDaysCarriedForward, totalDaysLapsed,
-departmentSummaries, records }`. `targetYear` defaults to the next year. HODs get
-  their department; faculty and staff get 403.
-- `GET /leave/rollover/export` takes the same query → the same figures as CSV.
+toYear, rolledOverIds, nothingLeft, totalEmployees, totalDaysCarriedForward,
+totalDaysLapsed, departmentSummaries, records }`. `records` lists everyone.
+  `rolledOverIds` are the people already rolled over into `toYear`; the totals and
+  `departmentSummaries` leave them out, so they show what a run would do.
+  `nothingLeft` is true when a run would be refused with 409. `targetYear` defaults to
+  the next year. HODs get their department; faculty and staff get 403.
+- `GET /leave/rollover/export` takes the same query → `records` as CSV.
 - `POST /leave/rollover/execute` (`leave_type.manage`) `{ fromYear, toYear,
 departmentId?, notes? }` → `{ success, executedAt, summary }`. People already rolled
-  over into `toYear` are left out, also of `summary`. 409 `ROLLOVER_ALREADY_EXECUTED`
+  over into `toYear` are left out, also of `summary.records`. 409 `ROLLOVER_ALREADY_EXECUTED`
   when nothing is left to write, or when another run did any of them meanwhile; then
   nothing is saved.
 

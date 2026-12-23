@@ -63,8 +63,7 @@ try {
     'Access-Control-Allow-Origin': base,
     'Access-Control-Allow-Credentials': 'true',
   };
-  const answer = (route, json) =>
-    route.fulfill({ status: 200, headers, json });
+  const answer = (route, json) => route.fulfill({ status: 200, headers, json });
   const get = (path, reply) =>
     page.route(`${apiUrl}/${path}`, (route) =>
       route.request().method() === 'OPTIONS' ? route.fallback() : reply(route),
@@ -186,13 +185,34 @@ try {
   await box.getByText('Remaining').waitFor();
 
   // The year-end statement is the server's file, not one built here.
+  const lapsing = {
+    leaveTypeId: 901,
+    leaveTypeCode: 'CL',
+    leaveTypeName: 'Casual Leave',
+    yearlyQuota: 12,
+    carryForwardMax: 0,
+    closingBalance: 5,
+    carriedForward: 0,
+    lapsed: 5,
+    nextYearOpening: 12,
+  };
   const summary = {
     fromYear: THIS,
     toYear: NEXT,
+    rolledOverIds: ['done'],
+    nothingLeft: false,
     totalEmployees: 1,
     totalDaysCarriedForward: 0,
-    totalDaysLapsed: 0,
-    departmentSummaries: [],
+    totalDaysLapsed: 5,
+    departmentSummaries: [
+      {
+        departmentCode: 'CSE',
+        departmentName: 'Computer Science',
+        employeeCount: 1,
+        carriedForward: 0,
+        lapsed: 5,
+      },
+    ],
     records: [
       {
         employeeId: applicant,
@@ -200,12 +220,21 @@ try {
         name: 'Asha Patil',
         department: { id: 1, code: 'CSE', name: 'Computer Science' },
         joiningDate: '2020-01-01',
-        balances: [],
+        balances: [lapsing],
+      },
+      {
+        employeeId: 'done',
+        employeeCode: 'X-2',
+        name: 'Ravi Rao',
+        department: { id: 2, code: 'ECE', name: 'Electronics' },
+        joiningDate: '2020-01-01',
+        balances: [lapsing],
       },
     ],
   };
+  let shown = summary;
   await get('leave/rollover/preview?*', (route) =>
-    answer(route, { data: summary }),
+    answer(route, { data: shown }),
   );
   const csv = "Employee Code\r\n'=X";
   await get('leave/rollover/export?*', (route) =>
@@ -221,11 +250,43 @@ try {
     page.getByRole('button', { name: 'Export CSV Statement' }).click(),
   ]);
   assert.equal(readFileSync(await file.path(), 'utf8'), csv);
+  // One department is done: who is left is said before HR confirms.
+  await page
+    .getByText(
+      `1 of 2 already rolled over into ${NEXT}. This run will do 1. Still to do: CSE.`,
+    )
+    .waitFor();
+  const done = page.getByText('Rolled over', { exact: true });
+  assert.equal(await done.count(), 1);
+  await page
+    .getByRole('row', { name: /Ravi Rao/ })
+    .filter({ has: done })
+    .waitFor();
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 812 });
+    assert.ok(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    );
+    await page.screenshot({ path: join(evidence, `rollover-${width}.png`) });
+  }
   await page.getByRole('button', { name: /^Finalize/ }).click();
   await page.getByRole('button', { name: 'Confirm Execution' }).click();
   await page
     .getByText('Leave rollover for 1 employees completed successfully!')
     .waitFor();
+
+  // Nobody left: the button is off and the page says why.
+  shown = {
+    ...summary,
+    rolledOverIds: ['done', applicant],
+    nothingLeft: true,
+    totalEmployees: 0,
+    totalDaysLapsed: 0,
+    departmentSummaries: [],
+  };
+  await page.getByRole('button', { name: /rollover/i }).click();
+  await page.getByText(/there is nothing left to run/).waitFor();
+  assert.ok(await page.getByRole('button', { name: /^Finalize/ }).isDisabled());
 
   assert.deepEqual(pageErrors, []);
   console.log(`Leave balances: all checks passed. Pictures in ${evidence}`);

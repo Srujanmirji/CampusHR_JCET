@@ -106,6 +106,8 @@ The centralized Leave Policy Engine is the single source of truth for:
 - Nobody is rolled over twice into the same year. A later run leaves out the people
   who already have ledger entries, and the result counts only the rest. If nothing is
   left to do, it is refused.
+- The preview shows who is already done and counts only the people and days the next
+  run will do. The CSV statement lists everyone.
 - Someone with nothing to carry or lapse gets no ledger entry, so a later run looks at
   them again.
 
