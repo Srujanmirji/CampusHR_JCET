@@ -111,6 +111,7 @@ The key is `resource.action.<scope>`, e.g. `leave.approve.department`.
 | **Recruitment** (Phase 6)                       |             |          |           |     |         |                    |
 | `recruitment.read`                              |      A      |    A     |     A     |  D  |    —    |         —          |
 | `recruitment.manage`                            |      A      |    A     |     —     |  —  |    —    |         —          |
+| `recruitment.approve`                           |      —      |    —     |     A     |  D  |    —    |         —          |
 | **Helpdesk** (Phase 6)                          |             |          |           |     |         |                    |
 | `helpdesk.create`                               |      O      |    O     |     O     |  O  |    O    |         O          |
 | `helpdesk.manage`                               |      A      |    A     |     —     |  —  |    —    |         —          |
@@ -122,7 +123,7 @@ The key is `resource.action.<scope>`, e.g. `leave.approve.department`.
 
 ¹ Own: contact details only (phone, address). Everything else is HR.
 ² Faculty and staff → HOD → HR (`LEAVE_MANAGEMENT.md`). An HOD's own leave goes to the Principal.
-³ HR Admin cannot create or assign the Super Admin role.
+³ Only a Super Admin can create, change or assign Super Admin, Principal and HOD logins. HR Admin manages the rest.
 
 ### Rules
 

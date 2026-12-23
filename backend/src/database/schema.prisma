@@ -67,6 +67,7 @@ model User {
   circularReceipts         CircularReadReceipt[]
   workAssignedBy           WorkAssignment[]         @relation("WorkAssignedBy")
   issuedAppointmentLetters OnboardingCandidate[]    @relation("AppointmentLetterIssuer")
+  onboardingDecisions      OnboardingCandidate[]    @relation("OnboardingApprover")
   onDutyHodReviews         OnDutyRequest[]          @relation("OnDutyHodReview")
   onDutyFinalApprovals     OnDutyRequest[]          @relation("OnDutyFinalApproval")
   calendarDaysCreated      CalendarDay[]            @relation("CalendarDayCreatedBy")
@@ -935,6 +936,14 @@ enum CandidateStatus {
   @@map("candidate_status")
 }
 
+enum CandidateApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@map("candidate_approval_status")
+}
+
 model OnboardingCandidate {
   id                  String          @id @default(uuid()) @db.Uuid
   appointmentRefNo    String          @unique @map("appointment_ref_no")
@@ -955,6 +964,13 @@ model OnboardingCandidate {
 
   probationMonths    Int @default(12) @map("probation_months")
   noticePeriodMonths Int @default(3) @map("notice_period_months")
+
+  // HOD or Principal approval, kept apart from the offer stage above
+  approvalStatus CandidateApprovalStatus @default(PENDING) @map("approval_status")
+  approvalNote   String?                 @map("approval_note") @db.Text
+  decidedById    String?                 @map("decided_by_id") @db.Uuid
+  decidedBy      User?                   @relation("OnboardingApprover", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt      DateTime?               @map("decided_at")
 
   // Documents checklist (JSON object)
   documentsChecklist Json? @map("documents_checklist")

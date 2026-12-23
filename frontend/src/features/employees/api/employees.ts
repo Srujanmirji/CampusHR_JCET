@@ -90,21 +90,6 @@ export async function getEmployee(id: string) {
   ).data;
 }
 
-export async function nextEmployeeCode(departmentId: number) {
-  const { data } = z
-    .object({ data: z.object({ employeeCode: z.string() }) })
-    .parse(
-      await apiRequest(`/employees/next-code?departmentId=${departmentId}`),
-    );
-  return data.employeeCode;
-}
-
-export async function createEmployee(input: EmployeeInput) {
-  return oneSchema.parse(
-    await apiRequest('/employees', { method: 'POST', body: input }),
-  ).data;
-}
-
 export async function updateEmployee(
   id: string,
   input: Partial<EmployeeInput>,

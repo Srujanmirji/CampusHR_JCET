@@ -5,6 +5,7 @@ import { requirePermission } from '../../middleware/auth.js';
 import type { Access, AuthService } from '../auth/auth.service.js';
 import {
   createCandidateSchema,
+  decideCandidateSchema,
   updateCandidateSchema,
   updateCandidateStatusSchema,
   completeOnboardingSchema,
@@ -20,6 +21,8 @@ export function createOnboardingRouter(
 ) {
   const canRead = requirePermission(auth, 'recruitment.read');
   const canManage = requirePermission(auth, 'recruitment.manage');
+
+  const canApprove = requirePermission(auth, 'recruitment.approve');
 
   return Router()
     .get('/', ...canRead, async (req, res) => {
@@ -41,6 +44,12 @@ export function createOnboardingRouter(
       const id = parse(z.string().uuid(), req.params.id);
       const input = parse(updateCandidateSchema, req.body);
       const candidate = await service.update(access(res), id, input);
+      res.json({ data: candidate });
+    })
+    .post('/:id/decision', ...canApprove, async (req, res) => {
+      const id = parse(z.string().uuid(), req.params.id);
+      const input = parse(decideCandidateSchema, req.body);
+      const candidate = await service.decide(access(res), id, input);
       res.json({ data: candidate });
     })
     .post('/:id/issue-letter', ...canManage, async (req, res) => {

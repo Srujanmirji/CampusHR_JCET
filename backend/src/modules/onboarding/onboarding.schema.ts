@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { newPasswordSchema } from '../auth/auth.schema.js';
 
 export const CANDIDATE_STATUSES = [
   'OFFER_PENDING',
@@ -71,8 +72,23 @@ export const updateCandidateSchema = z.object({
 
 export type UpdateCandidateInput = z.input<typeof updateCandidateSchema>;
 
+export const decideCandidateSchema = z
+  .object({
+    decision: z.enum(['APPROVED', 'REJECTED']),
+    note: z.string().trim().max(500).optional(),
+    // The version the approver was looking at.
+    updatedAt: z.iso.datetime(),
+  })
+  .refine((input) => input.decision === 'APPROVED' || input.note, {
+    path: ['note'],
+    message: 'Give HR a reason for the rejection.',
+  });
+
+export type DecideCandidateInput = z.input<typeof decideCandidateSchema>;
+
 export const updateCandidateStatusSchema = z.object({
-  status: candidateStatusSchema,
+  // ONBOARDED is set only by completing onboarding, which creates the employee.
+  status: candidateStatusSchema.exclude(['ONBOARDED']),
   notes: z.string().optional(),
 });
 
@@ -80,14 +96,19 @@ export type UpdateCandidateStatusInput = z.input<
   typeof updateCandidateStatusSchema
 >;
 
-export const completeOnboardingSchema = z.object({
-  createLoginAccount: z.boolean().default(true),
-  temporaryPassword: z.string().min(8).optional(),
-  joiningDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
-});
+export const completeOnboardingSchema = z
+  .object({
+    createLoginAccount: z.boolean().default(true),
+    temporaryPassword: newPasswordSchema.optional(),
+    joiningDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+  })
+  .refine((input) => !input.createLoginAccount || input.temporaryPassword, {
+    path: ['temporaryPassword'],
+    message: 'Set a temporary password for the login.',
+  });
 
 export type CompleteOnboardingInput = z.input<typeof completeOnboardingSchema>;
 

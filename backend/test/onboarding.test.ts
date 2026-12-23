@@ -14,6 +14,13 @@ import type { Access } from '../src/modules/auth/auth.service.js';
 import type { Notifier } from '../src/modules/notifications/notifications.service.js';
 import type { NewNotification } from '../src/modules/notifications/notifications.repository.js';
 
+const principalAccess: Access = {
+  scope: 'all',
+  userId: randomUUID(),
+  employeeId: randomUUID(),
+  departmentId: null,
+};
+
 function createMemoryOnboardingRepository(): {
   repo: OnboardingRepository;
   candidates: OnboardingCandidateRecord[];
@@ -152,6 +159,10 @@ function createMemoryOnboardingRepository(): {
         issuedById: null,
         issuedAt: null,
         joinedAt: null,
+        approvalStatus: 'PENDING',
+        approvalNote: null,
+        decidedById: null,
+        decidedAt: null,
         notes: data.notes ?? null,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -185,6 +196,13 @@ function createMemoryOnboardingRepository(): {
       };
       candidates[idx] = updated;
       return updated;
+    },
+
+    async decide(id, _seenUpdatedAt, decision) {
+      const idx = candidates.findIndex((c) => c.id === id);
+      if (candidates[idx]?.approvalStatus !== 'PENDING') return false;
+      candidates[idx] = { ...candidates[idx]!, ...decision };
+      return true;
     },
 
     async findDepartment(id) {
@@ -279,6 +297,10 @@ test('formatAppointmentLetter generates non-financial terms without salary detai
     issuedById: null,
     issuedAt: null,
     joinedAt: null,
+    approvalStatus: 'APPROVED',
+    approvalNote: null,
+    decidedById: null,
+    decidedAt: null,
     notes: null,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -330,6 +352,11 @@ test('HR Admin can create candidate and issue official appointment letter', asyn
   assert.equal(created.firstName, 'Ananya');
   assert.equal(created.appointmentRefNo, 'JCET/APPT/2026/001');
   assert.equal(created.status, 'OFFER_PENDING');
+
+  await service.decide(principalAccess, created.id, {
+    decision: 'APPROVED',
+    updatedAt: created.updatedAt.toISOString(),
+  });
 
   // Issue official letter
   const issued = await service.issueLetter(hrAccess, created.id);
@@ -432,6 +459,11 @@ test('completing onboarding generates next employee code and creates Employee an
     employmentType: 'PERMANENT',
     qualification: 'Ph.D (Computer Science)',
     expectedJoiningDate: '2026-11-25',
+  });
+
+  await service.decide(principalAccess, candidate.id, {
+    decision: 'APPROVED',
+    updatedAt: candidate.updatedAt.toISOString(),
   });
 
   const completion = await service.complete(hrAccess, candidate.id, {

@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { generatePassword } from '@/lib/generatePassword';
 import { ApiError } from '@/services/api';
 import {
   createLogin,
@@ -42,24 +43,6 @@ const errorText = (error: unknown) =>
   error instanceof ApiError
     ? error.message
     : 'Something went wrong. Try again.';
-
-// Rejection sampling avoids modulo bias; retry until every required class occurs.
-const ALPHABET =
-  'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%&*?';
-function generatePassword() {
-  const limit = 256 - (256 % ALPHABET.length);
-  let password: string;
-  do {
-    password = '';
-    while (password.length < 16) {
-      for (const byte of crypto.getRandomValues(new Uint8Array(32))) {
-        if (byte < limit && password.length < 16)
-          password += ALPHABET[byte % ALPHABET.length];
-      }
-    }
-  } while (!passwordIsValid(password));
-  return password;
-}
 
 type Mode = 'create' | 'role' | 'password';
 
@@ -81,6 +64,14 @@ export function LoginSection({
     queryKey: ['logins', employeeId],
     queryFn: () => getLogin(employeeId),
   });
+  // The roles this user may give are also the logins they may change.
+  const roles = useQuery({
+    queryKey: ['logins', 'roles'],
+    queryFn: listRoles,
+    enabled: Boolean(login.data) && active && !isSelf,
+  });
+  const isProtected =
+    roles.data?.every((role) => role.id !== login.data?.role.id) ?? false;
   const setStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: Login['status'] }) =>
       updateLogin(id, { status }),
@@ -171,6 +162,10 @@ export function LoginSection({
           {!active ? null : isSelf ? (
             <p className="text-xs text-muted-foreground">
               Another administrator changes your own role or status.
+            </p>
+          ) : isProtected ? (
+            <p className="text-sm text-muted-foreground">
+              Only a Super Admin can change {login.data.role.name} logins.
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">

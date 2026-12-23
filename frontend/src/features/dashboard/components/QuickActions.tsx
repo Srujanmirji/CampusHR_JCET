@@ -21,11 +21,10 @@ import { useCan } from '@/features/auth/hooks/useCan';
 // Each action opens its module; actions the user cannot use are hidden.
 const actions = [
   {
-    label: 'Add Employee',
+    label: 'Add New Hire',
     icon: UserRoundPlus,
-    path: '/employees',
-    state: { addEmployee: true },
-    permission: 'employee.create',
+    path: '/onboarding',
+    permission: 'recruitment.manage',
   },
   {
     label: 'Mark Attendance',
@@ -105,11 +104,11 @@ export function QuickActions() {
         <div className="quick-action-grid">
           {actions
             .filter((action) => can(action.permission))
-            .map(({ label, icon: Icon, path, state }) => (
+            .map(({ label, icon: Icon, path }) => (
               <Button
                 key={label}
                 variant="ghost"
-                onClick={() => navigate(path, { state })}
+                onClick={() => navigate(path)}
               >
                 <Icon data-icon="inline-start" />
                 <span>{label}</span>

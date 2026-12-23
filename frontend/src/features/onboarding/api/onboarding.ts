@@ -60,6 +60,10 @@ export interface OnboardingCandidate {
   } | null;
   issuedAt: string | null;
   joinedAt: string | null;
+  approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+  approvalNote: string | null;
+  decidedBy?: { id: string; email: string } | null;
+  decidedAt: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
@@ -121,10 +125,11 @@ export async function fetchCandidates(filters: {
 }
 
 export async function getCandidate(id: string): Promise<{
-  data: OnboardingCandidate & { letter: AppointmentLetterData };
+  // The letter exists only once the hire is approved.
+  data: OnboardingCandidate & { letter: AppointmentLetterData | null };
 }> {
   return (await apiRequest(`/onboarding/${id}`)) as {
-    data: OnboardingCandidate & { letter: AppointmentLetterData };
+    data: OnboardingCandidate & { letter: AppointmentLetterData | null };
   };
 }
 
@@ -176,6 +181,20 @@ export async function updateCandidate(
   })) as { data: OnboardingCandidate };
 }
 
+export async function decideCandidate(
+  id: string,
+  payload: {
+    decision: 'APPROVED' | 'REJECTED';
+    note?: string;
+    updatedAt: string;
+  },
+): Promise<{ data: OnboardingCandidate }> {
+  return (await apiRequest(`/onboarding/${id}/decision`, {
+    method: 'POST',
+    body: payload,
+  })) as { data: OnboardingCandidate };
+}
+
 export async function issueAppointmentLetter(id: string): Promise<{
   data: OnboardingCandidate & { letter: AppointmentLetterData };
 }> {
@@ -207,7 +226,6 @@ export async function completeOnboarding(
   data: {
     candidate: OnboardingCandidate;
     employee: { id: string; employeeCode: string };
-    generatedPassword?: string;
   };
 }> {
   return (await apiRequest(`/onboarding/${id}/complete`, {
@@ -217,7 +235,6 @@ export async function completeOnboarding(
     data: {
       candidate: OnboardingCandidate;
       employee: { id: string; employeeCode: string };
-      generatedPassword?: string;
     };
   };
 }

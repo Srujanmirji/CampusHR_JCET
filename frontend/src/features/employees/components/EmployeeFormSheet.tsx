@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { useEffect } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -37,9 +37,7 @@ import {
   listDesignations,
 } from '@/features/departments/api/departments';
 import {
-  createEmployee,
   EMPLOYMENT_TYPES,
-  nextEmployeeCode,
   updateEmployee,
   type Employee,
 } from '../api/employees';
@@ -103,7 +101,7 @@ function toValues(employee?: Employee): FormValues {
   };
 }
 
-/** Add an employee, or edit one (HR). */
+/** Edit an employee (HR). New hires are added through Onboarding. */
 export function EmployeeFormSheet({
   open,
   onOpenChange,
@@ -113,7 +111,6 @@ export function EmployeeFormSheet({
   onOpenChange: (open: boolean) => void;
   employee?: Employee;
 }) {
-  const editing = Boolean(employee);
   const queryClient = useQueryClient();
   const departments = useQuery({
     queryKey: ['departments'],
@@ -130,9 +127,7 @@ export function EmployeeFormSheet({
     control,
     handleSubmit,
     reset,
-    setValue,
     setError,
-    getValues,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -142,26 +137,6 @@ export function EmployeeFormSheet({
   useEffect(() => {
     if (open) reset(toValues(employee));
   }, [open, employee, reset]);
-
-  // Suggest JCET-<DEPT>-<NNN> when adding, until HR types their own ID.
-  const departmentId = useWatch({ control, name: 'departmentId' });
-  const suggested = useRef('');
-  useEffect(() => {
-    if (editing || !departmentId) return;
-    let current = true;
-    void nextEmployeeCode(Number(departmentId))
-      .then((code) => {
-        const value = getValues('employeeCode');
-        if (current && (!value || value === suggested.current)) {
-          suggested.current = code;
-          setValue('employeeCode', code, { shouldValidate: true });
-        }
-      })
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [departmentId, editing, getValues, setValue]);
 
   const save = useMutation({
     mutationFn: (values: FormValues) => {
@@ -181,15 +156,14 @@ export function EmployeeFormSheet({
         experienceYears:
           values.experienceYears === '' ? null : Number(values.experienceYears),
       };
-      return employee
-        ? updateEmployee(employee.id, input)
-        : createEmployee(input);
+      if (!employee) throw new Error('No employee selected.');
+      return updateEmployee(employee.id, input);
     },
     onSuccess: (saved) => {
       void queryClient.invalidateQueries({ queryKey: ['employees'] });
       void queryClient.invalidateQueries({ queryKey: ['departments'] });
       toast.success(
-        `${editing ? 'Saved' : 'Added'} ${saved.firstName} ${saved.lastName} (${saved.employeeCode}).`,
+        `Saved ${saved.firstName} ${saved.lastName} (${saved.employeeCode}).`,
       );
       onOpenChange(false);
     },
@@ -221,11 +195,9 @@ export function EmployeeFormSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
         <SheetHeader>
-          <SheetTitle>{editing ? 'Edit employee' : 'Add employee'}</SheetTitle>
+          <SheetTitle>Edit employee</SheetTitle>
           <SheetDescription>
-            {editing
-              ? 'Changes are recorded in the audit log.'
-              : 'Creates the employee record. A CampusHR login is set up separately.'}
+            Changes are recorded in the audit log.
           </SheetDescription>
         </SheetHeader>
         <form
@@ -320,12 +292,6 @@ export function EmployeeFormSheet({
                 {...described('employeeCode')}
                 {...register('employeeCode')}
               />
-              {!editing && (
-                <FieldDescription>
-                  Suggested from the department. Type the college’s existing ID
-                  instead if the person already has one.
-                </FieldDescription>
-              )}
               {fieldError('employeeCode')}
             </Field>
             <Field data-invalid={Boolean(errors.biometricPin)}>
@@ -481,7 +447,7 @@ export function EmployeeFormSheet({
           </Button>
           <Button type="submit" form="employee-form" disabled={isSubmitting}>
             {isSubmitting && <LoaderCircle className="animate-spin" />}
-            {editing ? 'Save changes' : 'Add employee'}
+            Save changes
           </Button>
         </SheetFooter>
       </SheetContent>

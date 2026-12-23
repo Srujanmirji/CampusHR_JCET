@@ -1,3 +1,4 @@
+import { HttpError } from '../../common/http-error.js';
 import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
 
 export interface OnboardingCandidateRecord {
@@ -49,6 +50,11 @@ export interface OnboardingCandidateRecord {
   } | null;
   issuedAt: Date | null;
   joinedAt: Date | null;
+  approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+  approvalNote: string | null;
+  decidedById: string | null;
+  decidedBy?: { id: string; email: string } | null;
+  decidedAt: Date | null;
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -72,10 +78,23 @@ export interface OnboardingRepository {
   create(
     data: Prisma.OnboardingCandidateCreateInput,
   ): Promise<OnboardingCandidateRecord>;
+  /** Refused with a 409 if the hire changed since `seenUpdatedAt`. */
   update(
     id: string,
     data: Prisma.OnboardingCandidateUpdateInput,
+    seenUpdatedAt: Date,
   ): Promise<OnboardingCandidateRecord>;
+  /** Saves the decision only if the hire is still pending and unchanged. */
+  decide(
+    id: string,
+    seenUpdatedAt: Date,
+    decision: {
+      approvalStatus: 'APPROVED' | 'REJECTED';
+      approvalNote: string | null;
+      decidedById: string;
+      decidedAt: Date;
+    },
+  ): Promise<boolean>;
   findDepartment(
     id: number,
   ): Promise<{ id: number; code: string; name: string } | null>;
@@ -89,6 +108,7 @@ export interface OnboardingRepository {
   codesWithPrefix(prefix: string): Promise<string[]>;
   completeOnboarding(params: {
     candidateId: string;
+    seenUpdatedAt: Date;
     employeeInput: Prisma.EmployeeCreateInput;
     userInput?: Prisma.UserCreateInput;
   }): Promise<{
@@ -104,7 +124,20 @@ const defaultInclude = {
     select: { id: true, employeeCode: true, firstName: true, lastName: true },
   },
   issuedBy: { select: { id: true, email: true } },
+  decidedBy: { select: { id: true, email: true } },
 } as const;
+
+/** Prisma reports P2025 when no row still matches the version we read. */
+function refuseStale(error: unknown): never {
+  if ((error as { code?: string }).code === 'P2025') {
+    throw new HttpError(
+      409,
+      'CONFLICT',
+      'This hire changed while you were working. Refresh and try again.',
+    );
+  }
+  throw error;
+}
 
 export function createOnboardingRepository(
   prisma: PrismaClient,
@@ -185,13 +218,23 @@ export function createOnboardingRepository(
       return row as unknown as OnboardingCandidateRecord;
     },
 
-    async update(id, data) {
-      const row = await prisma.onboardingCandidate.update({
-        where: { id },
-        data,
-        include: defaultInclude,
-      });
+    async update(id, data, seenUpdatedAt) {
+      const row = await prisma.onboardingCandidate
+        .update({
+          where: { id, updatedAt: seenUpdatedAt },
+          data,
+          include: defaultInclude,
+        })
+        .catch(refuseStale);
       return row as unknown as OnboardingCandidateRecord;
+    },
+
+    async decide(id, seenUpdatedAt, decision) {
+      const { count } = await prisma.onboardingCandidate.updateMany({
+        where: { id, approvalStatus: 'PENDING', updatedAt: seenUpdatedAt },
+        data: decision,
+      });
+      return count === 1;
     },
 
     async findDepartment(id) {
@@ -230,7 +273,12 @@ export function createOnboardingRepository(
       return rows.map((r) => r.employeeCode);
     },
 
-    async completeOnboarding({ candidateId, employeeInput, userInput }) {
+    async completeOnboarding({
+      candidateId,
+      seenUpdatedAt,
+      employeeInput,
+      userInput,
+    }) {
       return prisma.$transaction(async (tx) => {
         const employee = await tx.employee.create({
           data: employeeInput,
@@ -246,15 +294,17 @@ export function createOnboardingRepository(
           });
         }
 
-        const candidate = await tx.onboardingCandidate.update({
-          where: { id: candidateId },
-          data: {
-            status: 'ONBOARDED',
-            employeeId: employee.id,
-            joinedAt: employeeInput.joiningDate,
-          },
-          include: defaultInclude,
-        });
+        const candidate = await tx.onboardingCandidate
+          .update({
+            where: { id: candidateId, updatedAt: seenUpdatedAt },
+            data: {
+              status: 'ONBOARDED',
+              employeeId: employee.id,
+              joinedAt: employeeInput.joiningDate,
+            },
+            include: defaultInclude,
+          })
+          .catch(refuseStale);
 
         return {
           employee,
