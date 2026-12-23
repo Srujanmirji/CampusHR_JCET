@@ -1,17 +1,6 @@
 // Runs only through `npm run test:db` (see test/db/run.ts).
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
-import type { Server } from 'node:http';
 import { after, before, describe, test } from 'node:test';
-import express from 'express';
-import { errorHandler } from '../../src/middleware/error.js';
-import { createAppraisalRepository } from '../../src/modules/appraisals/appraisal.repository.js';
-import { createAppraisalRouter } from '../../src/modules/appraisals/appraisal.routes.js';
-import { createAppraisalService } from '../../src/modules/appraisals/appraisal.service.js';
-import { createPrismaAuthRepository } from '../../src/modules/auth/auth.repository.js';
-import { createAuthService } from '../../src/modules/auth/auth.service.js';
-import { createNotificationRepository } from '../../src/modules/notifications/notifications.repository.js';
-import { createNotificationService } from '../../src/modules/notifications/notifications.service.js';
 import { startTestApp } from './helpers.js';
 
 const SECRET = 'zebra-confidential-note';
@@ -41,7 +30,6 @@ const sendBack = { action: 'RETURN', note: 'Add your lab classes.' };
 
 describe('appraisals (PostgreSQL)', () => {
   let t: Awaited<ReturnType<typeof startTestApp>>;
-  let server: Server;
   let base: string;
   type Person = { id: string; token: string };
   type Body = Record<string, unknown>;
@@ -126,28 +114,7 @@ describe('appraisals (PostgreSQL)', () => {
   before(async () => {
     t = await startTestApp();
     const { prisma } = t;
-    const auth = createAuthService(
-      createPrismaAuthRepository(prisma),
-      'a'.repeat(32),
-    );
-    const { notifier } = createNotificationService(
-      createNotificationRepository(prisma),
-    );
-    const app = express()
-      .use(express.json())
-      .use(
-        '/appraisals',
-        createAppraisalRouter(
-          auth,
-          createAppraisalService(createAppraisalRepository(prisma), notifier),
-        ),
-      )
-      .use(errorHandler);
-    server = app.listen(0, '127.0.0.1');
-    await once(server, 'listening');
-    const address = server.address();
-    assert.ok(address && typeof address === 'object');
-    base = `http://127.0.0.1:${address.port}/appraisals`;
+    base = `${t.base}/appraisals`;
 
     for (const code of ['APRA', 'APRB', 'APRC'])
       departments.push(
@@ -195,7 +162,6 @@ describe('appraisals (PostgreSQL)', () => {
     await prisma.employee.deleteMany({ where: { id } });
     await prisma.academicYear.deleteMany({ where: { id: { in: years } } });
     await prisma.department.deleteMany({ where: { id: { in: departments } } });
-    server.close();
     await t.stop();
   });
 

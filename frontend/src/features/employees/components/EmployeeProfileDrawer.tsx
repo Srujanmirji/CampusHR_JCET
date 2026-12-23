@@ -27,6 +27,7 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { useScope } from '@/features/auth/hooks/useCan';
 import { useSession } from '@/features/auth/hooks/useSession';
 import { ExitFormDialog } from '@/features/exits/components/ExitFormDialog';
+import { TrainingRecords } from '@/features/training/components/TrainingRecords';
 import { ApiError } from '@/services/api';
 import {
   archiveEmployee,
@@ -313,6 +314,12 @@ export function EmployeeProfileDrawer({
                   : `${employee.experienceYears} ${employee.experienceYears === 1 ? 'year' : 'years'}`}
               </Detail>
             </Section>
+            <div className="border-t pt-4">
+              <TrainingRecords
+                key={`training-${employee.id}`}
+                employeeId={employee.id}
+              />
+            </div>
             {canSeePersonal && (
               <PersonalDetailsSection
                 key={`personal-${employee.id}`}

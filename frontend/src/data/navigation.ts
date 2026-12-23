@@ -19,6 +19,8 @@ import {
   Award,
   ShieldCheck,
   DoorOpen,
+  BookOpenCheck,
+  ClipboardCheck,
 } from 'lucide-react';
 
 // `permission` (product/USER_ROLES.md) decides who sees each page; the
@@ -48,6 +50,20 @@ export const navigation: {
     permission: 'recruitment.read',
     label: 'Recruitment & Onboarding',
     icon: UserPlus,
+    group: 'People & academics',
+  },
+  {
+    path: '/training',
+    permission: 'academic_record.manage',
+    label: 'My Training',
+    icon: BookOpenCheck,
+    group: 'People & academics',
+  },
+  {
+    path: '/appraisals',
+    permission: 'appraisal.read',
+    label: 'Appraisals',
+    icon: ClipboardCheck,
     group: 'People & academics',
   },
   {
@@ -248,6 +264,20 @@ export const facultyNavigation: {
     group: 'My Services',
   },
   {
+    path: '/training',
+    permission: 'academic_record.manage',
+    label: 'My Training',
+    icon: BookOpenCheck,
+    group: 'My Services',
+  },
+  {
+    path: '/appraisals',
+    permission: 'appraisal.read',
+    label: 'My Appraisal',
+    icon: ClipboardCheck,
+    group: 'My Services',
+  },
+  {
     path: '/exits',
     permission: 'exit.read',
     label: 'My Exit',
@@ -330,6 +360,20 @@ export const hodNavigation: {
     permission: 'recruitment.read',
     label: 'Dept. Recruits',
     icon: UserPlus,
+    group: 'Department Staff',
+  },
+  {
+    path: '/training',
+    permission: 'academic_record.manage',
+    label: 'My Training',
+    icon: BookOpenCheck,
+    group: 'Department Staff',
+  },
+  {
+    path: '/appraisals',
+    permission: 'appraisal.read',
+    label: 'Appraisals',
+    icon: ClipboardCheck,
     group: 'Department Staff',
   },
   {
@@ -460,6 +504,20 @@ export const principalNavigation: {
     group: 'Institutional People',
   },
   {
+    path: '/training',
+    permission: 'academic_record.manage',
+    label: 'My Training',
+    icon: BookOpenCheck,
+    group: 'Institutional People',
+  },
+  {
+    path: '/appraisals',
+    permission: 'appraisal.read',
+    label: 'Appraisals',
+    icon: ClipboardCheck,
+    group: 'Institutional People',
+  },
+  {
     path: '/exits',
     permission: 'exit.read',
     label: 'Exits',
@@ -570,6 +628,13 @@ export const nonTeachingNavigation: {
     permission: 'work_assignment.read',
     label: 'My Assigned Work',
     icon: ClipboardList,
+    group: 'My Services & Duties',
+  },
+  {
+    path: '/training',
+    permission: 'academic_record.manage',
+    label: 'My Training',
+    icon: BookOpenCheck,
     group: 'My Services & Duties',
   },
   {
