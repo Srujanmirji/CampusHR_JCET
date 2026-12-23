@@ -1086,7 +1086,8 @@ ${institution.authorizedSignatory}
                       id="onboarding-field-10"
                       type="number"
                       required
-                      min={0}
+                      min={1}
+                      max={120}
                       value={addForm.probationMonths}
                       onChange={(e) =>
                         setAddForm({

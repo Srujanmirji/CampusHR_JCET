@@ -1,5 +1,4 @@
 import { HttpError } from '../../common/http-error.js';
-import type { Prisma } from '../../generated/prisma/client.js';
 import type { Access } from '../auth/auth.service.js';
 import type { AcademicCalendarService } from '../academic-calendar/academic-calendar.service.js';
 import {
@@ -17,80 +16,30 @@ import type {
   LeaveBalanceAdjustmentRecord,
   LeavePolicyRecord,
   LeavePolicyRepository,
-  LeavePolicySnapshot,
   OnDutyDutyMappingRecord,
 } from './leave-policy.repository.js';
+import {
+  applicablePolicies,
+  isRolloverEntry,
+  policyBalance,
+  policyForCode,
+  type ComputedLeaveBalance,
+} from './leave-balance.js';
 import type { LeaveRepository } from './leave.repository.js';
+import {
+  needsApprovedPolicy,
+  policyProblem,
+  rangesOverlap,
+} from './leave.rules.js';
 
 const invalid = (message: string) =>
   new HttpError(400, 'VALIDATION_ERROR', message);
 const forbidden = (message: string) => new HttpError(403, 'FORBIDDEN', message);
+/** For leave that JCET must approve before anyone can use it. */
+export const policyNotApproved = (message: string) =>
+  new HttpError(409, 'POLICY_NOT_APPROVED', message);
 const notFound = (message = 'Resource not found') =>
   new HttpError(404, 'NOT_FOUND', message);
-
-export function toPolicySnapshot(
-  policy: LeavePolicyRecord,
-): LeavePolicySnapshot {
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  return {
-    policyId: policy.id,
-    version: policy.version ?? 1,
-    code: policy.code,
-    name: policy.name,
-    policyYear: policy.policyYear,
-    employeeCategory: policy.employeeCategory,
-    annualEntitlement: policy.annualEntitlement,
-    carryForwardAllowed: policy.carryForwardAllowed,
-    carryForwardLimit: policy.carryForwardLimit,
-    lapseAtYearEnd: policy.lapseAtYearEnd,
-    halfDayAllowed: policy.halfDayAllowed,
-    minimumNoticeDays: policy.minimumNoticeDays,
-    maximumConsecutiveDays: policy.maximumConsecutiveDays,
-    attachmentRequired: policy.attachmentRequired,
-    attachmentRequiredAfterDays: policy.attachmentRequiredAfterDays,
-    attendanceStatus: policy.attendanceStatus,
-    affectsTimetable: policy.affectsTimetable,
-    requiresAcademicCoverage: policy.requiresAcademicCoverage,
-    requiresOperationalCoverage: policy.requiresOperationalCoverage,
-    reservePendingBalance: policy.reservePendingBalance,
-    approvalPolicyKey: policy.approvalPolicyKey,
-    effectiveFrom: iso(policy.effectiveFrom),
-    effectiveTo: policy.effectiveTo ? iso(policy.effectiveTo) : null,
-  };
-}
-
-function rangesOverlap(
-  fromA: Date,
-  toA: Date | null,
-  fromB: Date,
-  toB: Date | null,
-): boolean {
-  const startA = fromA.getTime();
-  const endA = toA ? toA.getTime() : Number.POSITIVE_INFINITY;
-  const startB = fromB.getTime();
-  const endB = toB ? toB.getTime() : Number.POSITIVE_INFINITY;
-  return startA <= endB && startB <= endA;
-}
-
-export interface ComputedLeaveBalance {
-  leaveCode: string;
-  leaveName: string;
-  policyId: string;
-  policyYear: string;
-  employeeCategory: StaffCategoryType;
-  entitled: number | null;
-  carriedIn: number;
-  adjustments: number;
-  used: number;
-  pending: number;
-  remaining: number | null;
-  allowHalfDay: boolean;
-  attachmentRequired: boolean;
-  requiresAcademicCoverage: boolean;
-  requiresOperationalCoverage: boolean;
-  attendanceStatus: string;
-  isPolicyBased: boolean;
-}
 
 export interface LeavePolicyService {
   listPolicies(
@@ -136,7 +85,23 @@ export interface LeavePolicyService {
   createAdjustment(
     access: Access,
     input: CreateLeaveBalanceAdjustmentInput,
+    ip?: string,
   ): Promise<LeaveBalanceAdjustmentRecord>;
+  /** Everything the year-end rollover needs, in a fixed number of queries. */
+  loadRollover(
+    departmentId: number | undefined,
+    fromYear: number,
+    toYear: number,
+  ): Promise<{
+    employees: EmployeeWithCategoryRecord[];
+    policiesFrom: LeavePolicyRecord[];
+    policiesTo: LeavePolicyRecord[];
+    /** Of `fromYear`, newest first. */
+    adjustments: LeaveBalanceAdjustmentRecord[];
+    /** People whose rollover into `toYear` is already in the ledger. */
+    rolledOver: Set<string>;
+  }>;
+  /** All or nothing; 409 if anyone in `entries` was rolled over before. */
   executeRolloverLedger(
     access: Access,
     fromYear: number,
@@ -149,7 +114,7 @@ export interface LeavePolicyService {
       days: number;
       reason: string;
     }>,
-  ): Promise<LeaveBalanceAdjustmentRecord[]>;
+  ): Promise<number>;
   listAdjustments(
     access: Access,
     query: QueryLeaveBalanceAdjustmentInput,
@@ -157,15 +122,7 @@ export interface LeavePolicyService {
   getPolicyGroups(
     access: Access,
     category?: StaffCategoryType,
-  ): Promise<
-    Array<{
-      id: string;
-      name: string;
-      description: string | null;
-      employeeCategory: StaffCategoryType;
-      active: boolean;
-    }>
-  >;
+  ): ReturnType<LeavePolicyRepository['findPolicyGroups']>;
   getDutyMappings(access: Access): Promise<OnDutyDutyMappingRecord[]>;
   updateDutyMapping(
     access: Access,
@@ -182,6 +139,34 @@ export const DEFAULT_DUTY_MAPPINGS: Record<string, 'ODE' | 'OOD'> = {
   BOS_BOE_MEETING: 'OOD',
   OFFICIAL_COLLEGE_DUTY: 'OOD',
 };
+
+/** Saved as sent when a policy is edited. */
+const EDITABLE_FIELDS = [
+  'name',
+  'description',
+  'policyGroupId',
+  'approvalStatus',
+  'annualEntitlement',
+  'entitlementUnit',
+  'carryForwardAllowed',
+  'carryForwardLimit',
+  'carryForwardExpiryMonths',
+  'lapseAtYearEnd',
+  'halfDayAllowed',
+  'minimumNoticeDays',
+  'maximumConsecutiveDays',
+  'minimumServiceDays',
+  'attachmentRequired',
+  'attachmentRequiredAfterDays',
+  'reasonRequired',
+  'attendanceStatus',
+  'affectsTimetable',
+  'requiresAcademicCoverage',
+  'requiresOperationalCoverage',
+  'reservePendingBalance',
+  'approvalPolicyKey',
+  'active',
+] as const satisfies readonly (keyof UpdateLeavePolicyInput)[];
 
 // A scoped login missing the department or employee that scopes it sees nothing.
 const hasNoScope = (access: Access) =>
@@ -211,8 +196,6 @@ export function createLeavePolicyService(
       );
     }
   }
-
-  const inFlightRollovers = new Set<string>();
 
   return {
     async listPolicies(access: Access, query: QueryLeavePolicyInput) {
@@ -262,35 +245,7 @@ export function createLeavePolicyService(
       const policies = await policyRepo.findPolicies({
         policyYear: year,
         active: true,
-        OR: [
-          { employeeCategory: employee.designation.category },
-          { appliesToAllCategories: true },
-        ],
-        AND: [
-          {
-            OR: [
-              { departmentId: employee.departmentId },
-              { departmentId: null },
-            ],
-          },
-          {
-            OR: [
-              {
-                employmentType:
-                  employee.employmentType as unknown as Prisma.LeavePolicyWhereInput['employmentType'],
-              },
-              { employmentType: null },
-            ],
-          },
-          {
-            OR: [
-              { policyGroupId: employee.policyGroupId },
-              { policyGroupId: null },
-            ],
-          },
-        ],
       });
-
       const dateMatched = referenceDate
         ? policies.filter(
             (pol) =>
@@ -299,25 +254,7 @@ export function createLeavePolicyService(
                 pol.effectiveTo.getTime() >= referenceDate.getTime()),
           )
         : policies;
-
-      // Filter and pick group-specific or department-specific if both exist for same code
-      const uniqueByCode = new Map<string, LeavePolicyRecord>();
-      for (const pol of dateMatched) {
-        const existing = uniqueByCode.get(pol.code);
-        if (!existing) {
-          uniqueByCode.set(pol.code, pol);
-        } else if (pol.policyGroupId && !existing.policyGroupId) {
-          // Group-specific overrides general policy
-          uniqueByCode.set(pol.code, pol);
-        } else if (pol.departmentId && !existing.departmentId) {
-          // Department specific overrides generic
-          uniqueByCode.set(pol.code, pol);
-        } else if ((pol.version ?? 1) > (existing.version ?? 1)) {
-          uniqueByCode.set(pol.code, pol);
-        }
-      }
-
-      return Array.from(uniqueByCode.values());
+      return applicablePolicies(dateMatched, employee);
     },
 
     async getPolicyById(_access: Access, id: string) {
@@ -344,6 +281,13 @@ export function createLeavePolicyService(
           'effectiveTo date cannot be earlier than effectiveFrom date',
         );
       }
+      const problem = policyProblem({
+        code: input.code,
+        active: input.active,
+        approvalStatus: input.approvalStatus,
+        annualEntitlement: input.annualEntitlement ?? null,
+      });
+      if (problem) throw invalid(problem);
 
       return policyRepo.writePolicy(async (transaction) => {
         // Used days are counted by leave type, so every policy needs one.
@@ -465,6 +409,16 @@ export function createLeavePolicyService(
             : existing.policyGroupId;
         const nextActive =
           input.active !== undefined ? input.active : existing.active;
+        const problem = policyProblem({
+          code: existing.code,
+          active: nextActive,
+          approvalStatus: input.approvalStatus ?? existing.approvalStatus,
+          annualEntitlement:
+            input.annualEntitlement !== undefined
+              ? input.annualEntitlement
+              : existing.annualEntitlement,
+        });
+        if (problem) throw invalid(problem);
 
         const siblings = await transaction.findPolicies({
           code: existing.code,
@@ -504,54 +458,11 @@ export function createLeavePolicyService(
             existing.code,
           );
         }
-        if (input.name !== undefined) updateData.name = input.name;
-        if (input.description !== undefined)
-          updateData.description = input.description;
-        if (input.policyGroupId !== undefined)
-          updateData.policyGroupId = input.policyGroupId;
-        if (input.approvalStatus !== undefined)
-          updateData.approvalStatus = input.approvalStatus;
-        if (input.annualEntitlement !== undefined)
-          updateData.annualEntitlement = input.annualEntitlement;
-        if (input.entitlementUnit !== undefined)
-          updateData.entitlementUnit = input.entitlementUnit;
-        if (input.carryForwardAllowed !== undefined)
-          updateData.carryForwardAllowed = input.carryForwardAllowed;
-        if (input.carryForwardLimit !== undefined)
-          updateData.carryForwardLimit = input.carryForwardLimit;
-        if (input.carryForwardExpiryMonths !== undefined)
-          updateData.carryForwardExpiryMonths = input.carryForwardExpiryMonths;
-        if (input.lapseAtYearEnd !== undefined)
-          updateData.lapseAtYearEnd = input.lapseAtYearEnd;
-        if (input.halfDayAllowed !== undefined)
-          updateData.halfDayAllowed = input.halfDayAllowed;
-        if (input.minimumNoticeDays !== undefined)
-          updateData.minimumNoticeDays = input.minimumNoticeDays;
-        if (input.maximumConsecutiveDays !== undefined)
-          updateData.maximumConsecutiveDays = input.maximumConsecutiveDays;
-        if (input.minimumServiceDays !== undefined)
-          updateData.minimumServiceDays = input.minimumServiceDays;
-        if (input.attachmentRequired !== undefined)
-          updateData.attachmentRequired = input.attachmentRequired;
-        if (input.attachmentRequiredAfterDays !== undefined)
-          updateData.attachmentRequiredAfterDays =
-            input.attachmentRequiredAfterDays;
-        if (input.reasonRequired !== undefined)
-          updateData.reasonRequired = input.reasonRequired;
-        if (input.attendanceStatus !== undefined)
-          updateData.attendanceStatus = input.attendanceStatus;
-        if (input.affectsTimetable !== undefined)
-          updateData.affectsTimetable = input.affectsTimetable;
-        if (input.requiresAcademicCoverage !== undefined)
-          updateData.requiresAcademicCoverage = input.requiresAcademicCoverage;
-        if (input.requiresOperationalCoverage !== undefined)
-          updateData.requiresOperationalCoverage =
-            input.requiresOperationalCoverage;
-        if (input.reservePendingBalance !== undefined)
-          updateData.reservePendingBalance = input.reservePendingBalance;
-        if (input.approvalPolicyKey !== undefined)
-          updateData.approvalPolicyKey = input.approvalPolicyKey;
-        if (input.active !== undefined) updateData.active = input.active;
+        for (const field of EDITABLE_FIELDS) {
+          if (input[field] !== undefined) {
+            Object.assign(updateData, { [field]: input[field] });
+          }
+        }
         if (input.effectiveFrom) updateData.effectiveFrom = nextFrom;
         if (input.effectiveTo !== undefined) updateData.effectiveTo = nextTo;
 
@@ -620,23 +531,6 @@ export function createLeavePolicyService(
       // Fetch taken records for employee
       const taken = await leaveRepo.taken(employee.id);
 
-      // Calculate approved and pending days in this year for this leave type or code
-      let used = 0;
-      let pending = 0;
-      for (const t of taken) {
-        const tYear = t.startDate.getUTCFullYear();
-        const matchesType = policy.leaveTypeId
-          ? t.leaveTypeId === policy.leaveTypeId
-          : false;
-        if (tYear === numYear && matchesType) {
-          if (t.status === 'APPROVED') {
-            used += t.days;
-          } else if (t.status === 'PENDING') {
-            pending += t.days;
-          }
-        }
-      }
-
       // Fetch balance adjustments for employee in this year and leaveCode
       const adjustmentsList = await policyRepo.findAdjustments({
         employeeId: employee.id,
@@ -644,98 +538,13 @@ export function createLeavePolicyService(
         leaveCode: policy.code,
       });
 
-      // Check if an authoritative annual rollover carry-forward entry exists for this year
-      const rolloverCarryAdj = adjustmentsList.find(
-        (adj) =>
-          adj.adjustmentType === 'CARRY_FORWARD_CORRECTION' &&
-          (adj.rolloverFromYear !== null ||
-            adj.reason.startsWith('[ANNUAL_ROLLOVER_')),
+      return policyBalance(
+        policy,
+        employee.joiningDate,
+        numYear,
+        taken,
+        adjustmentsList,
       );
-
-      // Calculate carriedIn from previous years if carryForwardAllowed
-      let carriedIn = 0;
-      if (rolloverCarryAdj) {
-        carriedIn = rolloverCarryAdj.days;
-      } else if (
-        policy.carryForwardAllowed &&
-        policy.annualEntitlement !== null
-      ) {
-        const joiningYear = employee.joiningDate.getUTCFullYear();
-        const maxCarry = policy.carryForwardLimit;
-        for (let y = joiningYear; y < numYear; y++) {
-          let prevUsed = 0;
-          for (const t of taken) {
-            if (
-              t.startDate.getUTCFullYear() === y &&
-              t.status === 'APPROVED' &&
-              t.leaveTypeId === policy.leaveTypeId
-            ) {
-              prevUsed += t.days;
-            }
-          }
-          const left = policy.annualEntitlement + carriedIn - prevUsed;
-          carriedIn =
-            maxCarry !== null
-              ? Math.min(maxCarry, Math.max(0, left))
-              : Math.max(0, left);
-        }
-      }
-
-      let adjustments = 0;
-      for (const adj of adjustmentsList) {
-        const isRolloverEntry =
-          adj.rolloverFromYear !== null && adj.rolloverFromYear !== undefined
-            ? true
-            : adj.reason.startsWith('[ANNUAL_ROLLOVER_');
-        if (isRolloverEntry) {
-          // Rollover CARRY_FORWARD_CORRECTION is already accounted for in `carriedIn`;
-          // Rollover LAPSE is an audit record of the prior year's uncarried surplus.
-          continue;
-        }
-        if (
-          adj.adjustmentType === 'CREDIT' ||
-          adj.adjustmentType === 'OPENING_CORRECTION'
-        ) {
-          adjustments += adj.days;
-        } else if (
-          adj.adjustmentType === 'DEBIT' ||
-          adj.adjustmentType === 'LAPSE'
-        ) {
-          adjustments -= adj.days;
-        } else if (adj.adjustmentType === 'CARRY_FORWARD_CORRECTION') {
-          adjustments += adj.days;
-        }
-      }
-
-      const isPolicyBased = policy.annualEntitlement === null;
-      let entitled: number | null = null;
-      let remaining: number | null = null;
-
-      if (!isPolicyBased && policy.annualEntitlement !== null) {
-        entitled = policy.annualEntitlement + carriedIn + adjustments;
-        const reservedPending = policy.reservePendingBalance ? pending : 0;
-        remaining = entitled - used - reservedPending;
-      }
-
-      return {
-        leaveCode: policy.code,
-        leaveName: policy.name,
-        policyId: policy.id,
-        policyYear: policy.policyYear,
-        employeeCategory: policy.employeeCategory,
-        entitled,
-        carriedIn,
-        adjustments,
-        used,
-        pending,
-        remaining,
-        allowHalfDay: policy.halfDayAllowed,
-        attachmentRequired: policy.attachmentRequired,
-        requiresAcademicCoverage: policy.requiresAcademicCoverage,
-        requiresOperationalCoverage: policy.requiresOperationalCoverage,
-        attendanceStatus: policy.attendanceStatus,
-        isPolicyBased,
-      };
     },
 
     async calculateAllBalances(
@@ -764,8 +573,14 @@ export function createLeavePolicyService(
     async createAdjustment(
       access: Access,
       input: CreateLeaveBalanceAdjustmentInput,
+      ip?: string,
     ) {
       assertManage(access);
+      if (input.employeeId === access.employeeId) {
+        throw forbidden(
+          'You cannot adjust your own leave balance. Ask another HR Admin or a Super Admin.',
+        );
+      }
       const employee = await resolveEmployee(input.employeeId);
 
       // Verify policy exists
@@ -776,74 +591,87 @@ export function createLeavePolicyService(
         employee.departmentId,
         employee.policyGroupId,
       );
-
-      return policyRepo.createAdjustment({
-        employeeId: employee.id,
-        leaveTypeId: policy?.leaveTypeId ?? null,
-        policyId: policy?.id ?? null,
-        leaveCode: input.leaveCode.toUpperCase(),
-        policyYear: input.policyYear,
-        rolloverFromYear: null,
-        adjustmentType: input.adjustmentType,
-        days: input.days,
-        reason: input.reason,
-        actorUserId: access.userId,
-      });
-    },
-
-    async executeRolloverLedger(
-      access: Access,
-      fromYear: number,
-      toYear: number,
-      entries: Array<{
-        employeeId: string;
-        leaveCode: string;
-        policyYear: string;
-        adjustmentType: 'CARRY_FORWARD_CORRECTION' | 'LAPSE';
-        days: number;
-        reason: string;
-      }>,
-    ) {
-      assertManage(access);
-      const lockKey = `${fromYear}_${toYear}`;
-      if (inFlightRollovers.has(lockKey)) {
-        throw new HttpError(
-          409,
-          'ROLLOVER_ALREADY_EXECUTED',
-          `Annual leave rollover from ${fromYear} to ${toYear} is already in progress or has been executed.`,
+      if (needsApprovedPolicy(input.leaveCode)) {
+        // The same lookup as when the person applies for the leave.
+        const applicable = await this.getApplicablePolicies(
+          access,
+          employee.id,
+          input.policyYear,
         );
-      }
-      inFlightRollovers.add(lockKey);
-      try {
-        const rolloverTag = `[ANNUAL_ROLLOVER_${fromYear}_${toYear}]`;
-        const existingAdjustments = await policyRepo.findAdjustments({
-          policyYear: String(toYear),
-        });
-        const alreadyExecuted = existingAdjustments.some(
-          (adj) =>
-            adj.rolloverFromYear === fromYear ||
-            adj.reason.startsWith(rolloverTag),
-        );
-        if (alreadyExecuted) {
-          throw new HttpError(
-            409,
-            'ROLLOVER_ALREADY_EXECUTED',
-            `Annual leave rollover from ${fromYear} to ${toYear} has already been executed.`,
+        if (
+          !applicable.some(
+            (p) =>
+              p.code === input.leaveCode && p.approvalStatus === 'APPROVED',
+          )
+        ) {
+          throw policyNotApproved(
+            `This person has no approved ${input.leaveCode} policy for ${input.policyYear}. Set up and approve the policy first.`,
           );
         }
+      }
 
-        const prepared: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput[] =
-          [];
-        for (const item of entries) {
-          const employee = await resolveEmployee(item.employeeId);
-          const policy = await policyRepo.findPolicyByCodeAndContext(
-            item.leaveCode,
-            item.policyYear,
-            employee.designation.category,
-            employee.departmentId,
-            employee.policyGroupId,
-          );
-          prepared.push({
+      return policyRepo.createAdjustment(
+        {
+          employeeId: employee.id,
+          leaveTypeId: policy?.leaveTypeId ?? null,
+          policyId: policy?.id ?? null,
+          leaveCode: input.leaveCode.toUpperCase(),
+          policyYear: input.policyYear,
+          rolloverFromYear: null,
+          adjustmentType: input.adjustmentType,
+          days: input.days,
+          reason: input.reason,
+          actorUserId: access.userId,
+        },
+        ip,
+      );
+    },
+
+    async loadRollover(departmentId, fromYear, toYear) {
+      const employee = {
+        status: 'ACTIVE' as const,
+        ...(departmentId ? { departmentId } : {}),
+      };
+      const [employees, policiesFrom, policiesTo, adjustments, written] =
+        await Promise.all([
+          policyRepo.findActiveEmployees(departmentId),
+          policyRepo.findPolicies({
+            policyYear: String(fromYear),
+            active: true,
+          }),
+          policyRepo.findPolicies({ policyYear: String(toYear), active: true }),
+          policyRepo.findAdjustments({
+            policyYear: String(fromYear),
+            employee,
+          }),
+          policyRepo.findAdjustments({ policyYear: String(toYear), employee }),
+        ]);
+      return {
+        employees,
+        policiesFrom,
+        policiesTo,
+        adjustments,
+        rolledOver: new Set(
+          written.filter(isRolloverEntry).map((entry) => entry.employeeId),
+        ),
+      };
+    },
+
+    async executeRolloverLedger(access, fromYear, toYear, entries) {
+      assertManage(access);
+      const [employees, policies] = await Promise.all([
+        policyRepo.findActiveEmployees(),
+        policyRepo.findPolicies({ policyYear: String(toYear), active: true }),
+      ]);
+      const byId = new Map(employees.map((person) => [person.id, person]));
+      return policyRepo.executeRolloverAdjustments(
+        fromYear,
+        toYear,
+        entries.map((item) => {
+          const employee = byId.get(item.employeeId);
+          if (!employee) throw notFound('Employee not found');
+          const policy = policyForCode(policies, item.leaveCode, employee);
+          return {
             employeeId: employee.id,
             leaveTypeId: policy?.leaveTypeId ?? null,
             policyId: policy?.id ?? null,
@@ -854,25 +682,9 @@ export function createLeavePolicyService(
             days: item.days,
             reason: item.reason,
             actorUserId: access.userId,
-          });
-        }
-
-        if (policyRepo.executeRolloverAdjustments) {
-          return await policyRepo.executeRolloverAdjustments(
-            fromYear,
-            toYear,
-            prepared,
-          );
-        }
-
-        const results: LeaveBalanceAdjustmentRecord[] = [];
-        for (const data of prepared) {
-          results.push(await policyRepo.createAdjustment(data));
-        }
-        return results;
-      } finally {
-        inFlightRollovers.delete(lockKey);
-      }
+          };
+        }),
+      );
     },
 
     async listAdjustments(

@@ -82,6 +82,12 @@ model User {
   helpdeskComments         HelpdeskComment[]        @relation("HelpdeskCommentAuthor")
   actingHodDelegationsMade ActingHodDelegation[]    @relation("ActingHodDelegationCreator")
   classSwapsReviewed       ClassSwapRequest[]       @relation("ClassSwapHodReviewer")
+  serviceEventsRecorded    EmployeeServiceEvent[]   @relation("ServiceEventRecorder")
+  exitsRaised              ExitRequest[]            @relation("ExitRaisedBy")
+  exitsDecided             ExitRequest[]            @relation("ExitDecidedBy")
+  exitClearancesRecorded   ExitClearance[]          @relation("ExitClearanceRecorder")
+  appraisalsHodReviewed    Appraisal[]              @relation("AppraisalHodReview")
+  appraisalsFinalised      Appraisal[]              @relation("AppraisalFinaliser")
 
   @@map("users")
 }
@@ -149,6 +155,7 @@ model Department {
   leavePolicies        LeavePolicy[]         @relation("DepartmentLeavePolicies")
   actingHodDelegations ActingHodDelegation[]
   classSwapRequests    ClassSwapRequest[]
+  serviceEvents        EmployeeServiceEvent[]
   createdAt            DateTime              @default(now()) @map("created_at")
   updatedAt            DateTime              @updatedAt @map("updated_at")
 
@@ -164,6 +171,7 @@ model Designation {
   employees            Employee[]
   workload             WorkloadThreshold?
   onboardingCandidates OnboardingCandidate[]
+  serviceEvents        EmployeeServiceEvent[]
 
   @@map("designations")
 }
@@ -185,6 +193,9 @@ model Employee {
   designation           Designation              @relation(fields: [designationId], references: [id], onDelete: Restrict)
   employmentType        EmploymentType           @map("employment_type")
   joiningDate           DateTime                 @map("joining_date") @db.Date
+  probationEndDate      DateTime?                @map("probation_end_date") @db.Date
+  contractEndDate       DateTime?                @map("contract_end_date") @db.Date
+  retirementDate        DateTime?                @map("retirement_date") @db.Date
   status                EmployeeStatus           @default(ACTIVE)
   qualification         String?
   specialization        String?
@@ -211,6 +222,12 @@ model Employee {
   hodDelegationsReceived ActingHodDelegation[]   @relation("ActingHodDelegate")
   classSwapsRequested   ClassSwapRequest[]       @relation("ClassSwapRequester")
   classSwapsPeer        ClassSwapRequest[]       @relation("ClassSwapPeer")
+  personalDetails       EmployeePersonalDetails?
+  serviceEvents         EmployeeServiceEvent[]
+  staffReminders        StaffReminder[]
+  exits                 ExitRequest[]            @relation("EmployeeExits")
+  trainings             TrainingRecord[]
+  appraisals            Appraisal[]
   policyGroupId         String?                  @map("policy_group_id") @db.Uuid
   policyGroup           EmployeePolicyGroup?     @relation("EmployeeToPolicyGroup", fields: [policyGroupId], references: [id], onDelete: SetNull)
 
@@ -1093,6 +1110,7 @@ model AcademicYear {
   status       String        @default("ACTIVE")
   semesters    Semester[]
   calendarDays CalendarDay[]
+  appraisals   Appraisal[]
   createdAt    DateTime      @default(now()) @map("created_at")
   updatedAt    DateTime      @updatedAt @map("updated_at")
 
@@ -1502,4 +1520,292 @@ model ClassSwapRequest {
   @@index([requesterEmployeeId])
   @@index([peerEmployeeId])
   @@map("class_swap_requests")
+}
+
+// ----------------------------------------------------
+// Staff record, exits, training and appraisals
+// ----------------------------------------------------
+
+enum Gender {
+  MALE
+  FEMALE
+  TRANSGENDER
+
+  @@map("gender")
+}
+
+enum SocialCategory {
+  GENERAL
+  SC
+  ST
+  OBC
+
+  @@map("social_category")
+}
+
+enum ReligiousCommunity {
+  HINDU
+  MUSLIM
+  CHRISTIAN
+  SIKH
+  BUDDHIST
+  PARSI
+  JAIN
+  OTHER
+
+  @@map("religious_community")
+}
+
+enum QualificationLevel {
+  BELOW_UG
+  UG
+  PG
+  MPHIL
+  PHD
+  POST_DOCTORATE
+
+  @@map("qualification_level")
+}
+
+// NONE = checked, has none. null = not filled in.
+enum TeachingEligibility {
+  NONE
+  NET
+  SLET
+  CERTIFICATE
+  DIPLOMA
+  PG_DIPLOMA
+
+  @@map("teaching_eligibility")
+}
+
+// Order matters: same-day rows sort by it.
+enum ServiceEventKind {
+  PAST
+  JOINED
+  OPENING
+  CHANGED
+  LEFT
+
+  @@map("service_event_kind")
+}
+
+/// Private. Read only by the personal-details files and aishe.routes.ts.
+model EmployeePersonalDetails {
+  employeeId                String               @id @map("employee_id") @db.Uuid
+  employee                  Employee             @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  gender                    Gender?
+  dateOfBirth               DateTime?            @map("date_of_birth") @db.Date
+  socialCategory            SocialCategory?      @map("social_category")
+  religiousCommunity        ReligiousCommunity?  @map("religious_community")
+  hasDisability             Boolean?             @map("has_disability")
+  teachingSince             DateTime?            @map("teaching_since") @db.Date
+  highestQualificationLevel QualificationLevel?  @map("highest_qualification_level")
+  teachingEligibility       TeachingEligibility? @map("teaching_eligibility")
+  disciplineCategory        String?              @map("discipline_category")
+  disciplineGroup           String?              @map("discipline_group")
+  nonTeachingYears          Int?                 @map("non_teaching_years")
+  aicteId                   String?              @map("aicte_id")
+  vtuId                     String?              @map("vtu_id")
+  orcidId                   String?              @map("orcid_id")
+  scopusId                  String?              @map("scopus_id")
+  address                   String?
+  emergencyContactName      String?              @map("emergency_contact_name")
+  emergencyContactRelation  String?              @map("emergency_contact_relation")
+  emergencyContactPhone     String?              @map("emergency_contact_phone")
+  bloodGroup                String?              @map("blood_group")
+  createdAt                 DateTime             @default(now()) @map("created_at")
+  updatedAt                 DateTime             @updatedAt @map("updated_at")
+
+  @@map("employee_personal_details")
+}
+
+/// Each row is the full position from effectiveDate onwards.
+model EmployeeServiceEvent {
+  id             Int            @id @default(autoincrement())
+  employeeId     String         @map("employee_id") @db.Uuid
+  employee       Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  kind           ServiceEventKind
+  effectiveDate  DateTime       @map("effective_date") @db.Date
+  departmentId   Int            @map("department_id")
+  department     Department     @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  designationId  Int            @map("designation_id")
+  designation    Designation    @relation(fields: [designationId], references: [id], onDelete: Restrict)
+  employmentType EmploymentType @map("employment_type")
+  orderRef       String?        @map("order_ref") // office order number, not a reason
+  recordedById   String?        @map("recorded_by_id") @db.Uuid
+  recordedBy     User?          @relation("ServiceEventRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime       @default(now()) @map("created_at")
+
+  @@unique([employeeId, effectiveDate, kind])
+  @@map("employee_service_events")
+}
+
+enum StaffReminderKind {
+  PROBATION_END
+  CONTRACT_END
+  RETIREMENT
+  EXIT_OVERDUE
+
+  @@map("staff_reminder_kind")
+}
+
+model StaffReminder {
+  id         String   @id @default(uuid()) @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  kind       StaffReminderKind
+  dueDate    DateTime @map("due_date") @db.Date
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([employeeId, kind, dueDate])
+  @@map("staff_reminders")
+}
+
+enum ExitType {
+  RESIGNATION
+  RETIREMENT
+  CONTRACT_END
+  TERMINATION
+  DEATH
+
+  @@map("exit_type")
+}
+
+enum ExitStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+  COMPLETED
+
+  @@map("exit_status")
+}
+
+// Weakest to strictest.
+enum ExitApprover {
+  HOD_OR_PRINCIPAL
+  PRINCIPAL
+  SUPER_ADMIN
+
+  @@map("exit_approver")
+}
+
+model ExitRequest {
+  id                 String     @id @default(uuid()) @db.Uuid
+  employeeId         String     @map("employee_id") @db.Uuid
+  employee           Employee   @relation("EmployeeExits", fields: [employeeId], references: [id], onDelete: Restrict)
+  type               ExitType
+  reason             String     @db.Text
+  noticeDate         DateTime   @map("notice_date") @db.Date
+  noticePeriodMonths Int?       @map("notice_period_months")
+  lastWorkingDay     DateTime   @map("last_working_day") @db.Date
+  status             ExitStatus @default(PENDING)
+  approver           ExitApprover // fixed when the exit is created
+  raisedById         String?    @map("raised_by_id") @db.Uuid
+  raisedBy           User?      @relation("ExitRaisedBy", fields: [raisedById], references: [id], onDelete: SetNull)
+  decidedById        String?    @map("decided_by_id") @db.Uuid
+  decidedBy          User?      @relation("ExitDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt          DateTime?  @map("decided_at")
+  decisionNote       String?    @map("decision_note") @db.Text
+  completedAt        DateTime?  @map("completed_at")
+  letterRefNo        String?    @unique @map("letter_ref_no")
+  clearances         ExitClearance[]
+  createdAt          DateTime   @default(now()) @map("created_at")
+  updatedAt          DateTime   @updatedAt @map("updated_at")
+
+  @@index([employeeId, status])
+  @@index([status, lastWorkingDay])
+  @@map("exit_requests")
+}
+
+model ExitClearance {
+  id            String      @id @default(uuid()) @db.Uuid
+  exitId        String      @map("exit_id") @db.Uuid
+  exit          ExitRequest @relation(fields: [exitId], references: [id], onDelete: Cascade)
+  section       String      // one of EXIT_SECTIONS in exits.schema.ts
+  clearedAt     DateTime?   @map("cleared_at")
+  clearedByName String?     @map("cleared_by_name")
+  recordedById  String?     @map("recorded_by_id") @db.Uuid
+  recordedBy    User?       @relation("ExitClearanceRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+  note          String?     @db.Text
+
+  @@unique([exitId, section])
+  @@map("exit_clearances")
+}
+
+enum TrainingMode {
+  ONLINE
+  OFFLINE
+  HYBRID
+
+  @@map("training_mode")
+}
+
+enum TrainingUnit {
+  HOURS
+  DAYS
+
+  @@map("training_unit")
+}
+
+model TrainingRecord {
+  id                String       @id @default(uuid()) @db.Uuid
+  employeeId        String       @map("employee_id") @db.Uuid
+  employee          Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  title             String
+  organiser         String
+  mode              TrainingMode
+  startDate         DateTime     @map("start_date") @db.Date
+  endDate           DateTime     @map("end_date") @db.Date
+  duration          Float
+  durationUnit      TrainingUnit @map("duration_unit")
+  certificateNumber String?      @map("certificate_number")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+
+  @@index([employeeId, startDate])
+  @@map("employee_trainings")
+}
+
+enum AppraisalStatus {
+  DRAFT
+  PENDING_HOD
+  PENDING_PRINCIPAL
+  FINAL
+
+  @@map("appraisal_status")
+}
+
+model Appraisal {
+  id              String          @id @default(uuid()) @db.Uuid
+  employeeId      String          @map("employee_id") @db.Uuid
+  employee        Employee        @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  academicYearId  String          @map("academic_year_id") @db.Uuid
+  academicYear    AcademicYear    @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  status          AppraisalStatus @default(DRAFT)
+  selfReport      Json            @default("{}") @map("self_report")
+  facts           Json?           // copied at submit, with the year's name and dates
+  scoring         Json?           // maximum marks copied at submit
+  submittedAt     DateTime?       @map("submitted_at")
+  returnNote      String?         @map("return_note") @db.Text
+  hodReview       Json?           @map("hod_review")
+  hodReviewedById String?         @map("hod_reviewed_by_id") @db.Uuid
+  hodReviewedBy   User?           @relation("AppraisalHodReview", fields: [hodReviewedById], references: [id], onDelete: SetNull)
+  hodReviewedAt   DateTime?       @map("hod_reviewed_at")
+  finalReview     Json?           @map("final_review")
+  finalisedById   String?         @map("finalised_by_id") @db.Uuid
+  finalisedBy     User?           @relation("AppraisalFinaliser", fields: [finalisedById], references: [id], onDelete: SetNull)
+  finalisedAt     DateTime?       @map("finalised_at")
+  // CONFIDENTIAL: selected only by the review query.
+  hodConfidentialScore   Float?   @map("hod_confidential_score")
+  hodConfidentialNote    String?  @map("hod_confidential_note") @db.Text
+  finalConfidentialScore Float?   @map("final_confidential_score")
+  finalConfidentialNote  String?  @map("final_confidential_note") @db.Text
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  @@unique([employeeId, academicYearId])
+  @@index([academicYearId, status])
+  @@map("appraisals")
 }

@@ -24,6 +24,7 @@ import {
   createDesignationRouter,
 } from './modules/departments/department.routes.js';
 import { createDepartmentService } from './modules/departments/department.service.js';
+import { createAisheRouter } from './modules/employees/aishe.routes.js';
 import { createEmployeeRepository } from './modules/employees/employee.repository.js';
 import { createEmployeeRouter } from './modules/employees/employee.routes.js';
 import { createEmployeeService } from './modules/employees/employee.service.js';
@@ -73,6 +74,12 @@ import { createWorkAssignmentRouter } from './modules/work-assignments/work-assi
 import { createOnboardingRepository } from './modules/onboarding/onboarding.repository.js';
 import { createOnboardingService } from './modules/onboarding/onboarding.service.js';
 import { createOnboardingRouter } from './modules/onboarding/onboarding.routes.js';
+import { createAppraisalRepository } from './modules/appraisals/appraisal.repository.js';
+import { createAppraisalRouter } from './modules/appraisals/appraisal.routes.js';
+import { createAppraisalService } from './modules/appraisals/appraisal.service.js';
+import { createExitRepository } from './modules/exits/exits.repository.js';
+import { createExitRouter } from './modules/exits/exits.routes.js';
+import { createExitService } from './modules/exits/exits.service.js';
 import { createOnDutyRepository } from './modules/on-duty/on-duty.repository.js';
 import { createOnDutyService } from './modules/on-duty/on-duty.service.js';
 import { createOnDutyRouter } from './modules/on-duty/on-duty.routes.js';
@@ -122,6 +129,9 @@ export const REGISTERED_SPA_ROUTES = new Set([
   '/circulars',
   '/work-assignments',
   '/onboarding',
+  '/exits',
+  '/training',
+  '/appraisals',
   '/reports',
   '/accreditation',
   '/notifications',
@@ -380,6 +390,23 @@ export function createApp(
     ),
   );
   app.use(
+    '/api/v1/exits',
+    createExitRouter(
+      auth,
+      createExitService(createExitRepository(prisma), notifications.notifier),
+    ),
+  );
+  app.use(
+    '/api/v1/appraisals',
+    createAppraisalRouter(
+      auth,
+      createAppraisalService(
+        createAppraisalRepository(prisma),
+        notifications.notifier,
+      ),
+    ),
+  );
+  app.use(
     '/api/v1/on-duty',
     createOnDutyRouter(
       auth,
@@ -430,6 +457,7 @@ export function createApp(
   app.use('/api/v1/settings', createSettingsRouter(auth, prisma));
   app.use('/api/v1/audit-logs', createAuditLogsRouter(auth, prisma));
   app.use('/api/v1/accreditation', createAccreditationRouter(auth, prisma));
+  app.use('/api/v1/aishe', createAisheRouter(auth, prisma));
   app.use('/api/v1/cron', createCronCleanupRouter(prisma, env.CRON_SECRET));
   if (env.NODE_ENV === 'production' && existsSync(webDir)) {
     app.use(express.static(webDir, { index: false, maxAge: '1h' }));

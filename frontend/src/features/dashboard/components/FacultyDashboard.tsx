@@ -15,7 +15,7 @@ import {
 } from '@/features/attendance/api/attendance';
 import { CorrectionRequestDialog } from '@/features/attendance/components/CorrectionRequestDialog';
 import { listEntries, listPeriods } from '@/features/timetable/api/timetable';
-import { listBalances, type Balance } from '@/features/leave/api/leave';
+import { balancesQuery } from '@/features/leave/api/leave';
 import { facultyWorkloadQuery } from '@/features/workload/api/workload';
 
 import { RecentLeaveRequests } from './RecentLeaveRequests';
@@ -77,9 +77,8 @@ export function FacultyDashboard() {
   });
 
   // 4. Leave Balances Query
-  const { data: leaveBalances, isError: leaveError } = useQuery<Balance[]>({
-    queryKey: ['leave', 'balances'],
-    queryFn: listBalances,
+  const { data: leaveBalances, isError: leaveError } = useQuery({
+    ...balancesQuery(new Date().getFullYear()),
     enabled: can('leave.read'),
   });
 

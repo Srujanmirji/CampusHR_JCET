@@ -14,6 +14,7 @@
 - SMTP_USER
 - SMTP_PASS
 - CORS_ORIGIN
+- CRON_SECRET (16+ characters; without it the daily job does not run: no HR reminders, no yearly leave-policy copy, no clean-up)
 
 ## Frontend
 

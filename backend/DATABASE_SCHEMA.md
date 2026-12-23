@@ -57,11 +57,106 @@ Implemented (`backend/src/database/schema.prisma`).
 - joining_date (date)
 - employment_type (PERMANENT, CONTRACT, PROBATIONARY, VISITING)
 - status (ACTIVE, ARCHIVED; archived records are kept)
+- probation_end_date, contract_end_date, retirement_date (dates, optional; HR is
+  reminded before each)
 - qualification, specialization, experience_years (optional)
 - created_at
 - updated_at
 
-Aadhaar and PAN are not stored here; they belong to the Documents module.
+Aadhaar and PAN are not stored anywhere in CampusHR.
+
+### employee_personal_details
+
+Implemented. Private; one row per employee, deleted with the employee. Every
+field is optional. Who may read it: `SECURITY.md`.
+
+- employee_id (primary key) → employees
+- gender, date_of_birth, social_category, religious_community, has_disability
+- teaching_since, highest_qualification_level, teaching_eligibility,
+  discipline_category, discipline_group, non_teaching_years
+- aicte_id, vtu_id, orcid_id, scopus_id
+- address, blood_group
+- emergency_contact_name, emergency_contact_relation, emergency_contact_phone
+- created_at, updated_at
+
+### employee_service_events
+
+Implemented. Each row is the person's full post from its date onwards.
+
+- id, employee_id → employees
+- kind (PAST, JOINED, OPENING, CHANGED, LEFT)
+- effective_date; unique (employee_id, effective_date, kind)
+- department_id, designation_id, employment_type
+- order_ref (office order number, optional)
+- recorded_by_id → users, created_at
+
+OPENING marks where records began for staff who were already in CampusHR. The
+migration added it for active staff, and added OPENING and LEFT for archived staff
+whose archiving is in the audit log. Archived staff without that entry have no
+history until HR adds their leaving date. A leaving date before OPENING moves
+OPENING back to that day, and correcting it to a later date moves OPENING forward
+with it, at most to the day records began. It never moves any other entry.
+
+### staff_reminders
+
+Implemented. One row per reminder sent, so none is sent twice.
+
+- id, employee_id → employees
+- kind (PROBATION_END, CONTRACT_END, RETIREMENT, EXIT_OVERDUE)
+- due_date; unique (employee_id, kind, due_date)
+- created_at
+
+### exit_requests
+
+Implemented. An employee with an exit cannot be deleted.
+
+- id (uuid), employee_id → employees
+- type (RESIGNATION, RETIREMENT, CONTRACT_END, TERMINATION, DEATH)
+- reason (private, see `SECURITY.md`)
+- notice_date, notice_period_months (optional), last_working_day
+- status (PENDING, APPROVED, REJECTED, WITHDRAWN, COMPLETED)
+- approver (HOD_OR_PRINCIPAL, PRINCIPAL, SUPER_ADMIN; set when created)
+- raised_by_id, decided_by_id → users; decided_at, decision_note (private)
+- completed_at, letter_ref_no (unique, e.g. JCET/EXIT/2027/001)
+- created_at, updated_at
+
+One open exit per person is enforced by the API, not by a database constraint.
+
+### exit_clearances
+
+Implemented. No-dues ticks. No amounts are kept.
+
+- id, exit_id → exit_requests, section; unique (exit_id, section)
+- cleared_at, cleared_by_name, note
+- recorded_by_id → users
+
+### employee_trainings
+
+Implemented.
+
+- id (uuid), employee_id → employees
+- title, organiser, mode (ONLINE, OFFLINE, HYBRID)
+- start_date, end_date
+- duration, duration_unit (HOURS, DAYS)
+- certificate_number (optional; no file is kept)
+- created_at, updated_at
+
+### appraisals
+
+Implemented. An employee with an appraisal cannot be deleted.
+
+- id (uuid), employee_id → employees, academic_year_id → academic_years; unique
+  (employee_id, academic_year_id)
+- status (DRAFT, PENDING_HOD, PENDING_PRINCIPAL, FINAL)
+- self_report (JSON)
+- facts, scoring (JSON; the year's records and the maximum marks, copied when
+  submitted)
+- submitted_at, return_note
+- hod_review (JSON), hod_reviewed_by_id → users, hod_reviewed_at
+- final_review (JSON), finalised_by_id → users, finalised_at
+- hod_confidential_score, hod_confidential_note, final_confidential_score,
+  final_confidential_note (confidential, see `SECURITY.md`)
+- created_at, updated_at
 
 ### departments
 
@@ -101,6 +196,9 @@ Implemented. JCET's rules are data HR enters (`leave_type.manage`).
 - created_at, updated_at
 - Check: quota and carry-over are whole or half days, not negative.
 
+Migration `20261225120000_new_leave_types` adds COMP_OFF, MATERNITY and PATERNITY
+with a quota of 0. They work only through an approved leave policy.
+
 Balances are not stored: a year's balance is the quota plus days carried in
 (capped, counted from the joining year), minus approved and pending days.
 
@@ -111,9 +209,10 @@ Implemented.
 - id (uuid)
 - employee_id → employees; department_id (the applicant's, when applying)
 - leave_type_id → leave_types
-- start_date, end_date (inclusive, same calendar year); half_day (FIRST |
-  SECOND, one date only)
-- days (Monday–Saturday working days; 0.5 for a half day)
+- start_date, end_date (inclusive; the same calendar year, except maternity and
+  paternity leave); half_day (FIRST | SECOND, one date only)
+- days (working days in the academic calendar, or every date when the policy
+  counts calendar days; 0.5 for a half day)
 - reason
 - status (PENDING | APPROVED | REJECTED | CANCELLED)
 - approver_roles (the chain, fixed when applying); pending_role (who acts

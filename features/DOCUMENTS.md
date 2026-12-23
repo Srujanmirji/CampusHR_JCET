@@ -1,5 +1,8 @@
 # Feature — Document Management
 
+> Removed in December 2026. CampusHR stores no files, and no Aadhaar or PAN numbers.
+> The list below is the original plan.
+
 ## Documents
 
 - Aadhaar

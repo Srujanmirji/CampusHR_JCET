@@ -222,7 +222,7 @@ test('reading a circular marks read receipt and updates compliance statistics', 
   const service = createCircularService(repo);
 
   const circular = await service.createCircular(adminAccess, {
-    title: 'Revised Academic Calendar',
+    title: '=Revised Academic Calendar',
     content: 'Please find the revised calendar attached.',
     category: 'ACADEMIC',
     targetAudience: 'ALL',
@@ -245,4 +245,6 @@ test('reading a circular marks read receipt and updates compliance statistics', 
   assert.ok(csv.includes('Circular Number,Title,Category'));
   assert.ok(csv.includes(circular.circularNumber));
   assert.ok(csv.includes('JCET-STAFF-user-fac1'));
+  // A spreadsheet must not read a title as a formula.
+  assert.ok(csv.includes(",'=Revised Academic Calendar,"));
 });

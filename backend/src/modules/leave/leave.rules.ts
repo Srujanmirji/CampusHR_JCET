@@ -52,6 +52,10 @@ export function countLeaveDays(
   return days;
 }
 
+/** Every date in an inclusive range, for leave counted in calendar days. */
+export const countCalendarDays = (start: Date, end: Date) =>
+  Math.floor((end.getTime() - start.getTime()) / DAY_MS) + 1;
+
 /**
  * Approved Restricted Holiday (RH) calendar for JCET Hubballi.
  * Faculty pick from eligible restricted holidays rather than entering arbitrary dates.
@@ -136,6 +140,102 @@ export const JCET_VACATION_PERIODS: readonly VacationPeriodOption[] = [
     description: 'Winter vacation between odd and even semesters.',
   },
 ];
+
+/**
+ * Leave that JCET has to approve first. These types never fall back to the
+ * yearly quota, and their policies stay inactive until approved.
+ */
+const APPROVED_POLICY_CODES = new Set(['COMP_OFF', 'MATERNITY', 'PATERNITY']);
+
+export const needsApprovedPolicy = (code: string) =>
+  APPROVED_POLICY_CODES.has(code);
+
+/**
+ * Maternity and paternity leave. It may cross 31 December, never carries
+ * forward, and keeps its details private.
+ */
+export const isParentalLeave = (code: string) =>
+  code === 'MATERNITY' || code === 'PATERNITY';
+
+const PRIVATE_REASON =
+  'Private. Only the applicant, HR and the approvers can see this.';
+
+/**
+ * The request without its private details, unless the viewer may see them:
+ * the applicant, HR Admin, Super Admin and this request's approver roles.
+ * Pass null for a copy that many people can read, such as the audit log.
+ */
+export function hidePrivateDetails<
+  T extends {
+    employee: { id: string };
+    leaveType: { code: string };
+    approverRoles: string[];
+    reason: string;
+    referenceNumber: string | null;
+    operationalCoverageNote: string | null;
+    decisions: { note: string | null }[];
+  },
+>(request: T, viewer: { employeeId: string | null; role?: string } | null): T {
+  if (!isParentalLeave(request.leaveType.code)) return request;
+  const role = viewer?.role ?? '';
+  if (
+    viewer?.employeeId === request.employee.id ||
+    role === 'HR Admin' ||
+    role === 'Super Admin' ||
+    request.approverRoles.includes(role)
+  ) {
+    return request;
+  }
+  return {
+    ...request,
+    // Text, not null: the web and mobile apps require a reason.
+    reason: PRIVATE_REASON,
+    referenceNumber: null,
+    operationalCoverageNote: null,
+    decisions: request.decisions.map((item) => ({ ...item, note: null })),
+  };
+}
+
+/** Whether two date ranges share a day; a null end is open. */
+export function rangesOverlap(
+  fromA: Date,
+  toA: Date | null,
+  fromB: Date,
+  toB: Date | null,
+): boolean {
+  const startA = fromA.getTime();
+  const endA = toA ? toA.getTime() : Number.POSITIVE_INFINITY;
+  const startB = fromB.getTime();
+  const endB = toB ? toB.getTime() : Number.POSITIVE_INFINITY;
+  return startA <= endB && startB <= endA;
+}
+
+/** Why a policy cannot be saved as it is, or null when it can. */
+export function policyProblem(policy: {
+  code: string;
+  active: boolean;
+  approvalStatus: string;
+  annualEntitlement: number | null;
+}): string | null {
+  if (policy.code === 'COMP_OFF' && policy.annualEntitlement !== 0) {
+    return 'A compensatory off policy must give 0 days a year. Staff get days only from the credits HR records.';
+  }
+  if (
+    needsApprovedPolicy(policy.code) &&
+    policy.active &&
+    policy.approvalStatus !== 'APPROVED'
+  ) {
+    return `A ${policy.code} policy can be active only after it is approved by JCET.`;
+  }
+  if (
+    isParentalLeave(policy.code) &&
+    policy.active &&
+    policy.annualEntitlement === null
+  ) {
+    return `An active ${policy.code} policy must state the number of days.`;
+  }
+  return null;
+}
 
 /** Official Duty options for On Official Duty (OOD). */
 export const OOD_DUTY_TYPES = [
@@ -366,6 +466,27 @@ export const APPROVER_CHAIN: Partial<Record<RoleName, RoleName[]>> = {
   Principal: ['Super Admin'],
   'HR Admin': ['Principal'],
 };
+
+/** Approved and pending days for one leave type, by the year they start in. */
+export function daysByYear(
+  taken: {
+    leaveTypeId: number;
+    startDate: Date;
+    days: number;
+    status: string;
+  }[],
+  leaveTypeId: number,
+) {
+  const approved = new Map<number, number>();
+  const pending = new Map<number, number>();
+  for (const request of taken) {
+    if (request.leaveTypeId !== leaveTypeId) continue;
+    const bucket = request.status === 'APPROVED' ? approved : pending;
+    const year = request.startDate.getUTCFullYear();
+    bucket.set(year, (bucket.get(year) ?? 0) + request.days);
+  }
+  return { approved, pending };
+}
 
 export interface YearBalance {
   /** Quota plus carried-in days; null for a type without a fixed limit ("As per policy"). */

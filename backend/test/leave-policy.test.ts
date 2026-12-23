@@ -334,12 +334,8 @@ function createMemoryPolicyRepository(): LeavePolicyRepository {
         (err as unknown as { status: number }).status = 409;
         throw err;
       }
-      const created: LeaveBalanceAdjustmentRecord[] = [];
-      for (const entry of entries) {
-        const rec = await this.createAdjustment(entry);
-        created.push(rec);
-      }
-      return created;
+      for (const entry of entries) await this.createAdjustment(entry);
+      return entries.length;
     },
 
     async findAdjustments(where) {

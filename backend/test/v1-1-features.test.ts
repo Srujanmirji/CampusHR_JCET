@@ -27,6 +27,8 @@ test('institutionSettingsSchema accepts defaults and rejects invalid workload bo
 
 test('employee bulk import validates dry-run rows, skips duplicates, and commits valid rows', async () => {
   const created: Array<Record<string, unknown>> = [];
+  const events: Array<Record<string, unknown>> = [];
+  const audits: Array<Record<string, unknown>> = [];
   const mockPrisma = {
     department: {
       async findMany() {
@@ -48,18 +50,19 @@ test('employee bulk import validates dry-run rows, skips duplicates, and commits
           },
         ];
       },
-      create(args: { data: Record<string, unknown> }) {
-        return args.data;
-      },
     },
-    auditLog: {
-      async create() {
-        return {};
-      },
-    },
-    async $transaction(ops: Array<Record<string, unknown>>) {
-      created.push(...ops);
-      return ops;
+    // Only the transaction can write; test/db covers undoing a failed one.
+    async $transaction(work: (tx: unknown) => Promise<unknown>) {
+      const store =
+        (list: Array<Record<string, unknown>>) =>
+        async ({ data }: { data: (typeof list)[number] | typeof list }) => {
+          list.push(...[data].flat());
+        };
+      return work({
+        employee: { createMany: store(created) },
+        employeeServiceEvent: { createMany: store(events) },
+        auditLog: { create: store(audits) },
+      });
     },
   } as unknown as PrismaClient;
 
@@ -132,6 +135,7 @@ test('employee bulk import validates dry-run rows, skips duplicates, and commits
   assert.equal(dryData.skippedCount, 2);
   assert.equal(dryData.errorCount, 1);
   assert.equal(created.length, 0);
+  assert.equal(audits.length, 0);
 
   // Commit writes only the 1 valid row with its biometricPin
   await handler(
@@ -142,4 +146,15 @@ test('employee bulk import validates dry-run rows, skips duplicates, and commits
   assert.equal(created.length, 1);
   assert.equal(created[0]?.employeeCode, 'JCET-CSE-101');
   assert.equal(created[0]?.biometricPin, '105');
+  assert.equal(events.length, 1);
+  assert.partialDeepStrictEqual(events[0], {
+    employeeId: created[0]?.id,
+    kind: 'JOINED',
+    recordedById: 'admin-1',
+  });
+  assert.equal(audits.length, 1);
+  assert.partialDeepStrictEqual(audits[0], {
+    action: 'employee.bulk_import',
+    afterJson: { createdCount: 1, totalRows: 4 },
+  });
 });

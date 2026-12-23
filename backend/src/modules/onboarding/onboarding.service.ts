@@ -5,6 +5,7 @@ import type { Access } from '../auth/auth.service.js';
 import { BCRYPT_COST } from '../auth/auth.service.js';
 import type { Notifier } from '../notifications/notifications.service.js';
 import { nextEmployeeCode } from '../employees/employee.service.js';
+import { joinedEvent } from '../employees/service-history.js';
 import {
   createCandidateSchema,
   decideCandidateSchema,
@@ -23,6 +24,15 @@ import type {
   OnboardingCandidateRecord,
   OnboardingRepository,
 } from './onboarding.repository.js';
+
+/** College details printed on letters. */
+export const INSTITUTION = {
+  name: 'Jain College of Engineering & Technology (JCET), Hubballi',
+  address:
+    '404/4/5, Hebballi Road, Sai Nagar, Unkal, Hubballi – 580031, Karnataka',
+  affiliation: 'Approved by AICTE, New Delhi & Affiliated to VTU, Belagavi',
+  authorizedSignatory: 'Principal & Member Secretary',
+};
 
 export function formatAppointmentLetter(candidate: OnboardingCandidateRecord) {
   const issueDate = candidate.issuedAt
@@ -44,13 +54,7 @@ export function formatAppointmentLetter(candidate: OnboardingCandidateRecord) {
     probationMonths: candidate.probationMonths,
     noticePeriodMonths: candidate.noticePeriodMonths,
     expectedJoiningDate: joiningDate,
-    institution: {
-      name: 'Jain College of Engineering & Technology (JCET), Hubballi',
-      address:
-        '404/4/5, Hebballi Road, Sai Nagar, Unkal, Hubballi – 580031, Karnataka',
-      affiliation: 'Approved by AICTE, New Delhi & Affiliated to VTU, Belagavi',
-      authorizedSignatory: 'Principal & Member Secretary',
-    },
+    institution: INSTITUTION,
     termsAndConditions: [
       `1. You will be placed on probation for a period of ${candidate.probationMonths} months from the date of joining.`,
       `2. You will be required to give ${candidate.noticePeriodMonths} months' notice prior to resignation.`,
@@ -58,6 +62,14 @@ export function formatAppointmentLetter(candidate: OnboardingCandidateRecord) {
       '4. You will strictly abide by the rules, code of ethics, and academic regulations of JCET, VTU, and AICTE.',
     ],
   };
+}
+
+/** The same day `months` later, or that month's last day if it is shorter. */
+export function addMonths(date: Date, months: number) {
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth() + months;
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(date.getUTCDate(), lastDay)));
 }
 
 /** Who is hired and for what: changing any of these needs a fresh approval. */
@@ -583,10 +595,15 @@ export function createOnboardingService(
         designation: { connect: { id: candidate.designationId } },
         employmentType: candidate.employmentType,
         joiningDate,
+        // Others keep the letter's default months, so it means nothing for them.
+        ...(candidate.employmentType === 'PROBATIONARY' && {
+          probationEndDate: addMonths(joiningDate, candidate.probationMonths),
+        }),
         qualification: candidate.qualification,
         specialization: candidate.specialization,
         experienceYears: candidate.experienceYears,
         status: 'ACTIVE',
+        serviceEvents: joinedEvent(candidate, joiningDate, access.userId),
       };
 
       let userInput: Prisma.UserCreateInput | undefined;

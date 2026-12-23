@@ -1,5 +1,6 @@
 import { writeAudit, type AuditEntry } from '../../common/audit.js';
 import { Prisma, type PrismaClient } from '../../generated/prisma/client.js';
+import { hidePrivateDetails } from './leave.rules.js';
 import type { LeaveTypeInput, LeaveTypeUpdate } from './leave.schema.js';
 
 export const requestSelect = {
@@ -229,7 +230,7 @@ export function createLeaveRepository(prisma: PrismaClient) {
             ...audit,
             resource: 'leave_request',
             resourceId: created.id,
-            after: created,
+            after: hidePrivateDetails(created, null),
           });
           return created;
         },
@@ -273,8 +274,8 @@ export function createLeaveRepository(prisma: PrismaClient) {
           ...audit,
           resource: 'leave_request',
           resourceId: before.id,
-          before,
-          after,
+          before: hidePrivateDetails(before, null),
+          after: hidePrivateDetails(after, null),
         });
         return after;
       });

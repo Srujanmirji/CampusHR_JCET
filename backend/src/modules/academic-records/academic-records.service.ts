@@ -4,13 +4,14 @@ import type { AcademicRecordsRepository } from './academic-records.repository.js
 import type {
   PublicationInput,
   QualificationInput,
+  TrainingInput,
 } from './academic-records.schema.js';
 
 const notFound = () =>
   new HttpError(404, 'NOT_FOUND', 'No such employee or record.');
 
 /**
- * Qualifications and publications. Reading follows `employee.read`; changes
+ * Qualifications, publications and training. Reading follows `employee.read`; changes
  * follow `academic_record.manage` (HR/Super Admin: anyone; others: their own).
  * No approval step.
  */
@@ -49,6 +50,14 @@ export function createAcademicRecordsService(repo: AcademicRecordsRepository) {
       await reachable(access, employeeId);
       return repo.addPublication(employeeId, input);
     },
+    async addTraining(
+      access: Access,
+      employeeId: string,
+      input: TrainingInput,
+    ) {
+      await reachable(access, employeeId);
+      return repo.addTraining(employeeId, input);
+    },
     async removeQualification(access: Access, employeeId: string, id: string) {
       await reachable(access, employeeId);
       if (!(await repo.removeQualification(employeeId, id))) throw notFound();
@@ -56,6 +65,10 @@ export function createAcademicRecordsService(repo: AcademicRecordsRepository) {
     async removePublication(access: Access, employeeId: string, id: string) {
       await reachable(access, employeeId);
       if (!(await repo.removePublication(employeeId, id))) throw notFound();
+    },
+    async removeTraining(access: Access, employeeId: string, id: string) {
+      await reachable(access, employeeId);
+      if (!(await repo.removeTraining(employeeId, id))) throw notFound();
     },
   };
 }

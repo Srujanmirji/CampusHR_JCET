@@ -26,6 +26,13 @@ export const documentsChecklistSchema = z.object({
 
 export type DocumentsChecklist = z.infer<typeof documentsChecklistSchema>;
 
+// Limited because it sets the date probation ends.
+const probationMonthsSchema = z
+  .number()
+  .int()
+  .positive()
+  .max(120, 'Probation can’t be longer than 120 months.');
+
 export const createCandidateSchema = z.object({
   firstName: z.string().trim().min(1, 'First name is required'),
   lastName: z.string().trim().min(1, 'Last name is required'),
@@ -40,7 +47,7 @@ export const createCandidateSchema = z.object({
   expectedJoiningDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD'),
-  probationMonths: z.number().int().positive().default(12),
+  probationMonths: probationMonthsSchema.default(12),
   noticePeriodMonths: z.number().int().positive().default(3),
   notes: z.string().optional(),
 });
@@ -64,7 +71,7 @@ export const updateCandidateSchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional(),
-  probationMonths: z.number().int().positive().optional(),
+  probationMonths: probationMonthsSchema.optional(),
   noticePeriodMonths: z.number().int().positive().optional(),
   documentsChecklist: documentsChecklistSchema.partial().optional(),
   notes: z.string().optional(),

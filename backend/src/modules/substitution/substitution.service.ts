@@ -43,16 +43,25 @@ const personDto = (person: {
 // ponytail: top 25 candidates; enough to choose from in one department.
 const CANDIDATE_LIMIT = 25;
 
+// Shown for every leave: any HOD whose class is affected sees this list, and
+// finding a substitute needs only the dates. Hiding just some types would give
+// those away. The number is no real leave type, and positive because the
+// mobile app requires that.
+const PRIVATE_LEAVE_TYPE = { id: 2_147_483_647, code: 'LEAVE', name: 'Leave' };
+
 export function toLeaveDto(leave: LeaveRecord) {
   return {
     id: leave.id,
     employee: personDto(leave.employee),
     department: leave.department,
-    leaveType: leave.leaveType,
+    leaveType: PRIVATE_LEAVE_TYPE,
     startDate: isoDate(leave.startDate),
     endDate: isoDate(leave.endDate),
     halfDay: leave.halfDay,
-    days: leave.days,
+    // Not the days charged: parental leave can count Sundays, others do not.
+    days: leave.halfDay
+      ? 0.5
+      : leaveDates(leave.startDate, leave.endDate).length,
   };
 }
 
@@ -85,16 +94,17 @@ export function createSubstitutionService(
     periodStarts: Map<number, string>,
   ) {
     const dates = leaveDates(leave.startDate, leave.endDate);
-    const workingDates = calendarService
-      ? (
-          await Promise.all(
-            dates.map(async (d) => {
-              const working = await calendarService.isWorkingDay(d);
-              return working ? d : null;
-            }),
+    const working =
+      calendarService &&
+      new Set(
+        (
+          await calendarService.getWorkingDatesBetween(
+            leave.startDate,
+            leave.endDate,
           )
-        ).filter((d): d is string => d !== null)
-      : dates;
+        ).map(isoDate),
+      );
+    const workingDates = working ? dates.filter((d) => working.has(d)) : dates;
 
     return workingDates.flatMap((date) =>
       classes

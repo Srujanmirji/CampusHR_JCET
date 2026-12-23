@@ -266,6 +266,9 @@ test('settings GET overlays live workload thresholds & academic year, PATCH sync
   let deletedChallenges = 0;
   let deletedThrottles = 0;
   let policyCopyFails = false;
+  let remindersFail = false;
+  let policyCopies = 0;
+  let reminderRuns = 0;
 
   const adminId = randomUUID();
   const { repo: authRepo } = createMemoryAuthRepository([
@@ -347,6 +350,7 @@ test('settings GET overlays live workload thresholds & academic year, PATCH sync
       return work({
         async $executeRaw() {
           if (policyCopyFails) throw new Error('copy failed');
+          policyCopies += 1;
           return 12;
         },
         auditLog: {
@@ -355,6 +359,14 @@ test('settings GET overlays live workload thresholds & academic year, PATCH sync
           },
         },
       });
+    },
+    user: {
+      // The reminders look for HR Admins first; with none they send nothing.
+      async findMany() {
+        reminderRuns += 1;
+        if (remindersFail) throw new Error('reminders failed');
+        return [];
+      },
     },
     refreshSession: {
       async deleteMany() {
@@ -461,9 +473,11 @@ test('settings GET overlays live workload thresholds & academic year, PATCH sync
       status: string;
       purged: Record<string, number>;
       policiesCreated: number;
+      remindersSent: number;
     };
     assert.equal(cronBody.status, 'ok');
     assert.equal(cronBody.policiesCreated, 12);
+    assert.equal(cronBody.remindersSent, 0);
     assert.deepEqual(cronBody.purged, {
       refreshSessions: 14,
       passwordResetChallenges: 5,
@@ -480,6 +494,16 @@ test('settings GET overlays live workload thresholds & academic year, PATCH sync
     });
     assert.equal(failedCron.status, 500);
     assert.equal(deletedSessions, 14);
+    assert.equal(reminderRuns, 2, 'reminders still go out');
+
+    // Failed reminders are reported too, and the policies are still copied.
+    policyCopyFails = false;
+    remindersFail = true;
+    const failedReminders = await fetch(`${base}/cron/cleanup`, {
+      headers: { Authorization: 'Bearer cron-secret-at-least-16-chars' },
+    });
+    assert.equal(failedReminders.status, 500);
+    assert.equal(policyCopies, 2);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
@@ -510,6 +534,34 @@ test('GET /api/v1/app-version exposes minimum mobile version and optional HTTPS 
         downloadUrl: 'https://campushr-jcet.vercel.app/downloads/campushr.apk',
       },
     });
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('the daily job answers 503 and does nothing without CRON_SECRET', async () => {
+  const env = envSchema.parse({
+    NODE_ENV: 'test',
+    DATABASE_URL: 'postgresql://localhost/test',
+    JWT_ACCESS_SECRET: 'x'.repeat(32),
+    CORS_ORIGIN: 'http://localhost:5173',
+  });
+  // Any database call on this empty client would answer 500 instead.
+  const server = createApp(env, {
+    prisma: {} as PrismaClient,
+    authRepository: createMemoryAuthRepository().repo,
+  }).listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const addr = server.address();
+    assert.ok(addr && typeof addr === 'object');
+    const res = await fetch(
+      `http://127.0.0.1:${addr.port}/api/v1/cron/cleanup`,
+      { headers: { Authorization: 'Bearer cron-secret-at-least-16-chars' } },
+    );
+    assert.equal(res.status, 503);
+    const body = (await res.json()) as { error: { code: string } };
+    assert.equal(body.error.code, 'CRON_DISABLED');
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

@@ -31,10 +31,58 @@ Both reuse the same hashed session store, rotation/replay protection, revocation
 
 ## Sensitive Data
 
-Protect:
+Aadhaar, PAN, salary and bank details are **not stored**, so there is nothing to
+encrypt or mask. Do not add them.
 
-- Aadhaar
-- PAN
+| Private information                                                                      | Who can read it                                                                                                      | What the audit log keeps                                                                 |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Personal details (`employee_personal_details`)                                           | HR Admin, Super Admin and the person                                                                                 | Each view of someone else's details, each change (field names only) and each import      |
+| AISHE worksheet (CSV with personal details)                                              | HR Admin and Super Admin                                                                                             | Each download, with the date and number of teachers                                      |
+| Probation, contract and retirement dates                                                 | HR Admin, Super Admin, the Principal and the person                                                                  | Each change, with the dates                                                              |
+| Exit reason and decision note                                                            | HR Admin, Super Admin, the Principal and an HOD who may decide it. The leaver sees them only if they raised the exit | Type, dates, status and section. Only whether the reason or note changed, never the text |
+| Maternity and paternity leave: reason, certificate number, cover note and decision notes | The applicant, HR Admin, Super Admin and that request's approver roles                                               | The request without these details                                                        |
+| Appraisal confidential report and total out of 100                                       | The Principal, and the HOD while it waits for them or if they wrote that review                                      | The change of status only, never marks or notes                                          |
+
+The substitution list never names the type of leave, whatever it is, because any HOD
+whose class is affected can see it. Its number of days comes from the dates only.
+
+The Principal and Super Admin can read the audit log, which is why it holds names
+of fields and not their values.
+
+- HOD and Principal cannot see other people's personal details, including
+  emergency contacts.
+- A view of someone else's details is recorded before the reply is sent. If it
+  cannot be recorded, nothing is returned.
+- Replies with personal details, exits, the AISHE worksheet or the confidential
+  report are sent with `Cache-Control: no-store`.
+- Error messages about personal details never repeat the value that was sent.
+- Exit notices are also emailed, so they never give the type, reason or note.
+- No-dues notes are visible to everyone who can open that exit, including the
+  leaver. Do not write anything private there.
+- Super Admin has no screen for the confidential report, but could reset the
+  password of a login that can read it. That is audit-logged and signs the person
+  out.
+
+Audit actions: `employee.personal_details.view`, `employee.personal_details.update`,
+`employee.personal_details.import`, `employee.service_history.add`,
+`employee.service_history.correct`, `employee.service_history.remove`,
+`aishe.export`, `exit.create`, `exit.update`,
+`exit.approve`, `exit.reject`, `exit.withdraw`, `exit.cancel`, `exit.clear`,
+`exit.unclear`, `exit.complete`, `appraisal.start`, `appraisal.submit`,
+`appraisal.review`, `appraisal.return`, `appraisal.finalise`, `appraisal.delete`,
+`leave_adjustment.create`, `leave_policy.copy_year`.
+
+Saving an appraisal draft, and adding or removing a training record, is not
+audit-logged.
+
+## Protected logins
+
+Only a Super Admin can archive, or complete the exit of, someone whose login role
+is Super Admin, Principal or HOD. Only a Super Admin can change those logins.
+Nobody can archive themselves, or decide, edit, clear or complete their own exit.
+All of these answer 403.
+The rule looks at the login role, not the HOD post. HR Admin can still edit the
+employee record of these people; that change is audit-logged.
 
 ## Audit
 

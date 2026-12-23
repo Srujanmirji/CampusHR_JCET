@@ -633,7 +633,7 @@ Beyond the core build/deploy checklist above, a deeper code & operational sweep 
 - **Action (advisory / quick win):** Lazy-load `LoginPage` or split heavy vendor chunks (`framer-motion`, `radix-ui`) in `frontend/vite.config.ts` to cut `/login` initial transfer under `130 kB` gzipped.
 
 ### 9. Human Rollout, Offboarding Edge Cases & Dead Mock Cleanup
-- **Employee Archiving Cascade:** Archiving an employee deactivates their login and clears `Department.hodId`, **but** HR/HOD still need a checklist (or automated warning) if that faculty member still owns active `TimetableEntry` classes, active `ActingHodDelegation`, or open `WorkAssignment` tasks.
+- **Employee Archiving Cascade:** Archiving an employee deactivates their login and clears `Department.hodId`, **but** HR/HOD still need a checklist (or automated warning) if that faculty member still owns active `TimetableEntry` classes, active `ActingHodDelegation`, or open `WorkAssignment` tasks. **Update, 23 December 2026:** the new Exits page lists classes, later exam duties, open work and the HOD post before someone leaves. It does not list acting-HOD delegations.
 - **Dead Mock Files:** `frontend/src/data/mock/{attendance,dashboard,departments,employees,reports}.ts` are unused remnants that can be deleted so future contributors never accidentally import mock data.
 - **Campus Onboarding Playbook (Human Readiness):** Prepare a 1-page quick-start sheet per role (*Faculty Android + Leave/Swap guide*, *HOD Approval & Substitution guide*, *HR Admin & Biometric PIN guide*) and run a **1-week single-department pilot (e.g., CSE)** before rolling out to all JCET departments.
 

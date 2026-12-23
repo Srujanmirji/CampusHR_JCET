@@ -1,4 +1,4 @@
-import { countLeaveDays } from '../leave/leave.rules.js';
+import { countCalendarDays, countLeaveDays } from '../leave/leave.rules.js';
 import {
   inHalf,
   isoDate,
@@ -140,6 +140,30 @@ export interface ReportsRepository {
       status: 'COVERED' | 'UNCOVERED';
     }[];
   }>;
+}
+
+/** The days of one leave that fall between `from` and `to`; either may be open. */
+function daysWithin(
+  leave: {
+    startDate: Date;
+    endDate: Date;
+    halfDay: string | null;
+    days: number;
+    policySnapshot: unknown;
+  },
+  from?: Date,
+  to?: Date,
+) {
+  const startsBefore = from !== undefined && leave.startDate < from;
+  const endsAfter = to !== undefined && leave.endDate > to;
+  if (!startsBefore && !endsAfter) return leave.days;
+  const first = startsBefore ? from : leave.startDate;
+  const last = endsAfter ? to : leave.endDate;
+  if (first > last) return 0;
+  const snapshot = leave.policySnapshot as { entitlementUnit?: string } | null;
+  return snapshot?.entitlementUnit === 'CALENDAR_DAYS'
+    ? countCalendarDays(first, last)
+    : countLeaveDays(first, last, leave.halfDay !== null);
 }
 
 export function createReportsRepository(
@@ -297,15 +321,10 @@ export function createReportsRepository(
         );
         const totals = { CL: 0, ML: 0, EL: 0, other: 0 };
         for (const leave of monthlyLeaves) {
-          const from = new Date(
-            Math.max(start.getTime(), leave.startDate.getTime()),
-          );
-          const to = new Date(Math.min(end.getTime(), leave.endDate.getTime()));
-          if (from > to) continue;
           const code = leave.leaveType.code.toUpperCase();
           const key =
             code === 'CL' || code === 'ML' || code === 'EL' ? code : 'other';
-          totals[key] += countLeaveDays(from, to, leave.halfDay !== null);
+          totals[key] += daysWithin(leave, start, end);
         }
         return {
           month: start.toLocaleDateString('en-GB', {
@@ -563,19 +582,7 @@ export function createReportsRepository(
         let empTotalDays = 0;
 
         for (const req of emp.leaveRequests) {
-          const first = new Date(
-            Math.max(
-              req.startDate.getTime(),
-              dateFilter.gte?.getTime() ?? -Infinity,
-            ),
-          );
-          const last = new Date(
-            Math.min(
-              req.endDate.getTime(),
-              dateFilter.lte?.getTime() ?? Infinity,
-            ),
-          );
-          const days = countLeaveDays(first, last, req.halfDay !== null);
+          const days = daysWithin(req, dateFilter.gte, dateFilter.lte);
           empTotalDays += days;
           totalDays += days;
           totalRequests++;

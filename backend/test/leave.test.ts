@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   APPROVER_CHAIN,
+  countCalendarDays,
   countLeaveDays,
+  hidePrivateDetails,
   yearBalance,
 } from '../src/modules/leave/leave.rules.js';
 
@@ -57,4 +59,49 @@ test('balances count approved and pending days and carry unused days, capped', (
     yearBalance({ yearlyQuota: null, carryForwardMax: 0 }, days, 2026, 2024),
     { entitled: null, carriedIn: 0, used: 3, pending: 1.5, remaining: null },
   );
+});
+
+test('calendar days count every date, Sundays and holidays too', () => {
+  assert.equal(countCalendarDays(day('2026-10-02'), day('2026-10-02')), 1);
+  assert.equal(countCalendarDays(day('2026-12-01'), day('2027-03-31')), 121);
+  // A report period ends at the last moment of its day.
+  assert.equal(
+    countCalendarDays(day('2026-10-01'), new Date('2026-10-07T23:59:59.999Z')),
+    7,
+  );
+});
+
+test('private leave details are hidden from everyone outside the request', () => {
+  const request = {
+    employee: { id: 'applicant' },
+    leaveType: { code: 'MATERNITY' },
+    approverRoles: ['HOD', 'HR Admin'],
+    reason: 'Private words',
+    referenceNumber: 'CERT-1',
+    operationalCoverageNote: 'Handover',
+    decisions: [{ step: 0, note: 'Private note' }],
+  };
+  const sees = (viewer: Parameters<typeof hidePrivateDetails>[1]) =>
+    hidePrivateDetails(request, viewer) === request;
+  assert.ok(sees({ employeeId: 'applicant', role: 'Faculty' }));
+  for (const role of ['HOD', 'HR Admin', 'Super Admin']) {
+    assert.ok(sees({ employeeId: 'other', role }), role);
+  }
+  for (const viewer of [
+    null,
+    { employeeId: null },
+    { employeeId: 'other', role: 'Principal' },
+    { employeeId: 'other', role: 'Faculty' },
+  ]) {
+    const hidden = hidePrivateDetails(request, viewer);
+    assert.doesNotMatch(
+      JSON.stringify(hidden),
+      /words|CERT|Handover|Private note/,
+    );
+    assert.equal(typeof hidden.reason, 'string', 'apps expect text here');
+    assert.deepEqual(hidden.decisions, [{ step: 0, note: null }]);
+  }
+  assert.equal(request.reason, 'Private words', 'the original is unchanged');
+  const casual = { ...request, leaveType: { code: 'CL' } };
+  assert.equal(hidePrivateDetails(casual, null), casual);
 });

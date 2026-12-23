@@ -1,8 +1,11 @@
 import {
+  AlarmClock,
   Bell,
   CalendarCheck2,
   CalendarClock,
   CalendarX2,
+  ClipboardCheck,
+  DoorOpen,
   Megaphone,
   Repeat2,
   type LucideIcon,
@@ -14,6 +17,11 @@ const ICONS: Record<string, LucideIcon> = {
   'leave.approved': CalendarCheck2,
   'leave.rejected': CalendarX2,
   'substitution.assigned': Repeat2,
+  'staff.reminder': AlarmClock,
+  exit: DoorOpen,
+  'appraisal.waiting': ClipboardCheck,
+  'appraisal.returned': ClipboardCheck,
+  'appraisal.final': ClipboardCheck,
   announcement: Megaphone,
 };
 export const iconFor = (kind: string) => ICONS[kind] ?? Bell;

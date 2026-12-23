@@ -1,15 +1,20 @@
 import { HttpError } from '../../common/http-error.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { Access } from '../auth/auth.service.js';
-import type {
-  EmployeeRecord,
-  EmployeeRepository,
+import { PROTECTED_ROLES, SUPER_ADMIN } from '../users/users.service.js';
+import {
+  recordChanged,
+  type EmployeeRecord,
+  type EmployeeRepository,
 } from './employee.repository.js';
 import {
   ownUpdateSchema,
+  staffDatesError,
+  toStaffDateColumns,
   type EmployeeCreateInput,
   type EmployeeListQuery,
   type EmployeeUpdateInput,
+  type ServiceHistoryInput,
 } from './employee.schema.js';
 
 const notFound = () => new HttpError(404, 'NOT_FOUND', 'Employee not found.');
@@ -47,14 +52,42 @@ export function nextEmployeeCode(departmentCode: string, existing: string[]) {
   return `${prefix}${String(highest + 1).padStart(3, '0')}`;
 }
 
-export function toEmployeeDto(employee: EmployeeRecord) {
+const toDay = (date?: Date | null) => date?.toISOString().slice(0, 10) ?? null;
+
+const staffDatesOf = (employee: EmployeeRecord) => ({
+  probationEndDate: toDay(employee.probationEndDate),
+  contractEndDate: toDay(employee.contractEndDate),
+  retirementDate: toDay(employee.retirementDate),
+});
+
+/** Only all-scope readers and the person see the dates HR is reminded about. */
+export function toEmployeeDto(
+  access: Pick<Access, 'scope' | 'employeeId'>,
+  employee: EmployeeRecord,
+) {
   const { headOf, joiningDate, ...rest } = employee;
+  const seesDates = access.scope === 'all' || access.employeeId === employee.id;
   return {
     ...rest,
     joiningDate: joiningDate.toISOString().slice(0, 10),
+    // Undefined is left out of the reply; null means there is no date.
+    ...(seesDates
+      ? staffDatesOf(employee)
+      : {
+          probationEndDate: undefined,
+          contractEndDate: undefined,
+          retirementDate: undefined,
+        }),
     isHod: headOf !== null,
   };
 }
+
+const toServiceEventDto = (
+  event: Awaited<ReturnType<EmployeeRepository['history']>>[number],
+) => ({
+  ...event,
+  effectiveDate: event.effectiveDate.toISOString().slice(0, 10),
+});
 
 const toDate = (date: string) => new Date(`${date}T00:00:00Z`);
 
@@ -66,8 +99,27 @@ export function createEmployeeService(repo: EmployeeRepository) {
     return employee;
   }
 
+  /** Finds the employee for someone who may edit the whole record. */
+  function findForHr(access: Access, id: string) {
+    if (access.scope !== 'all') {
+      throw new HttpError(
+        403,
+        'FORBIDDEN',
+        'Only HR can change service history.',
+      );
+    }
+    return findVisible(access, id);
+  }
+
   async function assertReferences(
-    input: EmployeeUpdateInput,
+    input: Pick<
+      EmployeeUpdateInput,
+      | 'departmentId'
+      | 'designationId'
+      | 'email'
+      | 'employeeCode'
+      | 'biometricPin'
+    >,
     exceptId?: string,
   ) {
     if (
@@ -103,6 +155,11 @@ export function createEmployeeService(repo: EmployeeRepository) {
             : 'This employee ID is already taken.',
       );
     }
+  }
+
+  function assertStaffDates(...args: Parameters<typeof staffDatesError>) {
+    const problem = staffDatesError(...args);
+    if (problem) throw new HttpError(400, 'VALIDATION_ERROR', problem);
   }
 
   return {
@@ -143,13 +200,13 @@ export function createEmployeeService(repo: EmployeeRepository) {
         take: query.pageSize,
       });
       return {
-        data: rows.map(toEmployeeDto),
+        data: rows.map((row) => toEmployeeDto(access, row)),
         meta: { ...page, total, teaching, nonTeaching: total - teaching },
       };
     },
 
     async get(access: Access, id: string) {
-      return toEmployeeDto(await findVisible(access, id));
+      return toEmployeeDto(access, await findVisible(access, id));
     },
 
     async nextCode(departmentId: number) {
@@ -164,12 +221,17 @@ export function createEmployeeService(repo: EmployeeRepository) {
     },
 
     async create(access: Access, input: EmployeeCreateInput, ip?: string) {
+      assertStaffDates(input.joiningDate, input);
       await assertReferences(input);
       const created = await repo.create(
-        { ...input, joiningDate: toDate(input.joiningDate) },
+        {
+          ...input,
+          ...toStaffDateColumns(input),
+          joiningDate: toDate(input.joiningDate),
+        },
         { actorUserId: access.userId, action: 'employee.create', ip },
       );
-      return toEmployeeDto(created);
+      return toEmployeeDto(access, created);
     },
 
     async update(
@@ -193,28 +255,108 @@ export function createEmployeeService(repo: EmployeeRepository) {
           'You can only change your own contact details.',
         );
       }
+      const {
+        updatedAt,
+        effectiveDate,
+        orderRef,
+        correction,
+        joiningDate,
+        ...rest
+      } = input;
+      if (updatedAt && Date.parse(updatedAt) !== before.updatedAt.getTime()) {
+        throw recordChanged();
+      }
+      assertStaffDates(joiningDate ?? toDay(before.joiningDate)!, {
+        ...staffDatesOf(before),
+        ...input,
+      });
       await assertReferences(input, id);
-      const { joiningDate, ...rest } = input;
       const updated = await repo.update(
         before,
         {
           ...rest,
+          ...toStaffDateColumns(input),
           ...(joiningDate ? { joiningDate: toDate(joiningDate) } : {}),
         },
         { actorUserId: access.userId, action: 'employee.update', ip },
+        {
+          effectiveDate: effectiveDate ? toDate(effectiveDate) : undefined,
+          orderRef,
+          correction,
+        },
       );
-      return toEmployeeDto(updated);
+      return toEmployeeDto(access, updated);
     },
 
     async archive(access: Access, id: string, ip?: string) {
       const before = await findVisible(access, id);
-      if (before.status === 'ARCHIVED') return toEmployeeDto(before);
+      if (before.id === access.employeeId) {
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'You can’t archive your own record.',
+        );
+      }
+      const role = await repo.loginRole(id);
+      if (
+        role &&
+        PROTECTED_ROLES.includes(role) &&
+        access.role !== SUPER_ADMIN
+      ) {
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          `Only a Super Admin can archive someone with a ${role} login.`,
+        );
+      }
+      if (before.status === 'ARCHIVED') return toEmployeeDto(access, before);
       const archived = await repo.archive(before, {
         actorUserId: access.userId,
         action: 'employee.archive',
         ip,
       });
-      return toEmployeeDto(archived);
+      return toEmployeeDto(access, archived);
+    },
+
+    async history(access: Access, id: string) {
+      await findVisible(access, id);
+      return (await repo.history(id)).map(toServiceEventDto);
+    },
+
+    async addHistory(
+      access: Access,
+      id: string,
+      input: ServiceHistoryInput,
+      ip?: string,
+    ) {
+      await findForHr(access, id);
+      if (input.kind === 'PAST') {
+        await assertReferences({
+          departmentId: input.departmentId,
+          designationId: input.designationId,
+        });
+      }
+      const events = await repo.addHistory(id, input, {
+        actorUserId: access.userId,
+        action: 'employee.service_history.add',
+        ip,
+      });
+      return events.map(toServiceEventDto);
+    },
+
+    async removeHistory(
+      access: Access,
+      id: string,
+      eventId: number,
+      ip?: string,
+    ) {
+      await findForHr(access, id);
+      const events = await repo.removeHistory(id, eventId, {
+        actorUserId: access.userId,
+        action: 'employee.service_history.remove',
+        ip,
+      });
+      return events.map(toServiceEventDto);
     },
   };
 }

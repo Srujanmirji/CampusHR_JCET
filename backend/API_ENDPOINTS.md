@@ -93,19 +93,191 @@ scope (all, own department, or own record). Records outside it answer 404.
 
 - `GET /employees?search&departmentId&category&status&page&pageSize` (`employee.read`)
   → `{ data, meta: { page, pageSize, total, teaching, nonTeaching } }`.
-  `status` defaults to `ACTIVE`; `pageSize` is at most 100.
+  `status` defaults to `ACTIVE`; `pageSize` is at most 100. Each employee has
+  `updatedAt`. `probationEndDate`, `contractEndDate` and `retirementDate` are
+  included only for all-scope readers and for the person.
 - `GET /employees/next-code?departmentId=` (`employee.create`) → next free
   `JCET-<DEPT>-<NNN>` ID. HR may use another (the college's existing ID).
 - `POST /employees` (`employee.create`) → 201. 409 `ALREADY_EXISTS` for a
-  taken employee ID or email.
+  taken employee ID, email or biometric PIN. The three dates above are optional
+  and cannot be before the joining date.
 - `GET /employees/:id` (`employee.read`)
 - `PATCH /employees/:id` (`employee.update`). Own scope may change `phone`
   only; anything else answers 403.
+  - `updatedAt?` is the version the editor saw. 409 `RECORD_CHANGED` if the
+    record changed since; 409 `ARCHIVED` for an archived employee.
+  - A new department, designation or employment type also adds a service history
+    entry. `effectiveDate?` (today if left out, never in the future) and
+    `orderRef?` describe it. `correction: true` fixes the latest entry instead.
+  - 409 `EXIT_OPEN` if the department changes while an exit is open.
 - `DELETE /employees/:id` (`employee.archive`) archives: status `ARCHIVED`,
-  their login is disabled at once, and any HOD post is cleared. Nothing is
-  deleted.
+  their login is disabled at once, any HOD post is cleared, and the leaving date
+  is recorded as today. Nothing is deleted.
+  - 403 for your own record, whatever your role.
+  - 403 if the person's login role is Super Admin, Principal or HOD and the
+    caller is not a Super Admin.
+  - 409 `EXIT_OPEN` while an exit is open. For someone who is leaving, use an
+    exit instead.
+
+The protected-role rule covers archiving here, completing an exit (see Exits)
+and changing a login (see Logins). It does not cover `PATCH /employees/:id`:
+HR Admin can still edit the employee record of an HOD or the Principal.
+
+- `POST /employees/bulk-import` (`employee.create`) also accepts the optional
+  columns `probationEndDate`, `contractEndDate` and `retirementDate`. Employee
+  codes are stored in capitals.
 
 Employee changes are written to `audit_logs` with before and after values.
+
+### Service history
+
+- `GET /employees/:id/service-history` (`employee.read`) → entries, oldest
+  first: `{ id, kind, effectiveDate, employmentType, orderRef, department,
+designation, isFromExit }`. `kind` is `PAST`, `JOINED`, `OPENING`, `CHANGED` or
+  `LEFT`. `isFromExit` is true for a leaving date set by a completed exit.
+- `POST /employees/:id/service-history` (`employee.update`, all scope; others
+  get 403) → 201 with all entries. Either an earlier post `{ kind: 'PAST',
+effectiveDate, departmentId, designationId, employmentType, orderRef? }`, or
+  the leaving date of an archived person `{ kind: 'LEFT', effectiveDate,
+orderRef?, previous? }`, which adds a missing one or corrects the recorded one.
+  `previous` is the leaving entry the editor saw, `{ effectiveDate, orderRef }`,
+  or null if there was none; 409 `RECORD_CHANGED` if it is different now. 400 for
+  a date out of range; 409 `CONFLICT` if an earlier post already has that date,
+  or if a completed exit set the leaving date.
+- `DELETE /employees/:id/service-history/:eventId` (same permission) → the
+  remaining entries. Only `PAST` entries can be removed (409 `CONFLICT`).
+
+### Personal details
+
+Private. Every reply has `Cache-Control: no-store`. See `SECURITY.md`.
+
+- `GET /employees/:id/personal` (`employee.read_sensitive`) → every private
+  field and `updatedAt` (null if nothing was saved yet). 404 outside the
+  caller's scope. Opening someone else's details is audit-logged first.
+- `PATCH /employees/:id/personal` (`employee.read_sensitive` and
+  `employee.update`) with `updatedAt` (null for the first save) and the fields to
+  change → `{ updatedAt, changed }`, where `changed` lists field names only.
+  Own scope may change `address`, `emergencyContactName`,
+  `emergencyContactRelation`, `emergencyContactPhone`, `bloodGroup`, `orcidId`
+  and `scopusId`; other fields answer 403. 409 `RECORD_CHANGED`, or `ARCHIVED`
+  for an archived person at own scope. All scope can still save their details.
+- `POST /employees/personal-import` (both permissions at all scope, otherwise
+  403) `{ dryRun? (default true), rows }`, 1–300 rows of text cells keyed by
+  `employeeCode` → `{ dryRun, totalRows, validOrSavedCount, errorCount,
+results }`. Capitals in the code don't matter, and archived staff are included.
+  Blank cells change nothing. An unknown column refuses the whole
+  file (400). Rows with an error are skipped; the others are saved.
+
+HR fields: `gender`, `dateOfBirth`, `socialCategory`, `religiousCommunity`,
+`hasDisability`, `teachingSince`, `highestQualificationLevel`,
+`teachingEligibility`, `disciplineCategory`, `disciplineGroup`,
+`nonTeachingYears`, `aicteId`, `vtuId`.
+
+## AISHE worksheet
+
+- `GET /aishe/teachers?asOf&format=json|csv` (`employee.read_sensitive`, all
+  scope; others get 403). `asOf` defaults to the latest 31 December: this year's
+  from July, otherwise last year's. A date after this year answers 400.
+  - JSON → `{ asOf, teachers: [{ employeeId, employeeCode, name, department,
+missing }], leavingDateUnknown }`. `missing` names the gaps, never the values.
+  - CSV → the full worksheet, with blanks where details are missing. Each
+    download is audit-logged. The PAN column is always blank.
+
+The column names and option wording are not yet checked against the live AISHE
+portal.
+
+## Exits
+
+Implemented. Mounted at `/exits`; every reply has `Cache-Control: no-store`.
+Results are limited to the caller's `exit.read` scope; others answer 404.
+
+- `GET /exits?view=open|closed&page&pageSize` (`exit.read`) → `{ data, meta }`.
+  Open exits are sorted by the nearest last working day, closed ones by the
+  latest change. The list never has the reason.
+- `GET /exits/:id` (`exit.read`) → the exit with its no-dues sections, notice,
+  handover list, letters and `actions` (what the caller may do now). `reason` and
+  `decisionNote` are null unless `canSeeReason` is true.
+- `POST /exits` (`exit.request`) `{ lastWorkingDay, reason }` → 201 `{ id }`. The
+  caller's own resignation, with today as the notice date.
+- `POST /exits/record` (`exit.manage`) `{ employeeId, type, reason, noticeDate,
+lastWorkingDay, noticePeriodMonths? }` → 201 `{ id }`. `type` is `RESIGNATION`,
+  `RETIREMENT`, `CONTRACT_END`, `TERMINATION` or `DEATH`. 403 for your own exit.
+- `PATCH /exits/:id` (`exit.manage`) `{ updatedAt, noticeDate?, lastWorkingDay?,
+noticePeriodMonths? }` → 204. A real change to an approved exit sends it back to
+  `PENDING` and tells the leaver, except after a death.
+- `POST /exits/:id/decision` (`exit.approve`) `{ decision: APPROVED|REJECTED,
+updatedAt, note }` → 204. The note is required for a rejection.
+- `POST /exits/:id/withdraw` → 204, while `PENDING`. The leaver
+  (`exit.request`) withdraws a resignation they raised; HR (`exit.manage`)
+  withdraws one HR recorded, never their own, and the leaver is told, except
+  after a death.
+- `POST /exits/:id/cancel` (`exit.approve`) `{ note }` → 204, after approval.
+- `PUT /exits/:id/clearances/:section` (`exit.clear`) `{ cleared: true,
+clearedByName, note? }` or `{ cleared: false, note? }` → 204, after approval.
+  Sections: `DEPARTMENT`, `LIBRARY`, `LABORATORY`, `IT`, `ACCOUNTS`, `HR_OFFICE`.
+  An HOD may confirm only `DEPARTMENT`.
+- `POST /exits/:id/complete` (`exit.manage`) → 204. Needs approval, the last
+  working day reached and all six sections cleared. It archives the person, turns
+  off their login and numbers the letters `JCET/EXIT/<year>/<NNN>`.
+
+Who approves: an ordinary staff member's HOD or the Principal; the Principal for
+an HOD, HR Admin or Super Admin, and for any termination; a Super Admin for the
+Principal. The stricter of the rule at creation and the rule now applies.
+
+403 `FORBIDDEN`: deciding, editing, clearing or completing your own exit;
+deciding one you recorded; deciding when you are not the approver; and completing
+the exit of a Super Admin, Principal or HOD login unless you are a Super Admin.
+409: `EXIT_OPEN` (one open exit per person), `EXIT_CHANGED` (it changed since you
+opened it), `ARCHIVED`, and `CONFLICT` for a step that is not allowed yet.
+All changes are audit-logged without the reason or note.
+
+## Training
+
+Part of the academic record, with qualifications and publications.
+
+- `GET /academic-records/:employeeId` (`employee.read`) →
+  `{ qualifications, publications, trainings }`.
+- `POST /academic-records/:employeeId/trainings` (`academic_record.manage`)
+  `{ title, organiser, mode: ONLINE|OFFLINE|HYBRID, startDate, endDate, duration,
+durationUnit: HOURS|DAYS, certificateNumber? }` → 201. The end date cannot be in
+  the future, and the length cannot be more than the dates allow.
+- `DELETE /academic-records/:employeeId/trainings/:id` (same permission) → 204.
+
+HR Admin and Super Admin manage anyone's records; others only their own (404).
+
+## Appraisals
+
+Implemented. One appraisal per teacher per academic year:
+`DRAFT` → `PENDING_HOD` → `PENDING_PRINCIPAL` → `FINAL`. A final one is locked.
+
+- `GET /appraisals?view=mine|team&academicYearId&status&page&pageSize`
+  (`appraisal.read`) → `{ data, meta }`. `meta.notStarted` counts teachers without
+  one when a year is given.
+- `POST /appraisals` (`appraisal.submit`) `{ academicYearId }` → 201. Teaching
+  posts only (403). 409 `ALREADY_STARTED`, `YEAR_NOT_STARTED` or `JOINED_LATER`.
+- `GET /appraisals/:id` (`appraisal.read`) → the self-report, facts, maximum
+  marks and, once final, the open marks. Others get 404 while it is a draft.
+- `PATCH /appraisals/:id` (`appraisal.submit`) `{ updatedAt, selfReport }` → the
+  saved draft. 409 `NOT_A_DRAFT` after submission.
+- `DELETE /appraisals/:id` (`appraisal.submit`) → 204. Only your own draft that
+  was never submitted; otherwise 409 `ALREADY_SUBMITTED`.
+- `POST /appraisals/:id/submit` (`appraisal.submit`) `{ updatedAt }`. It goes
+  straight to the Principal for an HOD, or if the department has no other active
+  HOD login.
+- `GET /appraisals/:id/review` (`appraisal.review`) → the only reply with the
+  confidential report and the total out of 100. `Cache-Control: no-store`. 403
+  unless the caller is the Principal, or an HOD of that department while it waits
+  for the HOD or if they wrote the HOD review. Nobody opens their own.
+- `POST /appraisals/:id/review` (`appraisal.review`) with `action: 'COMPLETE'`
+  (`updatedAt`, `marks: { teaching, department, institute, society }`,
+  `confidentialScore`, `note?`, `confidentialNote?`) or `action: 'RETURN'`
+  (`updatedAt`, `note`). Returning clears both reviews. 409 `NOT_WAITING`, or
+  `HOD_NOT_REVIEWED` when the Principal acts before the HOD without
+  `withoutHod: true`.
+
+Marks are in steps of 0.5. The server works out only the feedback mark and the
+totals. A clash on `updatedAt` answers 409 `APPRAISAL_CHANGED`.
+**The maximum marks in `appraisal.rules.ts` are not confirmed by JCET.**
 
 ## Departments
 
@@ -143,8 +315,9 @@ Implemented. Role-scoped (Faculty/Staff see own, HOD sees department, HR/Super A
 
 ## Leave
 
-Implemented. Leave types, quotas, half days and carry-over are data HR
-enters; nothing is seeded, so nobody can apply until HR adds a type.
+Implemented. Leave types, quotas, half days and carry-over are data HR can
+change. The seed adds JCET's standard types; a migration adds `COMP_OFF`,
+`MATERNITY` and `PATERNITY` with a quota of 0.
 
 - `GET /leave/types` (`leave.read`) → every type, including retired ones
   (`active: false`).
@@ -165,9 +338,12 @@ active, year, entitled, carriedIn, used, pending, remaining }`; `entitled` and
 halfDay?: FIRST|SECOND, reason }` (dates `YYYY-MM-DD`) → 201 with `days`,
   `approverRoles` and `pendingRole`. Refused: last day before first, a half
   day over more than one date or on a type without half days, dates that
-  cross 31 December, only Sundays (400); overlap with the applicant's
-  pending or approved leave (409 `OVERLAP`); more days than remain (400
-  `INSUFFICIENT_BALANCE`, pending days count as used).
+  cross 31 December (except `MATERNITY` and `PATERNITY`), only non-working days,
+  less service than the policy's `minimumServiceDays` (400); overlap with the
+  applicant's pending or approved leave (409 `OVERLAP`); more days than remain
+  (400 `INSUFFICIENT_BALANCE`, pending days count as used unless the policy says
+  otherwise); `COMP_OFF`, `MATERNITY` or `PATERNITY` without an approved policy
+  (409 `POLICY_NOT_APPROVED`); two requests saved at once (409 `LEAVE_CHANGED`).
 - `PATCH /leave/requests/:id/approve` `{ note? }` and `/reject` `{ note }`
   (`leave.approve`) → the request. Only the role in `pendingRole` acts (an
   HOD only for their department), never on their own leave (403). Approving
@@ -182,8 +358,44 @@ decisions: [{ step, role, approved, note, decidedAt, decidedBy }], createdAt }`.
 
 Approval chain by the applicant's role: Faculty → HOD → HR Admin;
 Non-Teaching Staff → HR Admin; HOD → Principal; Principal → Super Admin;
-HR Admin → Principal (not yet confirmed by JCET). Days count Monday–Saturday;
-holidays are not subtracted yet.
+HR Admin → Principal (not yet confirmed by JCET). Days are working days in the
+academic calendar. A policy with `entitlementUnit: CALENDAR_DAYS` counts every
+date and refuses half days.
+
+For `MATERNITY` and `PATERNITY`, `reason`, `referenceNumber`,
+`operationalCoverageNote` and decision notes are hidden from everyone except the
+applicant, HR Admin, Super Admin and that request's approver roles.
+
+### Year-end rollover
+
+- `GET /leave/rollover/preview?year&targetYear&departmentId` (`leave.read`) → `{ fromYear,
+toYear, rolledOverIds, nothingLeft, policiesWithoutLimit, totalEmployees, totalDaysCarriedForward,
+totalDaysLapsed, departmentSummaries, records }`. `records` lists everyone.
+  `rolledOverIds` are the people already rolled over into `toYear`; the totals and
+  `departmentSummaries` leave them out, so they show what a run would do.
+  `nothingLeft` is true when a run would be refused with 409. `policiesWithoutLimit`
+  names policies that carry days forward with no maximum; a run is then refused with 409
+  `CARRY_FORWARD_LIMIT_MISSING`. `targetYear` defaults to
+  the next year. HODs get their department; faculty and staff get 403.
+- `GET /leave/rollover/export` takes the same query → `records` as CSV.
+- `POST /leave/rollover/execute` (`leave_type.manage`) `{ fromYear, toYear,
+departmentId?, notes? }` → `{ success, executedAt, summary }`. People already rolled
+  over into `toYear` are left out, also of `summary.records`. 409 `ROLLOVER_ALREADY_EXECUTED`
+  when nothing is left to write, or when another run did any of them meanwhile; then
+  nothing is saved.
+
+### Policies and adjustments
+
+- `POST /leave-policies` and `PATCH /leave-policies/:id`
+  (`leave_policy.manage`). 400 when a `COMP_OFF` policy gives anything but 0 days;
+  when a `COMP_OFF`, `MATERNITY` or `PATERNITY` policy is `active` without
+  `approvalStatus: APPROVED`; or when an active maternity or paternity policy has
+  no number of days.
+- `POST /leave-adjustments` (`leave_policy.manage`) `{ employeeId, leaveCode,
+policyYear, adjustmentType, days, reason }` → 201. 403 for your own balance, for
+  any leave type. For the three codes above, 409 `POLICY_NOT_APPROVED` if the
+  person has no approved policy for that year. `COMP_OFF` is counted in half days.
+  Audit-logged.
 
 ## Timetable
 
@@ -243,7 +455,9 @@ day covers morning classes for FIRST, afternoon ones for SECOND).
 - `GET /substitution/leave?from=YYYY-MM-DD` → approved leave ending on or after
   `from` (default today) that affects classes in the caller's scope:
   `[{ leave: { id, employee, department, leaveType, startDate, endDate,
-halfDay, days }, classes, covered }]`. Faculty get an empty list.
+halfDay, days }, classes, covered }]`. Faculty get an empty list. Here and in the
+  next endpoint `leaveType` is always `LEAVE`, never the real type, and `days` counts
+  the dates without Sundays, not the days charged.
 - `GET /substitution/leave/:leaveId` → `{ leave, classes: [{ date, hours, entry,
 coverage: null | { id, kind: SUBSTITUTE|NOT_NEEDED, substitute, note,
 assignedAt } }] }`; 404 when nothing is in scope.
@@ -273,7 +487,10 @@ notification when assigned.
 
 ## Documents
 
-Implemented (`document.upload`, `document.read`, `document.verify`). Supports PDF, JPEG, PNG, WEBP files up to 10MB.
+**Removed in December 2026.** These routes now answer 404 and CampusHR stores no
+files. The rest of this section describes the old module.
+
+It used (`document.upload`, `document.read`, `document.verify`). Supports PDF, JPEG, PNG, WEBP files up to 10MB.
 File content requires `GET`/`HEAD /documents/:id/content`; the former public `/uploads/documents/<filename>` path returns 404. Stored `fileUrl` is an internal locator, not a public download URL.
 
 - `POST /documents` (`document.upload`, multipart/form-data)
@@ -314,7 +531,9 @@ Implemented. Each person sees only their own (`notification.read`, own).
 
 Sent automatically: leave waiting for your step (`leave.waiting`), your leave
 moved on, approved or rejected (`leave.progress|approved|rejected`), and a
-class you cover (`substitution.assigned`).
+class you cover (`substitution.assigned`). Also exit steps (`exit`), appraisal
+steps (`appraisal.waiting|returned|final`) and HR's daily staff reminders
+(`staff.reminder`, in the app only).
 
 Live: Socket.IO at path `/api/v1/socket.io` on the API's origin, with
 `auth: { token: <access token> }`; refused without a valid token. The server
@@ -352,6 +571,18 @@ return zero counts, without sample values. Continuity counts approved-leave
 classes whether or not a substitution has been assigned. Historical class
 coverage is derived from the current timetable. Leave totals clip overlapping
 requests to the selected dates (Sundays excluded).
+
+## Daily job
+
+- `GET /cron/cleanup` with `Authorization: Bearer <CRON_SECRET>`. Vercel calls it
+  once a day at 02:30 IST. It removes old sessions and password-reset rows, copies
+  leave policies into a year that has none (next year, from December), and sends
+  HR reminders.
+  → `{ status: 'ok', purged: { refreshSessions, passwordResetChallenges,
+passwordResetThrottles }, policiesCreated, remindersSent }`.
+  Errors: 503 `CRON_DISABLED` when `CRON_SECRET` is not set; 401 `UNAUTHORIZED`
+  for a wrong one; 500 if the policy copy or the reminders fail (the clean-up has
+  already run).
 
 ## Remote push — IOS-010
 

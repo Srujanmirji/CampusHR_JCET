@@ -122,6 +122,64 @@ describe('substitution (PostgreSQL)', () => {
   });
   after(() => t.stop());
 
+  test('nothing in the list tells one type of leave from another', async () => {
+    const paths = [
+      '/substitution/leave?from=2034-07-01',
+      '/substitution/leave/',
+    ];
+    const seen: Record<string, unknown>[] = [];
+    // Casual leave counts 11 working days here, parental leave all 13.
+    for (const [code, days] of [
+      ['CL', 11],
+      ['SPL_ML', 11],
+      ['MATERNITY', 13],
+      ['PATERNITY', 13],
+    ] as const) {
+      const type = await t.prisma.leaveType.findUniqueOrThrow({
+        where: { code },
+      });
+      const leave = await t.prisma.leaveRequest.create({
+        data: {
+          employeeId: asha.id,
+          departmentId: await t.department('CSE'),
+          leaveTypeId: type.id,
+          startDate: new Date('2034-07-03Z'),
+          endDate: new Date('2034-07-15Z'),
+          days,
+          reason: 'Test',
+          status: 'APPROVED',
+          approverRoles: ['HOD', 'HR Admin'],
+        },
+      });
+      try {
+        const list = await t.request('GET', paths[0]!, hod.token);
+        const one = await t.request('GET', paths[1]! + leave.id, hod.token);
+        for (const shown of [
+          list.data.find(
+            (row: { leave: { id: string } }) => row.leave.id === leave.id,
+          ).leave,
+          one.data.leave,
+        ]) {
+          assert.deepEqual(
+            [shown.leaveType.code, shown.leaveType.name, shown.startDate],
+            ['LEAVE', 'Leave', '2034-07-03'],
+          );
+          // The real number would give the type away through /leave/types.
+          // The mobile app needs a positive one.
+          const known = await t.prisma.leaveType.count({
+            where: { id: shown.leaveType.id },
+          });
+          assert.ok(known === 0 && shown.leaveType.id > 0);
+          seen.push({ ...shown, id: null });
+        }
+      } finally {
+        await t.prisma.leaveRequest.delete({ where: { id: leave.id } });
+      }
+    }
+    assert.equal(seen.length, 8);
+    for (const shown of seen) assert.deepEqual(shown, seen[0]);
+  });
+
   test('HODs see approved leave that touches their department’s classes', async () => {
     const list = await t.request(
       'GET',
@@ -282,5 +340,75 @@ describe('substitution (PostgreSQL)', () => {
       (await t.request('GET', '/substitution/mine', ravi.token)).data.length,
       0,
     );
+  });
+
+  test('a long leave skips Sundays and holidays, college-wide entries first', async () => {
+    // 2034-06-05 is a Monday.
+    const year = await t.prisma.academicYear.create({
+      data: {
+        name: 'SB 2034',
+        startDate: new Date('2034-06-01Z'),
+        endDate: new Date('2035-05-31Z'),
+      },
+    });
+    const entry = (
+      date: string,
+      dayType: 'PUBLIC_HOLIDAY' | 'WORKING_DAY' | 'SPECIAL_WORKING_DAY',
+      departmentId: number | null = null,
+    ) =>
+      t.prisma.calendarDay.create({
+        data: {
+          date: new Date(`${date}T00:00:00Z`),
+          academicYearId: year.id,
+          dayType,
+          isWorkingDay: dayType !== 'PUBLIC_HOLIDAY',
+          departmentId,
+        },
+      });
+    const cse = await t.department('CSE');
+    await entry('2034-06-05', 'PUBLIC_HOLIDAY');
+    // The college-wide entry decides when a department has its own as well.
+    await entry('2034-06-06', 'PUBLIC_HOLIDAY', cse);
+    await entry('2034-06-06', 'WORKING_DAY');
+    await entry('2034-06-11', 'SPECIAL_WORKING_DAY'); // a Sunday
+    const type = await t.prisma.leaveType.findUniqueOrThrow({
+      where: { code: 'SBL' },
+    });
+    const leave = await t.prisma.leaveRequest.create({
+      data: {
+        employeeId: asha.id,
+        departmentId: cse,
+        leaveTypeId: type.id,
+        startDate: new Date('2034-06-05Z'),
+        endDate: new Date('2034-06-20Z'),
+        days: 13,
+        reason: 'Test',
+        status: 'APPROVED',
+        approverRoles: ['HOD', 'HR Admin'],
+      },
+    });
+    try {
+      const detail = await t.request(
+        'GET',
+        `/substitution/leave/${leave.id}`,
+        hod.token,
+      );
+      // Asha teaches twice on Mondays and once on Tuesdays.
+      assert.deepEqual(
+        detail.data.classes.map((c: { date: string }) => c.date),
+        [
+          '2034-06-06',
+          '2034-06-12',
+          '2034-06-12',
+          '2034-06-13',
+          '2034-06-19',
+          '2034-06-19',
+          '2034-06-20',
+        ],
+      );
+    } finally {
+      await t.prisma.leaveRequest.delete({ where: { id: leave.id } });
+      await t.prisma.academicYear.delete({ where: { id: year.id } });
+    }
   });
 });

@@ -89,11 +89,12 @@ function SheetContent({
   );
 }
 
+// The space on the right is for the close button.
 function SheetHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="sheet-header"
-      className={cn('flex flex-col gap-0.5 p-4', className)}
+      className={cn('flex flex-col gap-0.5 p-4 pr-14', className)}
       {...props}
     />
   );

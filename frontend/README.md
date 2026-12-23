@@ -23,19 +23,22 @@ created by `npm run db:seed`.
 
 ## Modules
 
-| Module             | What works today                                                                                                                                     |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dashboard          | Key metrics, charts, recent leave requests, quick actions, campus updates                                                                            |
-| Employees          | **Live data.** Search, filters, pagination, profile; HR adds, edits and archives; staff update their own phone                                       |
-| Departments        | **Live data.** Staff strength per department; HR adds departments and assigns HODs                                                                   |
-| Attendance         | Daily metrics, monthly trend, department view, filterable log                                                                                        |
-| Leave              | API data: my balances and requests, apply, approvals waiting for me, approval steps and timetable impact, month calendar, leave types for HR         |
-| Smart Substitution | API data: classes affected by approved leave, ranked free faculty, assign or no-substitute, undo; faculty see classes they cover                     |
-| Timetable          | **Live data.** Weekly grid by department, semester and section; HODs add, edit and remove classes with clash checks; faculty see their own timetable |
-| Faculty Workload   | API data: weekly theory/lab hours, status against each designation's band, hours chart, per-faculty classes; Principal edits bands                   |
-| Reports            | Report catalogue, charts and report previews                                                                                                         |
-| Notifications      | Activity feed by category, mark all read                                                                                                             |
-| Settings           | Institutional rules (saved for the session); reset workflow data                                                                                     |
+| Module             | What works today                                                                                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard          | Key metrics, charts, recent leave requests, quick actions, campus updates                                                                                                       |
+| Employees          | **Live data.** Search, filters, pagination, profile; HR adds, edits and archives; private personal details, service history and imports; staff update their own contact details |
+| Exits              | API data: resignation or HR record, approval, no-dues, handover list, completion and letters                                                                                    |
+| Training           | API data: each person's courses, FDPs and workshops; certificate numbers only                                                                                                   |
+| Appraisals         | API data: yearly self-appraisal, HOD review, Principal's final marks, confidential report                                                                                       |
+| Departments        | **Live data.** Staff strength per department; HR adds departments and assigns HODs                                                                                              |
+| Attendance         | Daily metrics, monthly trend, department view, filterable log                                                                                                                   |
+| Leave              | API data: my balances and requests, apply, approvals waiting for me, approval steps and timetable impact, month calendar, leave types for HR                                    |
+| Smart Substitution | API data: classes affected by approved leave, ranked free faculty, assign or no-substitute, undo; faculty see classes they cover                                                |
+| Timetable          | **Live data.** Weekly grid by department, semester and section; HODs add, edit and remove classes with clash checks; faculty see their own timetable                            |
+| Faculty Workload   | API data: weekly theory/lab hours, status against each designation's band, hours chart, per-faculty classes; Principal edits bands                                              |
+| Reports            | Report catalogue, charts and report previews                                                                                                                                    |
+| Notifications      | Activity feed by category, mark all read                                                                                                                                        |
+| Settings           | Institutional rules (saved for the session); reset workflow data                                                                                                                |
 
 Create, edit, export and print actions show "isn't available yet" until the API
 supports them. Documents and Helpdesk pages are not built yet. Other modules

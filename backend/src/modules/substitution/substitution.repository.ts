@@ -8,12 +8,10 @@ export const leaveSelect = {
   startDate: true,
   endDate: true,
   halfDay: true,
-  days: true,
   employee: {
     select: { id: true, employeeCode: true, firstName: true, lastName: true },
   },
   department: { select: { id: true, code: true, name: true } },
-  leaveType: { select: { id: true, code: true, name: true } },
 } satisfies Prisma.LeaveRequestSelect;
 export type LeaveRecord = Prisma.LeaveRequestGetPayload<{
   select: typeof leaveSelect;

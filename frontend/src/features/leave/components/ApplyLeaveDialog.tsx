@@ -31,11 +31,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { useSession } from '@/features/auth/hooks/useSession';
 import { listEntries, type Day } from '@/features/timetable/api/timetable';
 import { ApiError } from '@/services/api';
-import { applyLeave, type Balance, type LeaveType } from '../api/leave';
+import { applyLeave, balancesQuery, type LeaveType } from '../api/leave';
 import {
+  countsCalendarDays,
   formatDays,
   formatLeaveDate,
   getLeaveTheme,
+  isParentalLeave,
   JCET_RESTRICTED_HOLIDAYS,
   JCET_VACATION_PERIODS,
   ODE_DUTY_TYPES,
@@ -57,11 +59,9 @@ const WEEKDAYS: (Day | null)[] = [
 
 export function ApplyLeaveDialog({
   types,
-  balances,
   onClose,
 }: {
   types: LeaveType[];
-  balances: Balance[];
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -95,14 +95,26 @@ export function ApplyLeaveDialog({
   const isMedical = code === 'SPL_ML';
   const isRestrictedHoliday = code === 'RH';
   const isVacation = code === 'VL';
+  const isParental = isParentalLeave(code);
+
+  // Leave comes out of the balance of the year it starts in.
+  const balanceYear = Number(
+    /^20\d\d/.exec(start)?.[0] ?? new Date().getFullYear(),
+  );
+  const balances = useQuery(balancesQuery(balanceYear));
+  const balance = balances.data?.find((b) => b.leaveType.id === type?.id);
+  const everyDay = countsCalendarDays(balance?.entitlementUnit);
 
   const oneDate = Boolean(start) && start === end;
   const allowHalfDay =
-    Boolean(type?.allowHalfDay) && !isRestrictedHoliday && !isVacation;
+    Boolean(type?.allowHalfDay) &&
+    balance?.allowHalfDay !== false &&
+    !isRestrictedHoliday &&
+    !isVacation &&
+    !everyDay;
   const halfDay = allowHalfDay && oneDate && sessionChoice !== 'FULL';
-  const days = previewDays(start, end, halfDay);
+  const days = previewDays(start, end, halfDay, everyDay);
 
-  const balance = balances.find((item) => item.leaveType.id === type?.id);
   const remaining = balance?.remaining;
   const isPolicyBased = balance?.entitled === null || remaining === null;
 
@@ -187,7 +199,8 @@ export function ApplyLeaveDialog({
         dutyType: isOfficialDuty ? dutyType : undefined,
         organisation: isOfficialDuty ? organisation : undefined,
         location: isOfficialDuty ? location : undefined,
-        referenceNumber: isOfficialDuty ? referenceNumber : undefined,
+        referenceNumber:
+          isOfficialDuty || isParental ? referenceNumber : undefined,
         restrictedHolidayId: isRestrictedHoliday
           ? restrictedHolidayId
           : undefined,
@@ -258,7 +271,12 @@ export function ApplyLeaveDialog({
       setProblem('Please select or specify the official duty type or reason.');
       return;
     }
-    if (!isRestrictedHoliday && !isVacation && reason.trim().length < 3) {
+    if (
+      !isRestrictedHoliday &&
+      !isVacation &&
+      !isParental &&
+      reason.trim().length < 3
+    ) {
       setProblem('Please provide a reason with at least 3 characters.');
       return;
     }
@@ -284,8 +302,9 @@ export function ApplyLeaveDialog({
             )}
           </DialogTitle>
           <DialogDescription>
-            Submit leave or official duty. Sundays and college holidays are
-            automatically excluded.
+            {everyDay
+              ? 'Every day of this leave counts, including Sundays and college holidays.'
+              : 'Submit leave or official duty. Sundays and college holidays are automatically excluded.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -297,6 +316,8 @@ export function ApplyLeaveDialog({
               value={typeId}
               onValueChange={(val) => {
                 setTypeId(val);
+                // An order number is not a certificate number.
+                setReferenceNumber('');
                 setProblem('');
               }}
             >
@@ -318,9 +339,15 @@ export function ApplyLeaveDialog({
                 <div className="flex items-center justify-between font-medium text-foreground">
                   <span>{type.name}</span>
                   <span>
-                    {isPolicyBased
-                      ? 'As per policy'
-                      : `${remaining ?? type.yearlyQuota} of ${type.yearlyQuota} days left`}
+                    {!balance
+                      ? balances.isPending
+                        ? 'Checking your balance…'
+                        : balances.isError
+                          ? 'Couldn’t load your balance'
+                          : `${balanceYear} balance not ready yet`
+                      : isPolicyBased
+                        ? 'As per policy'
+                        : `${remaining} of ${balance.entitled} days left in ${balanceYear}`}
                   </span>
                 </div>
                 {type.description && <p>{type.description}</p>}
@@ -429,6 +456,22 @@ export function ApplyLeaveDialog({
               />
             </Field>
           </div>
+
+          {everyDay && (
+            <p
+              role="status"
+              className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground"
+            >
+              {days > 0 && (
+                <span className="mb-1 block text-sm font-semibold tabular-nums text-foreground">
+                  {days} calendar {days === 1 ? 'day' : 'days'}
+                </span>
+              )}
+              Sundays and college holidays are counted.
+              {isParental &&
+                ' This leave can continue past 31 December. All its days are then taken from the balance of the year it starts in.'}
+            </p>
+          )}
 
           {/* Half Day Option */}
           {allowHalfDay && oneDate && (
@@ -569,9 +612,30 @@ export function ApplyLeaveDialog({
             </div>
           )}
 
+          {isParental && (
+            <Field>
+              <FieldLabel htmlFor="leave-certificate">
+                Certificate reference number (optional)
+              </FieldLabel>
+              <Input
+                id="leave-certificate"
+                maxLength={100}
+                aria-describedby="leave-certificate-help"
+                value={referenceNumber}
+                onChange={(event) => setReferenceNumber(event.target.value)}
+              />
+              <FieldDescription id="leave-certificate-help">
+                The number printed on the medical certificate. Give the
+                certificate itself to HR.
+              </FieldDescription>
+            </Field>
+          )}
+
           {/* Reason Field */}
           <Field>
-            <FieldLabel htmlFor="leave-reason">Reason</FieldLabel>
+            <FieldLabel htmlFor="leave-reason">
+              {isParental ? 'Reason (optional)' : 'Reason'}
+            </FieldLabel>
             <Textarea
               id="leave-reason"
               placeholder={
@@ -582,7 +646,14 @@ export function ApplyLeaveDialog({
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               rows={2}
+              aria-describedby={isParental ? 'leave-private' : undefined}
             />
+            {isParental && (
+              <FieldDescription id="leave-private">
+                Only you, HR, the system administrator and the people who
+                approve this leave can see the reason and certificate number.
+              </FieldDescription>
+            )}
           </Field>
 
           {/* Academic / Operational Impact Preview */}
@@ -669,7 +740,10 @@ export function ApplyLeaveDialog({
 
           {/* Validation problem */}
           {problem && (
-            <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive flex items-center gap-2">
+            <div
+              role="alert"
+              className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive flex items-center gap-2"
+            >
               <AlertCircle className="size-4 shrink-0" />
               <span>{problem}</span>
             </div>

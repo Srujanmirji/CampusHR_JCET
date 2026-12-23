@@ -1,3 +1,4 @@
+import { escapeCsvCell } from '../../common/csv.js';
 import { HttpError } from '../../common/http-error.js';
 import type { Access } from '../auth/auth.service.js';
 import type { Notifier } from '../notifications/notifications.service.js';
@@ -287,18 +288,7 @@ export function createCircularService(
         ]);
       }
 
-      return rows
-        .map((r) =>
-          r
-            .map((val) => {
-              const str = String(val ?? '');
-              return str.includes(',') || str.includes('"')
-                ? `"${str.replaceAll('"', '""')}"`
-                : str;
-            })
-            .join(','),
-        )
-        .join('\n');
+      return rows.map((r) => r.map(escapeCsvCell).join(',')).join('\n');
     },
   };
 }

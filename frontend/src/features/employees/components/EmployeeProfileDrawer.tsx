@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Archive, LoaderCircle, Pencil, Phone } from 'lucide-react';
+import { Archive, DoorOpen, LoaderCircle, Pencil, Phone } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -25,6 +26,8 @@ import {
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { useScope } from '@/features/auth/hooks/useCan';
 import { useSession } from '@/features/auth/hooks/useSession';
+import { ExitFormDialog } from '@/features/exits/components/ExitFormDialog';
+import { TrainingRecords } from '@/features/training/components/TrainingRecords';
 import { ApiError } from '@/services/api';
 import {
   archiveEmployee,
@@ -33,24 +36,12 @@ import {
   updateEmployee,
   type Employee,
 } from '../api/employees';
+import { showDate } from '../utils/dates';
 import { initialsOf } from '../utils/initials';
+import { Detail } from './Detail';
 import { LoginSection } from './LoginSection';
-
-const dateFormat = new Intl.DateTimeFormat('en-IN', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
-function Detail({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm text-foreground">{children || '—'}</dd>
-    </div>
-  );
-}
+import { PersonalDetailsSection } from './PersonalDetailsSection';
+import { ServiceHistorySection } from './ServiceHistorySection';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -75,7 +66,9 @@ export function EmployeeProfileDrawer({
   const scopeOf = useScope();
   const session = useSession();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [isRecordingExit, setIsRecordingExit] = useState(false);
   const [phone, setPhone] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState('');
 
@@ -122,6 +115,17 @@ export function EmployeeProfileDrawer({
   const canEditPhone =
     active && !canEditAll && isSelf && scopeOf('employee.update') === 'own';
   const canArchive = active && scopeOf('employee.archive') === 'all';
+  const canRecordExit = active && !isSelf && scopeOf('exit.manage') === 'all';
+  const personalScope = scopeOf('employee.read_sensitive');
+  const canSeePersonal =
+    personalScope === 'all' || (personalScope === 'own' && isSelf);
+  // HR can still complete the details of someone who left, for AISHE.
+  const editPersonal =
+    scopeOf('employee.update') === 'all' && personalScope === 'all'
+      ? 'all'
+      : active && isSelf && scopeOf('employee.update')
+        ? 'own'
+        : undefined;
   const name = `${employee.firstName} ${employee.lastName}`;
 
   return (
@@ -144,7 +148,7 @@ export function EmployeeProfileDrawer({
                   {initialsOf(employee)}
                 </AvatarFallback>
               </Avatar>
-              <div className="flex flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1 break-words">
                 <SheetTitle className="text-xl">{name}</SheetTitle>
                 <SheetDescription>
                   {employee.designation.name} · {employee.department.name}
@@ -164,7 +168,7 @@ export function EmployeeProfileDrawer({
           </SheetHeader>
 
           <div className="flex flex-col gap-5 px-4 pb-6">
-            {(canEditAll || canArchive || canEditPhone) && (
+            {(canEditAll || canArchive || canEditPhone || canRecordExit) && (
               <div className="flex flex-wrap gap-2">
                 {canEditAll && (
                   <Button onClick={onEdit}>
@@ -182,6 +186,15 @@ export function EmployeeProfileDrawer({
                   >
                     <Phone />
                     Update phone
+                  </Button>
+                )}
+                {canRecordExit && (
+                  <Button
+                    variant="outline"
+                    onClick={() => setIsRecordingExit(true)}
+                  >
+                    <DoorOpen />
+                    Record exit
                   </Button>
                 )}
                 {canArchive && (
@@ -263,11 +276,22 @@ export function EmployeeProfileDrawer({
               <Detail label="Employment type">
                 {EMPLOYMENT_TYPES[employee.employmentType]}
               </Detail>
-              <Detail label="Joined">
-                {dateFormat.format(
-                  new Date(`${employee.joiningDate}T00:00:00Z`),
-                )}
-              </Detail>
+              <Detail label="Joined">{showDate(employee.joiningDate)}</Detail>
+              {employee.probationEndDate && (
+                <Detail label="Probation ends">
+                  {showDate(employee.probationEndDate)}
+                </Detail>
+              )}
+              {employee.contractEndDate && (
+                <Detail label="Contract ends">
+                  {showDate(employee.contractEndDate)}
+                </Detail>
+              )}
+              {employee.retirementDate && (
+                <Detail label="Retires on">
+                  {showDate(employee.retirementDate)}
+                </Detail>
+              )}
             </Section>
             <Section title="Contact">
               <Detail label="College email">
@@ -291,6 +315,25 @@ export function EmployeeProfileDrawer({
                   : `${employee.experienceYears} ${employee.experienceYears === 1 ? 'year' : 'years'}`}
               </Detail>
             </Section>
+            <div className="border-t pt-4">
+              <TrainingRecords
+                key={`training-${employee.id}`}
+                employeeId={employee.id}
+              />
+            </div>
+            {canSeePersonal && (
+              <PersonalDetailsSection
+                key={`personal-${employee.id}`}
+                employee={employee}
+                isSelf={isSelf}
+                edit={editPersonal}
+              />
+            )}
+            <ServiceHistorySection
+              key={`history-${employee.id}`}
+              employee={employee}
+              canEdit={scopeOf('employee.update') === 'all'}
+            />
             {scopeOf('user.manage') && (
               <LoginSection
                 key={employee.id}
@@ -304,14 +347,22 @@ export function EmployeeProfileDrawer({
         </SheetContent>
       </Sheet>
 
+      {isRecordingExit && (
+        <ExitFormDialog
+          form={{ mode: 'record', employee: { id: employee.id, name } }}
+          onClose={() => setIsRecordingExit(false)}
+          onSaved={(id) => void navigate(`/exits?exit=${id}`)}
+        />
+      )}
+
       <Dialog open={confirmArchive} onOpenChange={setConfirmArchive}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Archive {name}?</DialogTitle>
             <DialogDescription>
-              They leave the active directory, their CampusHR login is disabled,
-              and any HOD post they hold is cleared. The record and its history
-              are kept.
+              Use this only for a record added by mistake. For someone leaving,
+              record an exit. Archiving disables their CampusHR login and clears
+              any HOD post they hold. The record and its history are kept.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

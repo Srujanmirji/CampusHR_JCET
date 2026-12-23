@@ -5,6 +5,8 @@ import type { AuthService } from '../auth/auth.service.js';
 import { createEmployeeBulkImportHandler } from './employee-bulk-import.js';
 import { createEmployeeController } from './employee.controller.js';
 import type { EmployeeService } from './employee.service.js';
+import { createPersonalImportHandler } from './personal-details-import.js';
+import { createPersonalDetailsRouter } from './personal-details.routes.js';
 
 export function createEmployeeRouter(
   auth: AuthService,
@@ -26,6 +28,12 @@ export function createEmployeeRouter(
       ...requirePermission(auth, 'employee.create'),
       createEmployeeBulkImportHandler(prisma),
     );
+    router.post(
+      '/personal-import',
+      ...requirePermission(auth, 'employee.read_sensitive'),
+      createPersonalImportHandler(auth, prisma),
+    );
+    router.use('/:id/personal', createPersonalDetailsRouter(auth, prisma));
   }
 
   return router
@@ -40,5 +48,20 @@ export function createEmployeeRouter(
       '/:id',
       ...requirePermission(auth, 'employee.archive'),
       controller.archive,
+    )
+    .get(
+      '/:id/service-history',
+      ...requirePermission(auth, 'employee.read'),
+      controller.history,
+    )
+    .post(
+      '/:id/service-history',
+      ...requirePermission(auth, 'employee.update'),
+      controller.addHistory,
+    )
+    .delete(
+      '/:id/service-history/:eventId',
+      ...requirePermission(auth, 'employee.update'),
+      controller.removeHistory,
     );
 }

@@ -145,19 +145,28 @@ export const queryLeavePolicySchema = z.object({
 });
 export type QueryLeavePolicyInput = z.infer<typeof queryLeavePolicySchema>;
 
-export const createLeaveBalanceAdjustmentSchema = z.object({
-  employeeId: z.string().uuid(),
-  leaveCode: z
-    .string()
-    .trim()
-    .min(1)
-    .max(20)
-    .transform((s) => s.toUpperCase()),
-  policyYear: z.string().trim().min(4).max(20),
-  adjustmentType: LeaveAdjustmentTypeEnum,
-  days: z.number().positive('Days must be greater than 0'),
-  reason: z.string().trim().min(3).max(500),
-});
+export const createLeaveBalanceAdjustmentSchema = z
+  .object({
+    employeeId: z.string().uuid(),
+    leaveCode: z
+      .string()
+      .trim()
+      .min(1)
+      .max(20)
+      .transform((s) => s.toUpperCase()),
+    policyYear: z.string().trim().min(4).max(20),
+    adjustmentType: LeaveAdjustmentTypeEnum,
+    days: z.number().positive('Days must be greater than 0'),
+    reason: z.string().trim().min(3).max(500),
+  })
+  .refine(
+    ({ leaveCode, days }) =>
+      leaveCode !== 'COMP_OFF' || Number.isInteger(days * 2),
+    {
+      path: ['days'],
+      message: 'Compensatory off is counted in half days, e.g. 0.5, 1 or 1.5',
+    },
+  );
 export type CreateLeaveBalanceAdjustmentInput = z.infer<
   typeof createLeaveBalanceAdjustmentSchema
 >;

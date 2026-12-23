@@ -4,10 +4,10 @@ import { BCRYPT_COST, type Access } from '../auth/auth.service.js';
 import type { UserRepository } from './users.repository.js';
 import type { LoginCreateInput, LoginUpdateInput } from './users.schema.js';
 
-const SUPER_ADMIN = 'Super Admin';
+export const SUPER_ADMIN = 'Super Admin';
 // product/USER_ROLES.md footnote 3: these approve HR's new hires, so HR must
 // not be able to give the role or take over such a login.
-const PROTECTED_ROLES = [SUPER_ADMIN, 'Principal', 'HOD'];
+export const PROTECTED_ROLES = [SUPER_ADMIN, 'Principal', 'HOD'];
 
 const forbidden = (message: string) => new HttpError(403, 'FORBIDDEN', message);
 const invalid = (message: string) =>
