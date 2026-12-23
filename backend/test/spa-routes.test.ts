@@ -24,6 +24,11 @@ test('SPA fallback allows registered workspace routes and rejects removed or unk
     rewrites: Array<{ source: string; destination: string }>;
   };
 
+  // Vercel rejects a bare `/?` and fails the whole deploy; it must be `(/?)`.
+  for (const { source } of vercelConfig.rewrites) {
+    assert.doesNotMatch(source, /(?<!\()\/\?/, `Invalid source: ${source}`);
+  }
+
   for (const route of [
     '/',
     '/login',
