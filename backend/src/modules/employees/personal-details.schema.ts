@@ -1,9 +1,8 @@
 import { z } from 'zod';
-import { optionalText, phoneSchema } from './employee.schema.js';
+import { optionalDate, optionalText, phoneSchema } from './employee.schema.js';
 
 const choice = <const T extends [string, ...string[]]>(values: T) =>
   z.enum(values).nullable().optional();
-const optionalDate = z.iso.date().nullable().optional();
 
 // What people may change on their own record (product/USER_ROLES.md, note 1).
 const ownFields = {

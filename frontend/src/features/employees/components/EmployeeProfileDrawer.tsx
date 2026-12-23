@@ -261,6 +261,21 @@ export function EmployeeProfileDrawer({
                 {EMPLOYMENT_TYPES[employee.employmentType]}
               </Detail>
               <Detail label="Joined">{showDate(employee.joiningDate)}</Detail>
+              {employee.probationEndDate && (
+                <Detail label="Probation ends">
+                  {showDate(employee.probationEndDate)}
+                </Detail>
+              )}
+              {employee.contractEndDate && (
+                <Detail label="Contract ends">
+                  {showDate(employee.contractEndDate)}
+                </Detail>
+              )}
+              {employee.retirementDate && (
+                <Detail label="Retires on">
+                  {showDate(employee.retirementDate)}
+                </Detail>
+              )}
             </Section>
             <Section title="Contact">
               <Detail label="College email">

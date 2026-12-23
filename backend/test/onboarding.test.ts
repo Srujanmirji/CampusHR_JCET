@@ -21,23 +21,29 @@ const principalAccess: Access = {
   departmentId: null,
 };
 
+interface MemoryEmployee {
+  id: string;
+  employeeCode: string;
+  email: string;
+  probationEndDate?: Date;
+}
+
 function createMemoryOnboardingRepository(): {
   repo: OnboardingRepository;
   candidates: OnboardingCandidateRecord[];
-  employees: Array<{ id: string; employeeCode: string; email: string }>;
+  employees: MemoryEmployee[];
   users: Array<{ id: string; email: string; roleId: number }>;
   notifications: Array<{ employeeId: string; note: NewNotification }>;
   notifier: Notifier;
 } {
   const candidates: OnboardingCandidateRecord[] = [];
-  const employees: Array<{ id: string; employeeCode: string; email: string }> =
-    [
-      {
-        id: randomUUID(),
-        employeeCode: 'JCET-CSE-001',
-        email: 'existing@jcet.ac.in',
-      },
-    ];
+  const employees: MemoryEmployee[] = [
+    {
+      id: randomUUID(),
+      employeeCode: 'JCET-CSE-001',
+      email: 'existing@jcet.ac.in',
+    },
+  ];
   const users: Array<{ id: string; email: string; roleId: number }> = [];
   const notifications: Array<{ employeeId: string; note: NewNotification }> =
     [];
@@ -239,6 +245,7 @@ function createMemoryOnboardingRepository(): {
         id: empId,
         employeeCode: employeeInput.employeeCode,
         email: employeeInput.email,
+        probationEndDate: employeeInput.probationEndDate as Date | undefined,
       };
       employees.push(newEmp);
 
@@ -483,4 +490,65 @@ test('completing onboarding generates next employee code and creates Employee an
   assert.equal(notifications.length, 1);
   assert.equal(notifications[0]!.note.kind, 'onboarding_welcome');
   assert(notifications[0]!.note.body.includes('JCET-CSE-002'));
+});
+
+test('completing onboarding dates the end of probation for probationary staff only', async () => {
+  const { repo, employees, notifier } = createMemoryOnboardingRepository();
+  const service = createOnboardingService(repo, notifier);
+  const hrAccess: Access = {
+    scope: 'all',
+    userId: randomUUID(),
+    employeeId: randomUUID(),
+    departmentId: null,
+  };
+
+  const probationEnd = async (
+    employmentType: 'PERMANENT' | 'CONTRACT' | 'PROBATIONARY',
+    joiningDate: string,
+    probationMonths: number,
+  ) => {
+    const candidate = await service.create(hrAccess, {
+      firstName: 'Pavan',
+      lastName: 'Naik',
+      email: `${randomUUID()}@gmail.com`,
+      phone: '9888877776',
+      departmentId: 1,
+      designationId: 1,
+      employmentType,
+      qualification: 'M.Tech',
+      expectedJoiningDate: '2026-11-25',
+      probationMonths,
+    });
+    await service.decide(principalAccess, candidate.id, {
+      decision: 'APPROVED',
+      updatedAt: candidate.updatedAt.toISOString(),
+    });
+    await service.complete(hrAccess, candidate.id, {
+      createLoginAccount: false,
+      joiningDate,
+    });
+    return employees.at(-1)!.probationEndDate?.toISOString().slice(0, 10);
+  };
+
+  // From the day they joined, not the day they were expected.
+  assert.equal(
+    await probationEnd('PROBATIONARY', '2026-12-01', 12),
+    '2027-12-01',
+  );
+  assert.equal(
+    await probationEnd('PROBATIONARY', '2026-08-31', 6),
+    '2027-02-28',
+  );
+  assert.equal(
+    await probationEnd('PROBATIONARY', '2027-08-31', 6),
+    '2028-02-29',
+  );
+  assert.equal(
+    await probationEnd('PROBATIONARY', '2028-02-29', 12),
+    '2029-02-28',
+  );
+  assert.equal(await probationEnd('PERMANENT', '2026-12-01', 12), undefined);
+  assert.equal(await probationEnd('CONTRACT', '2026-12-01', 12), undefined);
+
+  await assert.rejects(probationEnd('PROBATIONARY', '2026-12-01', 1200));
 });

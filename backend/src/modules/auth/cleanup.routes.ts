@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Router } from 'express';
 import type { PrismaClient } from '../../generated/prisma/client.js';
+import { sendStaffReminders } from '../employees/staff-reminders.js';
 import {
   copyPoliciesToYear,
   targetPolicyYear,
@@ -66,11 +67,19 @@ export function createCronCleanupRouter(
       }),
     ]);
 
-    // Last, so a failure here (logged, 500) never stops the purge.
-    const policiesCreated = await copyPoliciesToYear(
-      prisma,
-      targetPolicyYear(new Date(now)),
-    );
+    // Last, so a failure here (logged, 500) never stops the purge, and neither
+    // of these two stops the other.
+    const [policies, reminders] = await Promise.allSettled([
+      copyPoliciesToYear(prisma, targetPolicyYear(new Date(now))),
+      sendStaffReminders(prisma, new Date(now)),
+    ]);
+    if (policies.status === 'rejected') {
+      if (reminders.status === 'rejected') {
+        console.error('Staff reminders failed.', reminders.reason);
+      }
+      throw policies.reason;
+    }
+    if (reminders.status === 'rejected') throw reminders.reason;
 
     res.json({
       status: 'ok',
@@ -79,7 +88,8 @@ export function createCronCleanupRouter(
         passwordResetChallenges: challenges.count,
         passwordResetThrottles: throttles.count,
       },
-      policiesCreated,
+      policiesCreated: policies.value,
+      remindersSent: reminders.value,
     });
   });
 }

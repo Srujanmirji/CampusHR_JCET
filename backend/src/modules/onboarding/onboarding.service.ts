@@ -64,6 +64,14 @@ export function formatAppointmentLetter(candidate: OnboardingCandidateRecord) {
   };
 }
 
+/** The same day `months` later, or that month's last day if it is shorter. */
+function addMonths(date: Date, months: number) {
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth() + months;
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(date.getUTCDate(), lastDay)));
+}
+
 /** Who is hired and for what: changing any of these needs a fresh approval. */
 const APPROVED_DETAILS = [
   'firstName',
@@ -587,6 +595,10 @@ export function createOnboardingService(
         designation: { connect: { id: candidate.designationId } },
         employmentType: candidate.employmentType,
         joiningDate,
+        // Others keep the letter's default months, so it means nothing for them.
+        ...(candidate.employmentType === 'PROBATIONARY' && {
+          probationEndDate: addMonths(joiningDate, candidate.probationMonths),
+        }),
         qualification: candidate.qualification,
         specialization: candidate.specialization,
         experienceYears: candidate.experienceYears,

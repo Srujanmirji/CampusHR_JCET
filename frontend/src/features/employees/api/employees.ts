@@ -24,6 +24,10 @@ const employeeSchema = z.object({
   phone: z.string().nullable(),
   employmentType: z.enum(['PERMANENT', 'CONTRACT', 'PROBATIONARY', 'VISITING']),
   joiningDate: z.string(),
+  // Left out for people who may not see them, such as an HOD.
+  probationEndDate: z.string().nullable().optional(),
+  contractEndDate: z.string().nullable().optional(),
+  retirementDate: z.string().nullable().optional(),
   status: z.enum(['ACTIVE', 'ARCHIVED']),
   qualification: z.string().nullable(),
   specialization: z.string().nullable(),
@@ -73,6 +77,9 @@ export interface EmployeeInput {
   designationId: number;
   employmentType: EmploymentType;
   joiningDate: string;
+  probationEndDate?: string | null;
+  contractEndDate?: string | null;
+  retirementDate?: string | null;
   qualification: string | null;
   specialization: string | null;
   experienceYears: number | null;

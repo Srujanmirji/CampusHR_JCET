@@ -9,6 +9,8 @@ import {
 } from './employee.repository.js';
 import {
   ownUpdateSchema,
+  staffDatesError,
+  toStaffDateColumns,
   type EmployeeCreateInput,
   type EmployeeListQuery,
   type EmployeeUpdateInput,
@@ -51,11 +53,32 @@ export function nextEmployeeCode(departmentCode: string, existing: string[]) {
   return `${prefix}${String(highest + 1).padStart(3, '0')}`;
 }
 
-export function toEmployeeDto(employee: EmployeeRecord) {
+const toDay = (date?: Date | null) => date?.toISOString().slice(0, 10) ?? null;
+
+const staffDatesOf = (employee: EmployeeRecord) => ({
+  probationEndDate: toDay(employee.probationEndDate),
+  contractEndDate: toDay(employee.contractEndDate),
+  retirementDate: toDay(employee.retirementDate),
+});
+
+/** Only all-scope readers and the person see the dates HR is reminded about. */
+export function toEmployeeDto(
+  access: Pick<Access, 'scope' | 'employeeId'>,
+  employee: EmployeeRecord,
+) {
   const { headOf, joiningDate, ...rest } = employee;
+  const seesDates = access.scope === 'all' || access.employeeId === employee.id;
   return {
     ...rest,
     joiningDate: joiningDate.toISOString().slice(0, 10),
+    // Undefined is left out of the reply; null means there is no date.
+    ...(seesDates
+      ? staffDatesOf(employee)
+      : {
+          probationEndDate: undefined,
+          contractEndDate: undefined,
+          retirementDate: undefined,
+        }),
     isHod: headOf !== null,
   };
 }
@@ -133,6 +156,11 @@ export function createEmployeeService(repo: EmployeeRepository) {
     }
   }
 
+  function assertStaffDates(...args: Parameters<typeof staffDatesError>) {
+    const problem = staffDatesError(...args);
+    if (problem) throw new HttpError(400, 'VALIDATION_ERROR', problem);
+  }
+
   return {
     async list(access: Access, query: EmployeeListQuery) {
       const scope = employeeScope(access);
@@ -171,13 +199,13 @@ export function createEmployeeService(repo: EmployeeRepository) {
         take: query.pageSize,
       });
       return {
-        data: rows.map(toEmployeeDto),
+        data: rows.map((row) => toEmployeeDto(access, row)),
         meta: { ...page, total, teaching, nonTeaching: total - teaching },
       };
     },
 
     async get(access: Access, id: string) {
-      return toEmployeeDto(await findVisible(access, id));
+      return toEmployeeDto(access, await findVisible(access, id));
     },
 
     async nextCode(departmentId: number) {
@@ -192,12 +220,17 @@ export function createEmployeeService(repo: EmployeeRepository) {
     },
 
     async create(access: Access, input: EmployeeCreateInput, ip?: string) {
+      assertStaffDates(input.joiningDate, input);
       await assertReferences(input);
       const created = await repo.create(
-        { ...input, joiningDate: toDate(input.joiningDate) },
+        {
+          ...input,
+          ...toStaffDateColumns(input),
+          joiningDate: toDate(input.joiningDate),
+        },
         { actorUserId: access.userId, action: 'employee.create', ip },
       );
-      return toEmployeeDto(created);
+      return toEmployeeDto(access, created);
     },
 
     async update(
@@ -232,11 +265,16 @@ export function createEmployeeService(repo: EmployeeRepository) {
       if (updatedAt && Date.parse(updatedAt) !== before.updatedAt.getTime()) {
         throw recordChanged();
       }
+      assertStaffDates(joiningDate ?? toDay(before.joiningDate)!, {
+        ...staffDatesOf(before),
+        ...input,
+      });
       await assertReferences(input, id);
       const updated = await repo.update(
         before,
         {
           ...rest,
+          ...toStaffDateColumns(input),
           ...(joiningDate ? { joiningDate: toDate(joiningDate) } : {}),
         },
         { actorUserId: access.userId, action: 'employee.update', ip },
@@ -246,7 +284,7 @@ export function createEmployeeService(repo: EmployeeRepository) {
           correction,
         },
       );
-      return toEmployeeDto(updated);
+      return toEmployeeDto(access, updated);
     },
 
     async archive(access: Access, id: string, ip?: string) {
@@ -270,13 +308,13 @@ export function createEmployeeService(repo: EmployeeRepository) {
           `Only a Super Admin can archive someone with a ${role} login.`,
         );
       }
-      if (before.status === 'ARCHIVED') return toEmployeeDto(before);
+      if (before.status === 'ARCHIVED') return toEmployeeDto(access, before);
       const archived = await repo.archive(before, {
         actorUserId: access.userId,
         action: 'employee.archive',
         ip,
       });
-      return toEmployeeDto(archived);
+      return toEmployeeDto(access, archived);
     },
 
     async history(access: Access, id: string) {

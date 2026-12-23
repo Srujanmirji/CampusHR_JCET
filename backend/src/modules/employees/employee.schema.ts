@@ -23,6 +23,8 @@ export const phoneSchema = z
   .nullable()
   .optional();
 
+export const optionalDate = z.iso.date().nullable().optional();
+
 const biometricPinSchema = z
   .string()
   .trim()
@@ -33,6 +35,38 @@ const biometricPinSchema = z
   .or(z.literal('').transform(() => null))
   .nullable()
   .optional();
+
+// The dates HR is reminded about (staff-reminders.ts).
+export const staffDatesShape = {
+  probationEndDate: optionalDate,
+  contractEndDate: optionalDate,
+  retirementDate: optionalDate,
+};
+type StaffDates = z.infer<z.ZodObject<typeof staffDatesShape>>;
+
+/** What is wrong with the dates, or undefined if nothing is. */
+export function staffDatesError(
+  joiningDate: string,
+  { probationEndDate, contractEndDate, retirementDate }: StaffDates,
+) {
+  const early = Object.entries({
+    'probation end date': probationEndDate,
+    'contract end date': contractEndDate,
+    'retirement date': retirementDate,
+  }).find(([, date]) => date && date < joiningDate);
+  return early && `The ${early[0]} can’t be before the joining date.`;
+}
+
+/** The dates that were sent, as stored; null clears one. */
+export const toStaffDateColumns = (dates: StaffDates) =>
+  Object.fromEntries(
+    (Object.keys(staffDatesShape) as Array<keyof StaffDates>)
+      .filter((key) => dates[key] !== undefined)
+      .map((key) => [
+        key,
+        dates[key] ? new Date(`${dates[key]}T00:00:00Z`) : null,
+      ]),
+  ) as Partial<Record<keyof StaffDates, Date | null>>;
 
 export const employeeCreateSchema = z.object({
   employeeCode: employeeCodeSchema,
@@ -48,6 +82,7 @@ export const employeeCreateSchema = z.object({
   designationId: z.number().int().positive(),
   employmentType: z.enum(['PERMANENT', 'CONTRACT', 'PROBATIONARY', 'VISITING']),
   joiningDate: z.iso.date(),
+  ...staffDatesShape,
   qualification: optionalText(200),
   specialization: optionalText(200),
   experienceYears: z.number().int().min(0).max(60).nullable().optional(),

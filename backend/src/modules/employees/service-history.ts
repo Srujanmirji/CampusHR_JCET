@@ -45,7 +45,8 @@ const dateFormat = new Intl.DateTimeFormat('en-IN', {
   year: 'numeric',
   timeZone: 'UTC',
 });
-const show = (date: Date) => dateFormat.format(date);
+/** A date for a sentence, e.g. 1 Aug 2026. */
+export const show = (date: Date) => dateFormat.format(date);
 
 const invalid = (message: string) =>
   new HttpError(400, 'VALIDATION_ERROR', message);

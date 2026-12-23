@@ -34,7 +34,7 @@ import {
 } from './PostSelects';
 
 const optional = z.string().trim().max(200);
-const formSchema = z.object({
+const formFields = z.object({
   firstName: z.string().trim().min(1, 'Enter the first name.').max(80),
   lastName: z.string().trim().min(1, 'Enter the last name.').max(80),
   email: z.email('Enter a valid email address.'),
@@ -65,6 +65,9 @@ const formSchema = z.object({
     },
   ),
   joiningDate: z.iso.date('Enter the joining date.'),
+  probationEndDate: z.string(),
+  contractEndDate: z.string(),
+  retirementDate: z.string(),
   qualification: optional,
   specialization: optional,
   experienceYears: z.string().regex(/^(\d{1,2})?$/, 'Enter whole years, 0–60.'),
@@ -72,6 +75,37 @@ const formSchema = z.object({
   postChange: z.enum(['', 'posting', 'correction']),
   effectiveDate: z.string(),
   orderRef: z.string().trim().max(100),
+});
+
+/** HR Admins are reminded about these. */
+const STAFF_DATES = [
+  {
+    name: 'probationEndDate',
+    label: 'Probation ends (optional)',
+    hint: 'Reminder 30 days before.',
+  },
+  {
+    name: 'contractEndDate',
+    label: 'Contract ends (optional)',
+    hint: 'Reminder 60 days before.',
+  },
+  {
+    name: 'retirementDate',
+    label: 'Retires on (optional)',
+    hint: 'Reminder 180 days before.',
+  },
+] as const;
+
+const formSchema = formFields.superRefine((values, context) => {
+  for (const { name } of STAFF_DATES) {
+    if (values[name] && values[name] < values.joiningDate) {
+      context.addIssue({
+        code: 'custom',
+        path: [name],
+        message: 'This can’t be before the joining date.',
+      });
+    }
+  }
 });
 type FormValues = z.infer<typeof formSchema>;
 
@@ -89,6 +123,9 @@ function toValues(employee?: Employee): FormValues {
     designationId: employee ? String(employee.designation.id) : '',
     employmentType: employee?.employmentType ?? ('' as 'PERMANENT'),
     joiningDate: employee?.joiningDate ?? '',
+    probationEndDate: employee?.probationEndDate ?? '',
+    contractEndDate: employee?.contractEndDate ?? '',
+    retirementDate: employee?.retirementDate ?? '',
     qualification: employee?.qualification ?? '',
     specialization: employee?.specialization ?? '',
     experienceYears:
@@ -186,6 +223,9 @@ export function EmployeeFormSheet({
         designationId: Number(values.designationId),
         employmentType: values.employmentType,
         joiningDate: values.joiningDate,
+        probationEndDate: blank(values.probationEndDate),
+        contractEndDate: blank(values.contractEndDate),
+        retirementDate: blank(values.retirementDate),
         qualification: blank(values.qualification),
         specialization: blank(values.specialization),
         experienceYears:
@@ -479,6 +519,37 @@ export function EmployeeFormSheet({
                 {fieldError('experienceYears')}
               </Field>
             </div>
+            <FieldSet className="rounded-lg border p-4">
+              <FieldLegend variant="label" className="px-1">
+                Dates HR is reminded about
+              </FieldLegend>
+              <FieldDescription>
+                Every HR Admin gets one notice in CampusHR. Clear a date that no
+                longer applies.
+              </FieldDescription>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {STAFF_DATES.map(({ name, label, hint }) => (
+                  <Field key={name} data-invalid={Boolean(errors[name])}>
+                    <FieldLabel htmlFor={name}>{label}</FieldLabel>
+                    <Input
+                      id={name}
+                      type="date"
+                      aria-invalid={Boolean(errors[name])}
+                      aria-describedby={
+                        errors[name]
+                          ? `${name}-hint ${name}-error`
+                          : `${name}-hint`
+                      }
+                      {...register(name)}
+                    />
+                    <FieldDescription id={`${name}-hint`}>
+                      {hint}
+                    </FieldDescription>
+                    {fieldError(name)}
+                  </Field>
+                ))}
+              </div>
+            </FieldSet>
             <Field data-invalid={Boolean(errors.qualification)}>
               <FieldLabel htmlFor="qualification">
                 Highest qualification (optional)
