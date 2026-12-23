@@ -132,7 +132,8 @@ export function createSettingsRouter(auth: AuthService, prisma: PrismaClient) {
 
       for (const d of designations) {
         const nextMax = targetCaps[d.name.toLowerCase()];
-        if (nextMax === undefined) continue;
+        // Untouched caps keep whatever band the Workload page set.
+        if (nextMax === undefined || nextMax === d.workload?.maxHours) continue;
         const nextMin = Math.min(
           d.workload?.minHours ?? Math.max(4, nextMax - 4),
           nextMax,

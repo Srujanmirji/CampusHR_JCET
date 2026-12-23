@@ -90,6 +90,7 @@ export interface OnDutyRepository {
     departmentId: number;
     firstName: string;
     lastName: string;
+    designation: { category: 'TEACHING' | 'NON_TEACHING' };
   } | null>;
   /** Whether an active HOD other than this employee can recommend their request. */
   hasHodReviewer(
@@ -229,6 +230,7 @@ export function createOnDutyRepository(prisma: PrismaClient): OnDutyRepository {
           departmentId: true,
           firstName: true,
           lastName: true,
+          designation: { select: { category: true } },
         },
       });
     },

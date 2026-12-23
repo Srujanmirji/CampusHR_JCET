@@ -223,6 +223,7 @@ function createMemoryOnDutyRepository(
             departmentId: emp.departmentId,
             firstName: emp.firstName,
             lastName: emp.lastName,
+            designation: { category: 'TEACHING' as const },
           }
         : null;
     },

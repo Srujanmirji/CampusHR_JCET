@@ -86,6 +86,12 @@ export default function SettingsPage() {
       />
 
       <form onSubmit={handleSaveSettings} className="space-y-6">
+        {query.isError && !query.data && (
+          <p role="alert" className="text-sm text-destructive">
+            Could not load the saved settings. Reload the page before making
+            changes.
+          </p>
+        )}
         {query.data?.updatedAt && (
           <p className="text-xs text-muted-foreground">
             Last saved: {new Date(query.data.updatedAt).toLocaleString('en-IN')}
@@ -410,7 +416,7 @@ export default function SettingsPage() {
         <div className="flex justify-end gap-3 pt-2">
           <Button
             type="submit"
-            disabled={saveMutation.isPending}
+            disabled={saveMutation.isPending || !query.data}
             className="gap-2"
           >
             {saveMutation.isPending ? (

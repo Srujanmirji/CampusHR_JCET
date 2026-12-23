@@ -805,6 +805,23 @@ test('Integration: getWorkingDaysBetween and getNonWorkingDaysBetween calculatio
     '2026-11-15',
   );
   assert.equal(withSpecialSunday, 6);
+
+  // On-duty attendance credit uses these exact dates.
+  const dates = await service.getWorkingDatesBetween(
+    '2026-11-09',
+    '2026-11-15',
+  );
+  assert.deepEqual(
+    dates.map((date) => date.toISOString().slice(0, 10)),
+    [
+      '2026-11-09',
+      '2026-11-10',
+      '2026-11-12',
+      '2026-11-13',
+      '2026-11-14',
+      '2026-11-15',
+    ],
+  );
 });
 
 test('Date-Range Entry: Vacation creates days across date range', async () => {

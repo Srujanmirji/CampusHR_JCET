@@ -289,8 +289,7 @@ export function createOnDutyService(
         input.endDate,
         {
           departmentId: employee.departmentId,
-          employeeType: (employee as { designation?: { category?: string } })
-            .designation?.category,
+          employeeType: employee.designation.category,
         },
       );
       if (totalDays === 0) {

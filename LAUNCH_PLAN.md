@@ -366,7 +366,7 @@ git commit -m "chore(mobile): add production EAS build profiles for Vercel API a
 - [ ] **Step 1: Patch non-breaking npm advisories (`vite` critical dev-server RCE `GHSA-p4f5-76q4-ffq7`)**
 
 Run: `npm audit fix`
-Expected: `vite` updated to `>=8.3.7`; `npm audit --workspace @campushr/web --omit=dev` and `npm audit --workspace @campushr/api --omit=dev` report `0` runtime vulnerabilities (`0` critical across full workspace).
+Expected: `vite` updated to `>=8.3.7`; `npm audit` reports `0` critical. Remaining high advisories are explained in `deploy/PRODUCTION_RUNBOOK.md`, section 6.
 
 - [ ] **Step 2: Format all workspace files and verify `format:check`**
 

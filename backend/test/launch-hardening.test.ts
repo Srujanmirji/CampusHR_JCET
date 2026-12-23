@@ -407,7 +407,7 @@ test('settings GET overlays live workload thresholds & academic year, PATCH sync
     assert.equal(getBody.data.general.academicYear, '2026-27');
     assert.equal(getBody.data.general.currentSemester, 'Odd Semester 2026');
 
-    // PATCH /settings syncs WorkloadThreshold rows
+    // PATCH /settings syncs only the WorkloadThreshold rows that changed
     const patchRes = await fetch(`${base}/settings`, {
       method: 'PATCH',
       headers: {
@@ -420,7 +420,7 @@ test('settings GET overlays live workload thresholds & academic year, PATCH sync
           ...DEFAULT_INSTITUTION_SETTINGS.hrRules,
           workloadAssistantProf: 20,
           workloadAssociateProf: 16,
-          workloadProfessor: 14,
+          workloadProfessor: 13, // unchanged
         },
       }),
     });
@@ -428,7 +428,6 @@ test('settings GET overlays live workload thresholds & academic year, PATCH sync
     assert.deepEqual(upsertedThresholds, [
       { designationId: 1, maxHours: 20 },
       { designationId: 2, maxHours: 16 },
-      { designationId: 3, maxHours: 14 },
     ]);
 
     // Cron cleanup rejects bad auth and purges stale auth rows on valid CRON_SECRET

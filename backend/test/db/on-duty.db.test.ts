@@ -6,6 +6,8 @@ import {
   createOnDutyRepository,
   type OnDutyRepository,
 } from '../../src/modules/on-duty/on-duty.repository.js';
+import { createAcademicCalendarRepository } from '../../src/modules/academic-calendar/academic-calendar.repository.js';
+import { createAcademicCalendarService } from '../../src/modules/academic-calendar/academic-calendar.service.js';
 import { createOnDutyService } from '../../src/modules/on-duty/on-duty.service.js';
 import { startTestApp } from './helpers.js';
 
@@ -123,6 +125,48 @@ test('a failed attendance upsert rolls back approval and preceding credits', asy
       status,
     ]),
     ['2026-11-16', '2026-11-17', '2026-11-18'].map((date) => [date, 'ON_DUTY']),
+  );
+});
+
+test('a holiday for other staff counts the same at application and approval', async () => {
+  const year = await app.prisma.academicYear.create({
+    data: {
+      name: `OD-${randomUUID().slice(0, 8)}`,
+      startDate: new Date('2026-08-01'),
+      endDate: new Date('2027-07-31'),
+    },
+  });
+  await app.prisma.calendarDay.create({
+    data: {
+      date: new Date('2026-12-01'),
+      academicYearId: year.id,
+      dayType: 'PUBLIC_HOLIDAY',
+      isWorkingDay: false,
+      appliesToEmployeeType: 'NON_TEACHING',
+    },
+  });
+  const service = createOnDutyService(
+    repository,
+    undefined,
+    createAcademicCalendarService(createAcademicCalendarRepository(app.prisma)),
+  );
+  const request = await service.apply(faculty, {
+    ...application,
+    startDate: '2026-12-01',
+    endDate: '2026-12-02',
+  });
+  assert.equal(request.totalDays, 2);
+  await service.review(hod, request.id, { decision: 'RECOMMEND' });
+  await service.review(principal, request.id, { decision: 'APPROVE' });
+  assert.equal(
+    await app.prisma.attendance.count({
+      where: {
+        employeeId: request.employeeId,
+        date: { gte: request.startDate, lte: request.endDate },
+        status: 'ON_DUTY',
+      },
+    }),
+    2,
   );
 });
 
