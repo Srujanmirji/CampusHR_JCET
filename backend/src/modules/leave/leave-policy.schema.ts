@@ -20,6 +20,8 @@ export const LeaveAdjustmentTypeEnum = z.enum([
 ]);
 export type LeaveAdjustmentType = z.infer<typeof LeaveAdjustmentTypeEnum>;
 
+const EntitlementUnitEnum = z.enum(['DAYS', 'CALENDAR_DAYS']);
+
 export const createLeavePolicySchema = z.object({
   code: z
     .string()
@@ -37,7 +39,7 @@ export const createLeavePolicySchema = z.object({
   policyGroupId: z.string().uuid().nullable().optional(),
   leaveTypeId: z.number().int().positive().nullable().optional(),
   annualEntitlement: z.number().min(0).max(365).nullable().optional(),
-  entitlementUnit: z.string().default('DAYS'),
+  entitlementUnit: EntitlementUnitEnum.default('DAYS'),
   carryForwardAllowed: z.boolean().default(false),
   carryForwardLimit: z.number().min(0).max(365).nullable().optional(),
   carryForwardExpiryMonths: z.number().int().positive().nullable().optional(),
@@ -93,17 +95,18 @@ export const updateLeavePolicySchema = z.object({
   policyGroupId: z.string().uuid().nullable().optional(),
   leaveTypeId: z.number().int().positive().nullable().optional(),
   annualEntitlement: z.number().min(0).max(365).nullable().optional(),
-  entitlementUnit: z.string().optional(),
+  entitlementUnit: EntitlementUnitEnum.optional(),
   carryForwardAllowed: z.boolean().optional(),
   carryForwardLimit: z.number().min(0).max(365).nullable().optional(),
   carryForwardExpiryMonths: z.number().int().positive().nullable().optional(),
   lapseAtYearEnd: z.boolean().optional(),
   halfDayAllowed: z.boolean().optional(),
   minimumNoticeDays: z.number().int().min(0).optional(),
+  // Some built-in policies store 0, and the form sends it back unchanged.
   maximumConsecutiveDays: z
     .number()
     .int()
-    .min(1)
+    .min(0)
     .max(365)
     .nullable()
     .optional(),

@@ -59,9 +59,10 @@ const WORKLOAD_BANDS = [
 
 /**
  * Adds missing roles, permissions, default grants, departments,
- * designations, timetable periods and workload bands. Never removes or
- * overwrites anything, so changes made later in the app are kept. Used by
- * `npm run db:seed` and the database tests.
+ * designations, timetable periods, workload bands, leave types, leave
+ * policies and duty mappings. Never removes or overwrites anything, so
+ * changes made later in the app are kept. Used by `npm run db:seed` and the
+ * database tests.
  */
 export async function seedReferenceData(prisma: PrismaClient) {
   for (const name of ROLES) {
@@ -177,12 +178,7 @@ export async function seedReferenceData(prisma: PrismaClient) {
   for (const type of LEAVE_TYPES) {
     const record = await prisma.leaveType.upsert({
       where: { code: type.code },
-      update: {
-        name: type.name,
-        yearlyQuota: type.yearlyQuota,
-        allowHalfDay: type.allowHalfDay,
-        carryForwardMax: type.carryForwardMax,
-      },
+      update: {},
       create: {
         code: type.code,
         name: type.name,
@@ -198,12 +194,7 @@ export async function seedReferenceData(prisma: PrismaClient) {
   // Baseline Leave Policies for 2026 (both Teaching and Non-Teaching)
   const facultyGroup = await prisma.employeePolicyGroup.upsert({
     where: { name: 'Teaching Faculty - Standard' },
-    update: {
-      description:
-        'Standard academic workforce policy group for Teaching Faculty at JCET.',
-      employeeCategory: 'TEACHING',
-      active: true,
-    },
+    update: {},
     create: {
       name: 'Teaching Faculty - Standard',
       description:
@@ -215,12 +206,7 @@ export async function seedReferenceData(prisma: PrismaClient) {
 
   const staffGroup = await prisma.employeePolicyGroup.upsert({
     where: { name: 'Non-Teaching Staff - Operational & Support' },
-    update: {
-      description:
-        'Standard operational workforce policy group for Non-Teaching Staff at JCET.',
-      employeeCategory: 'NON_TEACHING',
-      active: true,
-    },
+    update: {},
     create: {
       name: 'Non-Teaching Staff - Operational & Support',
       description:
@@ -550,53 +536,19 @@ export async function seedReferenceData(prisma: PrismaClient) {
     },
   ];
 
-  for (const pol of defaultPolicies) {
+  // Only for a database with no policies: HR may have moved or deleted some.
+  const hasPolicies = (await prisma.leavePolicy.count()) > 0;
+  for (const pol of hasPolicies ? [] : defaultPolicies) {
     const leaveTypeId = createdLeaveTypes.get(pol.code);
-    const existingPol = await prisma.leavePolicy.findFirst({
-      where: {
-        code: pol.code,
-        policyYear: pol.policyYear,
-        employeeCategory: pol.employeeCategory,
+    await prisma.leavePolicy.create({
+      data: {
+        ...pol,
+        version: 1,
         departmentId: null,
         policyGroupId: null,
-        version: 1,
+        leaveTypeId,
       },
     });
-    if (existingPol) {
-      await prisma.leavePolicy.update({
-        where: { id: existingPol.id },
-        data: {
-          name: pol.name,
-          description: pol.description,
-          annualEntitlement: pol.annualEntitlement,
-          carryForwardAllowed: pol.carryForwardAllowed,
-          carryForwardLimit: pol.carryForwardLimit,
-          lapseAtYearEnd: pol.lapseAtYearEnd,
-          halfDayAllowed: pol.halfDayAllowed,
-          minimumNoticeDays: pol.minimumNoticeDays,
-          maximumConsecutiveDays: pol.maximumConsecutiveDays,
-          attachmentRequired: pol.attachmentRequired,
-          attendanceStatus: pol.attendanceStatus,
-          affectsTimetable: pol.affectsTimetable,
-          requiresAcademicCoverage: pol.requiresAcademicCoverage,
-          requiresOperationalCoverage: pol.requiresOperationalCoverage,
-          approvalPolicyKey: pol.approvalPolicyKey,
-          approvalStatus: pol.approvalStatus,
-          active: pol.active,
-          leaveTypeId,
-        },
-      });
-    } else {
-      await prisma.leavePolicy.create({
-        data: {
-          ...pol,
-          version: 1,
-          departmentId: null,
-          policyGroupId: null,
-          leaveTypeId,
-        },
-      });
-    }
   }
 
   // Default OOD / ODE mappings
@@ -645,12 +597,7 @@ export async function seedReferenceData(prisma: PrismaClient) {
   for (const m of dutyMappings) {
     await prisma.onDutyDutyMapping.upsert({
       where: { dutyCategory: m.dutyCategory },
-      update: {
-        targetLeaveCode: m.targetLeaveCode,
-        title: m.title,
-        description: m.description,
-        active: true,
-      },
+      update: {},
       create: m,
     });
   }

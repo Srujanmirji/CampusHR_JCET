@@ -1,3 +1,4 @@
+import { writeAudit, type AuditEntry } from '../../common/audit.js';
 import { HttpError } from '../../common/http-error.js';
 import { Prisma, type PrismaClient } from '../../generated/prisma/client.js';
 import type { StaffCategoryType } from './leave-policy.schema.js';
@@ -200,7 +201,10 @@ type LeavePolicyWrites = Pick<
   | 'createPolicy'
   | 'updatePolicy'
   | 'deletePolicy'
->;
+> & {
+  findLeaveTypeId(code: string): Promise<number | null>;
+  audit(entry: Omit<AuditEntry, 'resource'>): Promise<void>;
+};
 
 const policyInclude = {
   department: { select: { id: true, code: true, name: true } },
@@ -208,10 +212,20 @@ const policyInclude = {
   policyGroup: { select: { id: true, name: true } },
 } as const;
 
-function policyWrites(
-  prisma: Pick<Prisma.TransactionClient, 'leavePolicy'>,
-): LeavePolicyWrites {
+function policyWrites(prisma: Prisma.TransactionClient): LeavePolicyWrites {
   return {
+    async findLeaveTypeId(code) {
+      const type = await prisma.leaveType.findUnique({
+        where: { code },
+        select: { id: true },
+      });
+      return type?.id ?? null;
+    },
+
+    audit(entry) {
+      return writeAudit(prisma, { ...entry, resource: 'leave_policy' });
+    },
+
     async findPolicies(where: Prisma.LeavePolicyWhereInput) {
       return (await prisma.leavePolicy.findMany({
         where,
