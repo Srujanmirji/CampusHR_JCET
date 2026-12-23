@@ -6,6 +6,7 @@ import type { Access, AuthService } from '../auth/auth.service.js';
 import {
   publicationSchema,
   qualificationSchema,
+  trainingSchema,
 } from './academic-records.schema.js';
 import type { AcademicRecordsService } from './academic-records.service.js';
 
@@ -58,6 +59,23 @@ export function createAcademicRecordsRouter(
     })
     .delete('/:employeeId/publications/:id', ...canManage, async (req, res) => {
       await service.removePublication(
+        access(res),
+        employeeId(req),
+        parse(uuid, req.params.id),
+      );
+      res.status(204).end();
+    })
+    .post('/:employeeId/trainings', ...canManage, async (req, res) => {
+      const input = parse(trainingSchema, req.body);
+      const created = await service.addTraining(
+        access(res),
+        employeeId(req),
+        input,
+      );
+      res.status(201).json({ data: created });
+    })
+    .delete('/:employeeId/trainings/:id', ...canManage, async (req, res) => {
+      await service.removeTraining(
         access(res),
         employeeId(req),
         parse(uuid, req.params.id),
