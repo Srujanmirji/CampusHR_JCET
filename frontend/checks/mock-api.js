@@ -588,6 +588,62 @@ const initialNotifications = () => [
   },
 ];
 
+// Appraisals: the maximums and facts the server would send.
+const appraisalScoring = {
+  teaching: 25,
+  feedback: 25,
+  department: 20,
+  institute: 10,
+  confidential: 10,
+  society: 10,
+};
+export const academicYears = [
+  { id: 'y1000000-0000-4000-8000-000000000001', name: '2025-26', startDate: '2025-07-01', endDate: '2026-06-30' },
+  { id: 'y1000000-0000-4000-8000-000000000002', name: '2026-27', startDate: '2026-07-01', endDate: '2099-06-30' },
+].map((year) => ({
+  ...year,
+  startDate: `${year.startDate}T00:00:00.000Z`,
+  endDate: `${year.endDate}T00:00:00.000Z`,
+  isCurrent: false,
+  status: 'ACTIVE',
+}));
+/** An appraisal as `GET /appraisals/:id/review` returns it. */
+export const mockAppraisal = (employee, year, extra = {}) => ({
+  id: `aa000000-0000-4000-8000-${employee.id.slice(-6)}${year.id.slice(-6)}`,
+  status: 'DRAFT',
+  year: { ...year, startDate: year.startDate.slice(0, 10), endDate: year.endDate.slice(0, 10) },
+  employee: {
+    id: employee.id,
+    employeeCode: employee.employeeCode,
+    name: `${employee.firstName} ${employee.lastName}`,
+    department: employee.department,
+    designation: employee.designation.name,
+  },
+  submittedAt: null,
+  finalisedAt: null,
+  updatedAt: new Date().toISOString(),
+  reviewedByMe: false,
+  selfReport: { courses: [], department: '', institute: '', society: '' },
+  facts: {
+    upTo: '2026-06-30',
+    weeklyHours: { theoryHours: 8, labHours: 6, totalHours: 14 },
+    attendance: { PRESENT: 196, LATE: 4, ON_LEAVE: 9 },
+    publications: [
+      { title: 'Query planning for campus records', type: 'JOURNAL', venue: 'IJCA', year: 2026 },
+    ],
+    completedWork: ['Prepare the NBA course file'],
+    examDuties: 7,
+    trainings: [{ title: 'Outcome based education', organiser: 'VTU', duration: 5, durationUnit: 'DAYS' }],
+  },
+  scoring: appraisalScoring,
+  returnNote: null,
+  feedbackMark: 21,
+  hodReview: null,
+  finalReview: null,
+  ...extra,
+});
+export { employees as mockEmployees };
+
 export async function mockAuthApi(page, webOrigin) {
   const state = {
     user: undefined,
@@ -599,6 +655,7 @@ export async function mockAuthApi(page, webOrigin) {
     announcements: [],
     // Training records by employee id.
     trainings: {},
+    appraisals: [],
   };
   const cors = {
     'Access-Control-Allow-Origin': webOrigin,
@@ -730,6 +787,82 @@ export async function mockAuthApi(page, webOrigin) {
       return json(route, 200, {
         data: { qualifications: [], publications: [], trainings },
       });
+    }
+    if (path === 'academic-years') return json(route, 200, academicYears);
+    const appraisalMatch = path.match(/^appraisals(?:\/([^/]+)(?:\/(submit|review))?)?$/);
+    if (appraisalMatch) {
+      const [, id, action] = appraisalMatch;
+      const mine = (row) => row.employee.id === state.user.employeeId;
+      // Only the review route returns the reviews with the confidential part.
+      const open = (row) => ({
+        ...row,
+        hodReview: undefined,
+        feedbackMark: undefined,
+        finalReview: row.status === 'FINAL' ? row.finalReview : null,
+      });
+      const body = request.postData() ? request.postDataJSON() : {};
+      if (!id && request.method() === 'POST') {
+        const year = academicYears.find((item) => item.id === body.academicYearId);
+        const employee = employees.find((item) => item.id === state.user.employeeId);
+        const created = mockAppraisal(employee, year);
+        state.appraisals.push(created);
+        return json(route, 201, { data: open(created) });
+      }
+      if (!id) {
+        const query = new URL(request.url()).searchParams;
+        const rows = state.appraisals.filter(
+          (row) =>
+            mine(row) === (query.get('view') === 'mine') &&
+            (!query.get('status') || row.status === query.get('status')) &&
+            (!query.get('academicYearId') || row.year.id === query.get('academicYearId')),
+        );
+        return json(route, 200, {
+          data: rows.map(open),
+          meta: {
+            page: 1,
+            pageSize: 25,
+            total: rows.length,
+            notStarted: query.get('academicYearId') ? 3 : null,
+          },
+        });
+      }
+      const row = state.appraisals.find((item) => item.id === id);
+      if (!row) {
+        return json(route, 404, {
+          error: { code: 'NOT_FOUND', message: 'No such appraisal, or it is not submitted.' },
+        });
+      }
+      if (request.method() === 'GET') {
+        return json(route, 200, { data: action === 'review' ? row : open(row) });
+      }
+      if (request.method() === 'DELETE') {
+        state.appraisals = state.appraisals.filter((item) => item !== row);
+        return route.fulfill({ status: 204, headers: cors });
+      }
+      if (body.updatedAt !== row.updatedAt) {
+        return json(route, 409, {
+          error: {
+            code: 'APPRAISAL_CHANGED',
+            message: 'This appraisal was changed since you opened it. Load the latest version.',
+          },
+        });
+      }
+      row.updatedAt = new Date(Date.parse(row.updatedAt) + 1000).toISOString();
+      if (request.method() === 'PATCH') row.selfReport = body.selfReport;
+      if (action === 'submit') {
+        row.status = 'PENDING_HOD';
+        row.submittedAt = row.updatedAt;
+        row.returnNote = null;
+      }
+      if (action === 'review') {
+        row.status =
+          body.action === 'RETURN'
+            ? 'DRAFT'
+            : state.user.role === 'Principal'
+              ? 'FINAL'
+              : 'PENDING_PRINCIPAL';
+      }
+      return json(route, 200, { data: open(row) });
     }
     if (path === 'departments') return json(route, 200, { data: departments });
     if (path === 'timetable/periods') {
