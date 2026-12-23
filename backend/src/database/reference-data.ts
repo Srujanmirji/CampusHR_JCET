@@ -12,6 +12,8 @@ const DEPARTMENTS = [
   ['ADMIN', 'Administration'],
 ] as const;
 const DESIGNATIONS = [
+  // TEACHING staff can be offered substitute classes and exam duty.
+  ['Principal', 1, 'TEACHING'],
   ['Professor', 1, 'TEACHING'],
   ['Associate Professor', 2, 'TEACHING'],
   ['Assistant Professor', 3, 'TEACHING'],
@@ -23,6 +25,16 @@ const DESIGNATIONS = [
   ['Lab Instructor', 5, 'NON_TEACHING'],
   ['Technical Assistant', 5, 'NON_TEACHING'],
   ['Office Assistant', 6, 'NON_TEACHING'],
+  ['Physical Director', 3, 'NON_TEACHING'],
+  ['Site Engineer', 3, 'NON_TEACHING'],
+  ['IT Admin', 3, 'NON_TEACHING'],
+  ['Accountant', 4, 'NON_TEACHING'],
+  ['Admin', 4, 'NON_TEACHING'],
+  ['Facility Coordinator', 4, 'NON_TEACHING'],
+  ['Assistant Librarian', 4, 'NON_TEACHING'],
+  ['Junior Accountant', 5, 'NON_TEACHING'],
+  ['Attender', 6, 'NON_TEACHING'],
+  ['Driver', 6, 'NON_TEACHING'],
 ] as const;
 
 // The approved timetable grid (frontend/DESIGN.md): seven periods with a
