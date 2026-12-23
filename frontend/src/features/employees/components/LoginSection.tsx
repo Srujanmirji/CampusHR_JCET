@@ -64,6 +64,14 @@ export function LoginSection({
     queryKey: ['logins', employeeId],
     queryFn: () => getLogin(employeeId),
   });
+  // The roles this user may give are also the logins they may change.
+  const roles = useQuery({
+    queryKey: ['logins', 'roles'],
+    queryFn: listRoles,
+    enabled: Boolean(login.data) && active && !isSelf,
+  });
+  const isProtected =
+    roles.data?.every((role) => role.id !== login.data?.role.id) ?? false;
   const setStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: Login['status'] }) =>
       updateLogin(id, { status }),
@@ -154,6 +162,10 @@ export function LoginSection({
           {!active ? null : isSelf ? (
             <p className="text-xs text-muted-foreground">
               Another administrator changes your own role or status.
+            </p>
+          ) : isProtected ? (
+            <p className="text-sm text-muted-foreground">
+              Only a Super Admin can change {login.data.role.name} logins.
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">

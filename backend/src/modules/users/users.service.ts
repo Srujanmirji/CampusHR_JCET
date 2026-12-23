@@ -4,8 +4,10 @@ import { BCRYPT_COST, type Access } from '../auth/auth.service.js';
 import type { UserRepository } from './users.repository.js';
 import type { LoginCreateInput, LoginUpdateInput } from './users.schema.js';
 
-// product/USER_ROLES.md footnote 4: HR Admin cannot create or assign it.
 const SUPER_ADMIN = 'Super Admin';
+// product/USER_ROLES.md footnote 3: these approve HR's new hires, so HR must
+// not be able to give the role or take over such a login.
+const PROTECTED_ROLES = [SUPER_ADMIN, 'Principal', 'HOD'];
 
 const forbidden = (message: string) => new HttpError(403, 'FORBIDDEN', message);
 const invalid = (message: string) =>
@@ -13,15 +15,19 @@ const invalid = (message: string) =>
 const notFound = () => new HttpError(404, 'NOT_FOUND', 'Login not found.');
 
 export function createUserService(repo: UserRepository) {
+  async function canManageRole(access: Access, roleName: string) {
+    return (
+      !PROTECTED_ROLES.includes(roleName) ||
+      (await repo.roleOf(access.userId)) === SUPER_ADMIN
+    );
+  }
+
   /** The role, if the acting user may give it. */
   async function assignableRole(access: Access, roleId: number) {
     const role = await repo.findRole(roleId);
     if (!role) throw invalid('Choose a valid role.');
-    if (
-      role.name === SUPER_ADMIN &&
-      (await repo.roleOf(access.userId)) !== SUPER_ADMIN
-    ) {
-      throw forbidden('Only a Super Admin can give the Super Admin role.');
+    if (!(await canManageRole(access, role.name))) {
+      throw forbidden(`Only a Super Admin can give the ${role.name} role.`);
     }
     return role;
   }
@@ -32,7 +38,7 @@ export function createUserService(repo: UserRepository) {
       const roles = await repo.roles();
       return (await repo.roleOf(access.userId)) === SUPER_ADMIN
         ? roles
-        : roles.filter((role) => role.name !== SUPER_ADMIN);
+        : roles.filter((role) => !PROTECTED_ROLES.includes(role.name));
     },
 
     /** The employee's login, or null when they have none. */
@@ -87,11 +93,10 @@ export function createUserService(repo: UserRepository) {
           'You can’t change the role or status of your own login.',
         );
       }
-      if (
-        before.role.name === SUPER_ADMIN &&
-        (await repo.roleOf(access.userId)) !== SUPER_ADMIN
-      ) {
-        throw forbidden('Only a Super Admin can change a Super Admin login.');
+      if (!(await canManageRole(access, before.role.name))) {
+        throw forbidden(
+          `Only a Super Admin can change ${before.role.name} logins.`,
+        );
       }
       if (input.status === 'ACTIVE' && before.employeeId) {
         const employee = await repo.findEmployee(before.employeeId);

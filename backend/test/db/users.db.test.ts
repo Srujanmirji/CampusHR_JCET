@@ -79,10 +79,9 @@ describe('logins (PostgreSQL)', () => {
       403,
     );
     const hrRoles = await t.request('GET', '/users/roles', hr.token);
-    assert.ok(
-      !hrRoles.data.some(
-        (role: { name: string }) => role.name === 'Super Admin',
-      ),
+    assert.deepEqual(
+      hrRoles.data.map((role: { name: string }) => role.name).sort(),
+      ['Faculty', 'HR Admin', 'Non-Teaching Staff'],
     );
     const adminRoles = await t.request('GET', '/users/roles', admin.token);
     assert.equal(adminRoles.data.length, 6);
@@ -149,7 +148,7 @@ describe('logins (PostgreSQL)', () => {
     );
     assert.equal((await signIn('US-CSE-030', firstPassword)).status, 401);
 
-    await t.request('PATCH', `/users/${raviLogin}`, hr.token, {
+    await t.request('PATCH', `/users/${raviLogin}`, admin.token, {
       status: 'ACTIVE',
       password: 'SecondPassword456!',
       roleId: roleIds.HOD,
@@ -191,6 +190,55 @@ describe('logins (PostgreSQL)', () => {
       (await t.request('PATCH', `/users/${raviLogin}`, hr.token, {})).status,
       400,
     );
+  });
+
+  test('only a Super Admin manages HOD and Principal logins', async () => {
+    for (const [index, role] of ['HOD', 'Principal'].entries()) {
+      const id = await employee(`US-CSE-04${index}`, 'ACTIVE');
+      const input = {
+        employeeId: id,
+        roleId: roleIds[role],
+        password: firstPassword,
+      };
+      assert.equal(
+        (await t.request('POST', '/users', hr.token, input)).status,
+        403,
+        `HR cannot create a ${role} login`,
+      );
+      const created = await t.request('POST', '/users', admin.token, input);
+      assert.equal(created.status, 201);
+      const path = `/users/${created.data.id}`;
+      for (const change of [
+        { password: 'TakenOverPassword42!' },
+        { roleId: roleIds.Faculty },
+        { status: 'INACTIVE' },
+      ]) {
+        assert.equal(
+          (await t.request('PATCH', path, hr.token, change)).status,
+          403,
+          `HR cannot change a ${role} login: ${Object.keys(change)[0]}`,
+        );
+      }
+      // Leaves a Faculty login, which HR may manage but not promote.
+      await t.request('PATCH', path, admin.token, { roleId: roleIds.Faculty });
+      assert.equal(
+        (
+          await t.request('PATCH', path, hr.token, {
+            password: 'SecondPassword456!',
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (
+          await t.request('PATCH', path, hr.token, {
+            roleId: roleIds[role],
+          })
+        ).status,
+        403,
+        `HR cannot promote to ${role}`,
+      );
+    }
   });
 
   test('administrative password replacement ends existing bearer authorization', async () => {
