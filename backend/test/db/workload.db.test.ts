@@ -141,7 +141,7 @@ describe('workload (PostgreSQL)', () => {
       thresholds.data.map(
         (row: { designation: { name: string } }) => row.designation.name,
       ),
-      ['Professor', 'Associate Professor', 'Assistant Professor'],
+      ['Principal', 'Professor', 'Associate Professor', 'Assistant Professor'],
     );
 
     const path = `/workload/thresholds/${assistant}`;
