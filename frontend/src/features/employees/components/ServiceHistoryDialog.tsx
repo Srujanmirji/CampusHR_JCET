@@ -119,7 +119,13 @@ export function ServiceHistoryDialog({
           });
         case 'left':
         case 'correctLeft':
-          return addServiceHistory(employee.id, { kind: 'LEFT', ...entry });
+          return addServiceHistory(employee.id, {
+            kind: 'LEFT',
+            ...entry,
+            previous: event
+              ? { effectiveDate: event.effectiveDate, orderRef: event.orderRef }
+              : null,
+          });
         case 'correct':
           return updateEmployee(employee.id, {
             ...entry,

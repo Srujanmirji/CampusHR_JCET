@@ -639,11 +639,12 @@ describe('service history (PostgreSQL)', () => {
         ['OPENING', '2022-05-31', assistant],
         ['LEFT', '2022-05-31', assistant],
       ]);
+      // It moves forward again too, if the earlier date was the mistake.
       await succeeds(leave(id, '2022-06-30'), 201);
-      assert.deepEqual((await history(id)).at(-1), [
-        'LEFT',
-        '2022-06-30',
-        assistant,
+      assert.deepEqual(await history(id), [
+        ['PAST', '2021-01-01', assistant],
+        ['OPENING', '2022-06-30', assistant],
+        ['LEFT', '2022-06-30', assistant],
       ]);
       const audits = await t.prisma.auditLog.findMany({
         where: { resource: 'employee_service_event', resourceId: id },
@@ -684,6 +685,62 @@ describe('service history (PostgreSQL)', () => {
         ['CHANGED', '2024-01-01', professor],
         ['LEFT', '2024-05-31', professor],
       ]);
+    });
+
+    test('undoing a leaving date that was too early restores the opening row', async () => {
+      const leave = (id: string, effectiveDate: string) =>
+        add(id, { kind: 'LEFT', effectiveDate });
+      // Records began 30 days ago, while this person still worked here.
+      const { id } = await existing(day(-30));
+      await t.prisma.employeeServiceEvent.updateMany({
+        where: { employeeId: id },
+        data: { createdAt: new Date(`${day(-30)}T06:00:00Z`) },
+      });
+      await succeeds(t.request('DELETE', `/employees/${id}`, hr.token));
+      const left = (opening: string, leaving: string) => [
+        ['OPENING', opening, assistant],
+        ['LEFT', leaving, assistant],
+      ];
+      // A row on its own earlier day stays put.
+      await succeeds(leave(id, day(-2)), 201);
+      assert.deepEqual(await history(id), left(day(-30), day(-2)));
+      await succeeds(leave(id, day(-300)), 201);
+      assert.deepEqual(await history(id), left(day(-300), day(-300)));
+      await succeeds(leave(id, day(-200)), 201);
+      assert.deepEqual(await history(id), left(day(-200), day(-200)));
+      await succeeds(leave(id, day(-3)), 201);
+      assert.deepEqual(await history(id), left(day(-30), day(-3)));
+    });
+
+    test('a leaving date is not saved over one the editor did not see', async () => {
+      const { id } = await existing(undefined, { status: 'ARCHIVED' });
+      const leave = (
+        effectiveDate: string,
+        orderRef: string | null,
+        previous?: { effectiveDate: string; orderRef: string | null } | null,
+      ) => add(id, { kind: 'LEFT', effectiveDate, orderRef, previous });
+      const stale = async (reply: ReturnType<typeof leave>) => {
+        const { status, error } = await reply;
+        assert.deepEqual([status, error?.code], [409, 'RECORD_CHANGED']);
+      };
+      const first = { effectiveDate: '2023-05-31', orderRef: null };
+      const second = { effectiveDate: '2023-04-30', orderRef: 'B/1' };
+      await stale(leave('2023-05-31', null, first));
+      await succeeds(leave('2023-05-31', null, null), 201);
+      // Someone else was adding it at the same time.
+      await stale(leave('2023-01-31', null, null));
+      await succeeds(leave('2023-04-30', 'B/1', first), 201);
+      await stale(leave('2023-05-31', null, first));
+      await stale(leave('2023-05-31', null, { ...second, orderRef: null }));
+      const shown = await t.request(
+        'GET',
+        `/employees/${id}/service-history`,
+        hr.token,
+      );
+      assert.partialDeepStrictEqual(shown.data.at(-1), second);
+      await succeeds(leave('2023-05-31', null, second), 201);
+      // Callers that do not say what they saw still work.
+      await succeeds(leave('2023-05-30', null), 201);
     });
   });
 });

@@ -279,6 +279,31 @@ function earliestLeaving(
   );
 }
 
+/**
+ * Keeps the opening row on or before the leaving date. If the old leaving date
+ * had pulled it back, it follows a later one, up to the day records began.
+ */
+async function moveOpening(
+  tx: Tx,
+  employee: EmployeeRecord,
+  opening: ServiceEventRecord,
+  left: ServiceEventRecord | undefined,
+  leftOn: Date,
+) {
+  const isPulledBack =
+    left !== undefined && sameDay(opening.effectiveDate, left.effectiveDate);
+  if (!isPulledBack && leftOn >= opening.effectiveDate) return;
+  const { createdAt } = await tx.employeeServiceEvent.findUniqueOrThrow({
+    where: { id: opening.id },
+    select: { createdAt: true },
+  });
+  const began = later(campusDay(createdAt), employee.joiningDate);
+  await tx.employeeServiceEvent.update({
+    where: { id: opening.id },
+    data: { effectiveDate: leftOn < began ? leftOn : began },
+  });
+}
+
 /** Adds or corrects the leaving row and returns its date. */
 export async function recordLeaving(
   tx: Tx,
@@ -292,11 +317,8 @@ export async function recordLeaving(
   const posts = events.filter((event) => event !== left);
   const effectiveDate = later(leftOn, earliestLeaving(employee, posts));
   const latest = posts.at(-1);
-  if (latest?.kind === 'OPENING' && effectiveDate < latest.effectiveDate) {
-    await tx.employeeServiceEvent.update({
-      where: { id: latest.id },
-      data: { effectiveDate },
-    });
+  if (latest?.kind === 'OPENING') {
+    await moveOpening(tx, employee, latest, left, effectiveDate);
   }
   const data = { effectiveDate, orderRef, recordedById };
   if (left) {

@@ -94,7 +94,8 @@ OPENING marks where records began for staff who were already in CampusHR. The
 migration added it for active staff, and added OPENING and LEFT for archived staff
 whose archiving is in the audit log. Archived staff without that entry have no
 history until HR adds their leaving date. A leaving date before OPENING moves
-OPENING back to that day; it never moves any other entry.
+OPENING back to that day, and correcting it to a later date moves OPENING forward
+with it, at most to the day records began. It never moves any other entry.
 
 ### staff_reminders
 

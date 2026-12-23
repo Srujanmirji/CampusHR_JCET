@@ -128,6 +128,16 @@ export const serviceHistorySchema = z.discriminatedUnion('kind', [
       kind: z.literal('LEFT'),
       effectiveDate: z.iso.date(),
       orderRef: optionalText(100),
+      // The leaving entry the editor was looking at, null if there was none,
+      // so a stale save can be refused.
+      previous: z
+        .object({
+          effectiveDate: z.iso.date(),
+          orderRef: z.string().nullable(),
+        })
+        .strict()
+        .nullable()
+        .optional(),
     })
     .strict(),
 ]);

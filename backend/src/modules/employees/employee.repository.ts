@@ -140,6 +140,24 @@ async function readHistory(tx: Prisma.TransactionClient, employeeId: string) {
   }));
 }
 
+/** Call with the employee row locked, so the entry can't change meanwhile. */
+async function assertLeavingSeen(
+  tx: Prisma.TransactionClient,
+  employeeId: string,
+  seen: Extract<ServiceHistoryInput, { kind: 'LEFT' }>['previous'],
+) {
+  if (seen === undefined) return;
+  const left = await tx.employeeServiceEvent.findFirst({
+    where: { employeeId, kind: 'LEFT' },
+    select: { effectiveDate: true, orderRef: true },
+  });
+  const isSame =
+    left?.effectiveDate.getTime() ===
+      (seen ? campusDay(seen.effectiveDate).getTime() : undefined) &&
+    left?.orderRef === seen?.orderRef;
+  if (!isSame) throw recordChanged();
+}
+
 export function createEmployeeRepository(prisma: PrismaClient) {
   /** Changes the history of one employee, locked so edits can't overlap. */
   function changeHistory(
@@ -327,14 +345,16 @@ export function createEmployeeRepository(prisma: PrismaClient) {
           await addPastPost(tx, employee, input, audit.actorUserId);
           return { after: input };
         }
+        const { previous, ...entry } = input;
+        await assertLeavingSeen(tx, employeeId, previous);
         const corrected = await saveLeavingDate(
           tx,
           employee,
-          campusDay(input.effectiveDate),
-          input.orderRef,
+          campusDay(entry.effectiveDate),
+          entry.orderRef,
           audit.actorUserId,
         );
-        if (!corrected) return { after: input };
+        if (!corrected) return { after: entry };
         return {
           action: 'employee.service_history.correct',
           before: corrected,

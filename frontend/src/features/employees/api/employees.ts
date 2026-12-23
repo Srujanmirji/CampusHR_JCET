@@ -112,7 +112,11 @@ export type ServiceHistoryInput = {
   effectiveDate: string;
   orderRef: string | null;
 } & (
-  | { kind: 'LEFT' }
+  | {
+      kind: 'LEFT';
+      /** The leaving entry the editor saw, null if there was none. */
+      previous: Pick<ServiceEvent, 'effectiveDate' | 'orderRef'> | null;
+    }
   | ({ kind: 'PAST' } & Pick<
       EmployeeInput,
       'departmentId' | 'designationId' | 'employmentType'

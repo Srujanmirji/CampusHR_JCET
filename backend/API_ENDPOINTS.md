@@ -139,9 +139,11 @@ designation, isFromExit }`. `kind` is `PAST`, `JOINED`, `OPENING`, `CHANGED` or
   get 403) → 201 with all entries. Either an earlier post `{ kind: 'PAST',
 effectiveDate, departmentId, designationId, employmentType, orderRef? }`, or
   the leaving date of an archived person `{ kind: 'LEFT', effectiveDate,
-orderRef? }`, which adds a missing one or corrects the recorded one. 400 for a
-  date out of range; 409 `CONFLICT` if an earlier post already has that date, or
-  if a completed exit set the leaving date.
+orderRef?, previous? }`, which adds a missing one or corrects the recorded one.
+  `previous` is the leaving entry the editor saw, `{ effectiveDate, orderRef }`,
+  or null if there was none; 409 `RECORD_CHANGED` if it is different now. 400 for
+  a date out of range; 409 `CONFLICT` if an earlier post already has that date,
+  or if a completed exit set the leaving date.
 - `DELETE /employees/:id/service-history/:eventId` (same permission) → the
   remaining entries. Only `PAST` entries can be removed (409 `CONFLICT`).
 
