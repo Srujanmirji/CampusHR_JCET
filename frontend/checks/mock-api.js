@@ -14,6 +14,8 @@ export const checkUser = {
     ...scoped('all', [
       'employee.read',
       'employee.create',
+      'recruitment.read',
+      'recruitment.manage',
       'employee.update',
       'employee.archive',
       'department.read',

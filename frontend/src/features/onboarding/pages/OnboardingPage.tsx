@@ -276,6 +276,13 @@ export default function OnboardingPage() {
   const handleViewLetter = async (candidate: OnboardingCandidate) => {
     try {
       const res = await getCandidate(candidate.id);
+      if (!res.data.letter) {
+        setActionError(
+          'This hire needs a new approval before the letter opens.',
+        );
+        void loadCandidates();
+        return;
+      }
       setSelectedCandidate(res.data);
       setLetterData(res.data.letter);
       setShowLetterModal(true);
@@ -361,7 +368,12 @@ export default function OnboardingPage() {
     e.preventDefault();
     if (!selectedCandidate) return;
     try {
-      const res = await completeOnboarding(selectedCandidate.id, completeForm);
+      const res = await completeOnboarding(selectedCandidate.id, {
+        ...completeForm,
+        temporaryPassword: completeForm.createLoginAccount
+          ? completeForm.temporaryPassword
+          : undefined,
+      });
       setShowCompleteModal(false);
       setActionSuccess(
         `Onboarding complete. Employee code: ${res.data.employee.employeeCode}.${

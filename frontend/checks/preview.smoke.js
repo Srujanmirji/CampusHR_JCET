@@ -100,10 +100,9 @@ try {
         `Invisible keyboard focus: ${JSON.stringify(focused)}`,
       );
   }
-  await page.getByRole('button', { name: 'Add Employee', exact: true }).click();
-  await page.waitForURL('**/employees');
-  await page.getByRole('heading', { name: 'Add employee' }).waitFor();
-  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Add New Hire', exact: true }).click();
+  await page.waitForURL('**/onboarding');
+  await page.goto(`${base}/employees`);
   await page.getByText('JCET-CSE-001').waitFor();
   await dashboard();
   await page.getByLabel('Filter leave requests by status').click();

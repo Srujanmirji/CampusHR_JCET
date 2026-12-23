@@ -392,43 +392,47 @@ export function createOnboardingService(
       const needsApproval = hasNewDetails || isResubmission;
       const isOfferOpen = !CLOSED_STATUSES.includes(existing.status);
 
-      const updated = await repo.update(id, {
-        ...(needsApproval && {
-          approvalStatus: 'PENDING',
-          approvalNote: null,
-          decidedBy: { disconnect: true },
-          decidedAt: null,
-          // A letter for the old details no longer stands.
-          ...(isOfferOpen && {
-            status: 'OFFER_PENDING',
-            issuedBy: { disconnect: true },
-            issuedAt: null,
+      const updated = await repo.update(
+        id,
+        {
+          ...(needsApproval && {
+            approvalStatus: 'PENDING',
+            approvalNote: null,
+            decidedBy: { disconnect: true },
+            decidedAt: null,
+            // A letter for the old details no longer stands.
+            ...(isOfferOpen && {
+              status: 'OFFER_PENDING',
+              issuedBy: { disconnect: true },
+              issuedAt: null,
+            }),
           }),
-        }),
-        firstName: input.firstName,
-        lastName: input.lastName,
-        email: input.email?.toLowerCase(),
-        phone: input.phone,
-        department: input.departmentId
-          ? { connect: { id: input.departmentId } }
-          : undefined,
-        designation: input.designationId
-          ? { connect: { id: input.designationId } }
-          : undefined,
-        employmentType: input.employmentType,
-        qualification: input.qualification,
-        specialization: input.specialization,
-        experienceYears: input.experienceYears,
-        expectedJoiningDate: input.expectedJoiningDate
-          ? new Date(`${input.expectedJoiningDate}T00:00:00Z`)
-          : undefined,
-        probationMonths: input.probationMonths,
-        noticePeriodMonths: input.noticePeriodMonths,
-        documentsChecklist: mergedChecklist
-          ? (mergedChecklist as Prisma.InputJsonValue)
-          : Prisma.JsonNull,
-        notes: input.notes,
-      });
+          firstName: input.firstName,
+          lastName: input.lastName,
+          email: input.email?.toLowerCase(),
+          phone: input.phone,
+          department: input.departmentId
+            ? { connect: { id: input.departmentId } }
+            : undefined,
+          designation: input.designationId
+            ? { connect: { id: input.designationId } }
+            : undefined,
+          employmentType: input.employmentType,
+          qualification: input.qualification,
+          specialization: input.specialization,
+          experienceYears: input.experienceYears,
+          expectedJoiningDate: input.expectedJoiningDate
+            ? new Date(`${input.expectedJoiningDate}T00:00:00Z`)
+            : undefined,
+          probationMonths: input.probationMonths,
+          noticePeriodMonths: input.noticePeriodMonths,
+          documentsChecklist: mergedChecklist
+            ? (mergedChecklist as Prisma.InputJsonValue)
+            : Prisma.JsonNull,
+          notes: input.notes,
+        },
+        existing.updatedAt,
+      );
 
       if (needsApproval && isOfferOpen) await askForApproval(updated);
       return updated;
@@ -452,7 +456,7 @@ export function createOnboardingService(
         throw new HttpError(
           409,
           'CONFLICT',
-          'This hire was already decided or has changed. Check the details and try again.',
+          'This hire was already decided or has changed. Close this and open it again to see the latest details.',
         );
       }
 
@@ -483,11 +487,15 @@ export function createOnboardingService(
       assertOpen(existing);
       assertApproved(existing);
 
-      const updated = await repo.update(id, {
-        status: 'OFFER_ISSUED',
-        issuedBy: { connect: { id: access.userId } },
-        issuedAt: new Date(),
-      });
+      const updated = await repo.update(
+        id,
+        {
+          status: 'OFFER_ISSUED',
+          issuedBy: { connect: { id: access.userId } },
+          issuedAt: new Date(),
+        },
+        existing.updatedAt,
+      );
 
       return {
         ...updated,
@@ -521,12 +529,16 @@ export function createOnboardingService(
       );
       if (isForward) assertApproved(existing);
 
-      const updated = await repo.update(id, {
-        status: input.status,
-        notes: input.notes
-          ? `${existing.notes || ''}\n${input.notes}`.trim()
-          : existing.notes,
-      });
+      const updated = await repo.update(
+        id,
+        {
+          status: input.status,
+          notes: input.notes
+            ? `${existing.notes || ''}\n${input.notes}`.trim()
+            : existing.notes,
+        },
+        existing.updatedAt,
+      );
 
       return updated;
     },
@@ -609,6 +621,7 @@ export function createOnboardingService(
 
       const result = await repo.completeOnboarding({
         candidateId: id,
+        seenUpdatedAt: candidate.updatedAt,
         employeeInput,
         userInput,
       });

@@ -57,7 +57,7 @@ try {
     [
       'onboarding',
       'Add Selected Candidate',
-      'Add Selected Candidate to Pipeline',
+      'Add Selected Candidate',
       /First Name/,
     ],
     ['exam-duty', 'New Exam', 'Create New Examination Schedule', /Exam Title/],

@@ -1,6 +1,7 @@
 // Runs only through `npm run test:db` (see test/db/run.ts).
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
+import { createOnboardingRepository } from '../../src/modules/onboarding/onboarding.repository.js';
 import { startTestApp } from './helpers.js';
 
 describe('onboarding approval (PostgreSQL)', () => {
@@ -190,6 +191,44 @@ describe('onboarding approval (PostgreSQL)', () => {
       designationId: await t.designation('Professor'),
     });
     assert.equal((await decide(candidate, hod)).status, 409);
+  });
+
+  test('issuing or completing from out-of-date details is refused', async () => {
+    const candidate = await addCandidate();
+    const approved = (await decide(candidate, hod)).data;
+    await t.request('PATCH', `/onboarding/${candidate.id}`, hr.token, {
+      employmentType: 'CONTRACT',
+    });
+    // What issue and complete do when an edit lands after their approval check.
+    const repo = createOnboardingRepository(t.prisma);
+    const seenUpdatedAt = new Date(approved.updatedAt);
+    await assert.rejects(
+      repo.update(candidate.id, { status: 'OFFER_ISSUED' }, seenUpdatedAt),
+      { status: 409 },
+    );
+    const email = 'new.hire.stale@jcet.test';
+    await assert.rejects(
+      repo.completeOnboarding({
+        candidateId: candidate.id,
+        seenUpdatedAt,
+        employeeInput: {
+          employeeCode: 'OB-ME-099',
+          firstName: 'Stale',
+          lastName: 'Hire',
+          email,
+          department: { connect: { id: candidate.departmentId } },
+          designation: { connect: { id: candidate.designationId } },
+          employmentType: 'PERMANENT',
+          joiningDate: new Date('2027-01-15T00:00:00Z'),
+        },
+      }),
+      { status: 409 },
+    );
+    assert.equal(
+      await t.prisma.employee.count({ where: { email } }),
+      0,
+      'no staff record is left behind',
+    );
   });
 
   test('withdrawn hires stay out, and Onboarded cannot be set by hand', async () => {
