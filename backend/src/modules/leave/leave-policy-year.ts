@@ -9,8 +9,8 @@ export function targetPolicyYear(now: Date): number {
 
 /**
  * Copies last year's policies into a year that has none, one per code,
- * category, department and group. Same SQL as migration
- * 20261224090000_leave_policies_2027.
+ * category, department and group. A year with any policy is left alone, so one
+ * that HR deleted never comes back.
  */
 export function copyPoliciesInto(
   tx: Prisma.TransactionClient,

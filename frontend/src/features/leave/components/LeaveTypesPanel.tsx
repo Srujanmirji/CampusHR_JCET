@@ -145,7 +145,7 @@ export function LeaveTypesPanel() {
           </div>
         </div>
 
-        <div className="mt-4 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b pb-3">
+        <div className="mt-4 flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between border-b pb-3">
           <Tabs
             value={subView}
             onValueChange={(val) => setSubView(val as SubView)}
@@ -601,6 +601,16 @@ export function LeaveTypesPanel() {
           initialYear={year}
           years={years}
           copyNotice={copyNotice}
+          copiedToNextYear={
+            editingPolicy !== 'new' &&
+            editingPolicy.policyYear === THIS_YEAR &&
+            policies.some(
+              (p) =>
+                p.policyYear === NEXT_YEAR &&
+                p.code === editingPolicy.code &&
+                p.employeeCategory === editingPolicy.employeeCategory,
+            )
+          }
           onClose={() => setEditingPolicy(null)}
         />
       )}
@@ -617,12 +627,15 @@ function EditPolicyDialog({
   initialYear,
   years,
   copyNotice,
+  copiedToNextYear,
   onClose,
 }: {
   policy?: LeavePolicyDto;
   initialYear: string;
   years: string[];
   copyNotice: string | null;
+  /** Next year already has its own copy of the policy being edited. */
+  copiedToNextYear: boolean;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -698,13 +711,16 @@ function EditPolicyDialog({
         lapseAtYearEnd: !carryForwardAllowed,
         halfDayAllowed,
         minimumNoticeDays: Number(minimumNoticeDays),
-        maximumConsecutiveDays: maximumConsecutiveDays
+        maximumConsecutiveDays: maximumConsecutiveDays.trim()
           ? Number(maximumConsecutiveDays)
           : null,
         attendanceStatus,
         affectsTimetable: category === 'TEACHING' ? affectsTimetable : false,
-        requiresAcademicCoverage: category === 'TEACHING',
-        requiresOperationalCoverage: category === 'NON_TEACHING',
+        // Not on this form, so an edit leaves the saved values alone.
+        ...(!policy && {
+          requiresAcademicCoverage: category === 'TEACHING',
+          requiresOperationalCoverage: category === 'NON_TEACHING',
+        }),
         active,
         // The API takes plain dates but returns full timestamps.
         effectiveFrom: policy
@@ -730,6 +746,23 @@ function EditPolicyDialog({
     e.preventDefault();
     if (!name.trim()) {
       setProblem('Please enter a policy name');
+      return;
+    }
+    // Anything else would be saved as "no limit".
+    const isNumber = (value: string) => /^\d+(\.\d+)?$/.test(value.trim());
+    const invalid = [
+      !asPerPolicy && !isNumber(entitlement) && 'days per calendar year',
+      carryForwardAllowed &&
+        carryForwardLimit.trim() &&
+        !isNumber(carryForwardLimit) &&
+        'carry-forward limit',
+      !isNumber(minimumNoticeDays) && 'advance notice',
+      maximumConsecutiveDays.trim() &&
+        !isNumber(maximumConsecutiveDays) &&
+        'maximum consecutive days',
+    ].filter(Boolean);
+    if (invalid.length > 0) {
+      setProblem(`Enter a number for: ${invalid.join(', ')}.`);
       return;
     }
     setProblem('');
@@ -812,6 +845,16 @@ function EditPolicyDialog({
               className="rounded-lg border bg-muted/40 p-3 text-foreground"
             >
               {copyNotice}
+            </p>
+          )}
+
+          {copiedToNextYear && (
+            <p
+              role="status"
+              className="rounded-lg border bg-muted/40 p-3 text-foreground"
+            >
+              {NEXT_YEAR} already has its own copy of this policy. Make the same
+              change there if it should continue.
             </p>
           )}
 

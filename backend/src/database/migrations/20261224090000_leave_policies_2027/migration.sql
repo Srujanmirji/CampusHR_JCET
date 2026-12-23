@@ -1,6 +1,7 @@
--- Copy the 2026 leave policies to 2027, unless 2027 already has any.
--- Later years are copied by the daily cron with the same SQL
--- (backend/src/modules/leave/leave-policy-year.ts).
+-- Copy the 2026 leave policies to 2027, keeping any 2027 policy already there.
+-- Later years are copied by the daily cron
+-- (backend/src/modules/leave/leave-policy-year.ts). That runs again and again,
+-- so it skips a year that has any policy; this runs once and fills the gaps.
 INSERT INTO "leave_policies" (
   "id", "policy_year", "version", "effective_from", "effective_to",
   "leave_type_id", "updated_at",
@@ -37,7 +38,12 @@ LEFT JOIN "leave_types" t ON t."code" = p."code"
 WHERE p."policy_year" = '2026'
   AND (p."effective_to" IS NULL OR p."effective_to" >= DATE '2026-12-31')
   AND NOT EXISTS (
-    SELECT 1 FROM "leave_policies" n WHERE n."policy_year" = '2027'
+    SELECT 1 FROM "leave_policies" n
+    WHERE n."policy_year" = '2027'
+      AND n."code" = p."code"
+      AND n."employee_category" = p."employee_category"
+      AND n."department_id" IS NOT DISTINCT FROM p."department_id"
+      AND n."policy_group_id" IS NOT DISTINCT FROM p."policy_group_id"
   )
 ORDER BY
   p."code", p."employee_category", p."department_id", p."policy_group_id",

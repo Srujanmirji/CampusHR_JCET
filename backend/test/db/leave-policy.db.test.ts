@@ -305,11 +305,63 @@ for (const [name, copy] of [
         false,
       );
 
-      // HR deletes one: with any 2027 row left, it must not come back.
-      await tx.leavePolicy.delete({ where: { id: copied.id } });
       assert.equal(await copy(tx), 0);
     }));
 }
+
+test('one stray 2027 policy does not stop the migration copying the rest', () =>
+  rolledBack(async (tx) => {
+    await tx.leavePolicy.deleteMany({ where: { policyYear: '2027' } });
+    const source = await tx.leavePolicy.findFirstOrThrow({
+      where: { code: 'RH', policyYear: '2026', employeeCategory: 'TEACHING' },
+    });
+    const stray = await tx.leavePolicy.create({
+      data: {
+        ...source,
+        id: randomUUID(),
+        policyYear: '2027',
+        name: 'Added by HR',
+      },
+    });
+
+    assert.ok((await tx.$executeRawUnsafe(migrationSql)) > 0);
+
+    const rows = await tx.leavePolicy.findMany({
+      where: { policyYear: '2027', departmentId: null, policyGroupId: null },
+    });
+    assert.ok(rows.some((r) => r.code === 'CL'));
+    assert.deepEqual(
+      rows
+        .filter((r) => r.code === 'RH' && r.employeeCategory === 'TEACHING')
+        .map((r) => r.id),
+      [stray.id],
+    );
+  }));
+
+test('the daily copy never brings back a policy HR deleted', () =>
+  rolledBack(async (tx) => {
+    await tx.leavePolicy.deleteMany({ where: { policyYear: '2027' } });
+    assert.ok((await copyPoliciesInto(tx, 2027)) > 1);
+    const row = await tx.leavePolicy.findFirstOrThrow({
+      where: { policyYear: '2027' },
+    });
+    await tx.leavePolicy.delete({ where: { id: row.id } });
+    assert.equal(await copyPoliciesInto(tx, 2027), 0);
+  }));
+
+test('seeding again does not recreate a policy HR moved to a group', () =>
+  rolledBack(async (tx) => {
+    const group = await tx.employeePolicyGroup.findFirstOrThrow({
+      where: { employeeCategory: 'TEACHING' },
+    });
+    await tx.leavePolicy.updateMany({
+      where: { code: 'CL', policyYear: '2026', employeeCategory: 'TEACHING' },
+      data: { policyGroupId: group.id },
+    });
+    const count = await tx.leavePolicy.count();
+    await seedReferenceData(tx as typeof prisma);
+    assert.equal(await tx.leavePolicy.count(), count);
+  }));
 
 test('two yearly copies at once make one set of policies and one audit row', async () => {
   const type = await leaveType();
@@ -459,19 +511,18 @@ test('HR saves policies from the web form; adjustments stay in scope', async (t)
             maximumConsecutiveDays: row.maximumConsecutiveDays,
             attendanceStatus: row.attendanceStatus,
             affectsTimetable: row.affectsTimetable,
-            requiresAcademicCoverage: row.employeeCategory === 'TEACHING',
-            requiresOperationalCoverage:
-              row.employeeCategory === 'NON_TEACHING',
             active: row.active,
             effectiveFrom: row.effectiveFrom.slice(0, 10),
           },
         );
         assert.equal(saved.status, 200, `${row.name}: ${saved.error?.message}`);
-        assert.equal(
-          saved.data.maximumConsecutiveDays,
-          row.maximumConsecutiveDays,
-        );
-        assert.equal(saved.data.effectiveFrom, row.effectiveFrom);
+        // Saving without a change alters nothing but the version.
+        const plain = (dto: Record<string, unknown>) => ({
+          ...dto,
+          version: 0,
+          updatedAt: 0,
+        });
+        assert.deepEqual(plain(saved.data), plain(row));
       }
     },
   );

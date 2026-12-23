@@ -524,19 +524,10 @@ export async function seedReferenceData(prisma: PrismaClient) {
     },
   ];
 
-  for (const pol of defaultPolicies) {
+  // Only for a database with no policies: HR may have moved or deleted some.
+  const hasPolicies = (await prisma.leavePolicy.count()) > 0;
+  for (const pol of hasPolicies ? [] : defaultPolicies) {
     const leaveTypeId = createdLeaveTypes.get(pol.code);
-    // An edit in the app raises the version, so any version counts.
-    const existing = await prisma.leavePolicy.findFirst({
-      where: {
-        code: pol.code,
-        policyYear: pol.policyYear,
-        employeeCategory: pol.employeeCategory,
-        departmentId: null,
-        policyGroupId: null,
-      },
-    });
-    if (existing) continue;
     await prisma.leavePolicy.create({
       data: {
         ...pol,
