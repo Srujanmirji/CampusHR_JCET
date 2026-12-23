@@ -11,7 +11,7 @@ import {
 } from './employee.schema.js';
 import type { EmployeeService } from './employee.service.js';
 
-const idParam = (req: Request) => {
+export const idParam = (req: Request) => {
   const id = z.uuid().safeParse(req.params.id);
   if (!id.success) throw new HttpError(404, 'NOT_FOUND', 'Employee not found.');
   return id.data;

@@ -35,17 +35,10 @@ import {
 } from '../api/employees';
 import { showDate } from '../utils/dates';
 import { initialsOf } from '../utils/initials';
+import { Detail } from './Detail';
 import { LoginSection } from './LoginSection';
+import { PersonalDetailsSection } from './PersonalDetailsSection';
 import { ServiceHistorySection } from './ServiceHistorySection';
-
-function Detail({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm text-foreground">{children || '—'}</dd>
-    </div>
-  );
-}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -117,6 +110,15 @@ export function EmployeeProfileDrawer({
   const canEditPhone =
     active && !canEditAll && isSelf && scopeOf('employee.update') === 'own';
   const canArchive = active && scopeOf('employee.archive') === 'all';
+  const personalScope = scopeOf('employee.read_sensitive');
+  const canSeePersonal =
+    personalScope === 'all' || (personalScope === 'own' && isSelf);
+  const editPersonal =
+    canEditAll && personalScope === 'all'
+      ? 'all'
+      : active && isSelf && scopeOf('employee.update')
+        ? 'own'
+        : undefined;
   const name = `${employee.firstName} ${employee.lastName}`;
 
   return (
@@ -282,6 +284,14 @@ export function EmployeeProfileDrawer({
                   : `${employee.experienceYears} ${employee.experienceYears === 1 ? 'year' : 'years'}`}
               </Detail>
             </Section>
+            {canSeePersonal && (
+              <PersonalDetailsSection
+                key={`personal-${employee.id}`}
+                employee={employee}
+                isSelf={isSelf}
+                edit={editPersonal}
+              />
+            )}
             <ServiceHistorySection
               key={`history-${employee.id}`}
               employee={employee}
