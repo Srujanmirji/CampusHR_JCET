@@ -127,21 +127,22 @@ export function createPersonalDetailsRepository(prisma: PrismaClient) {
     /**
      * Saves the given fields if nobody saved since `seenUpdatedAt`. Returns
      * their names only, so nobody can read values without a recorded view.
+     * HR may still complete the details of someone who left, for AISHE.
      */
     save(
       employeeId: string,
       seenUpdatedAt: string | null,
       input: PersonalFields,
-      actor: Actor,
+      { isHr, ...actor }: Actor & { isHr: boolean },
     ) {
       return prisma.$transaction(async (tx) => {
-        // One save at a time, and none while the employee is being archived.
+        // One save at a time, and in turn with archiving.
         await tx.$queryRaw`SELECT id FROM employees WHERE id = ${employeeId}::uuid FOR UPDATE`;
         const employee = await tx.employee.findUniqueOrThrow({
           where: { id: employeeId },
           select: { status: true, joiningDate: true },
         });
-        if (employee.status === 'ARCHIVED') {
+        if (employee.status === 'ARCHIVED' && !isHr) {
           throw new HttpError(
             409,
             'ARCHIVED',

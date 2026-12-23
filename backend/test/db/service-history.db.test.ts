@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { campusDay } from '../../src/common/campus-time.js';
 import type { Prisma } from '../../src/generated/prisma/client.js';
+import { createEmployeeBulkImportHandler } from '../../src/modules/employees/employee-bulk-import.js';
 import {
   createEmployeeRepository,
   employeeSelect,
@@ -220,6 +221,62 @@ describe('service history (PostgreSQL)', () => {
         }),
         { afterJson: { createdCount: 2 } },
       );
+    });
+
+    test('a full bulk import needs three writes, all or nothing', async () => {
+      const run = async (key: string, failAudit = false) => {
+        const writes: string[] = [];
+        const counted = t.prisma.$extends({
+          query: {
+            $allModels: {
+              $allOperations({ model, operation, args, query }) {
+                if (operation.startsWith('create')) {
+                  writes.push(`${model}.${operation}`);
+                }
+                if (failAudit && model === 'AuditLog') {
+                  throw new Error('audit failed');
+                }
+                return query(args);
+              },
+            },
+          },
+        }) as unknown as typeof t.prisma;
+        const rows = Array.from({ length: 300 }, (_, index) => ({
+          employeeCode: `${key}-${index}`,
+          firstName: 'Bulk',
+          lastName: 'Test',
+          email: `${key}${index}@jcet.test`,
+          departmentCode: 'CSE',
+          designationName: 'Professor',
+          joiningDate: '2024-07-01',
+        }));
+        const reply = {
+          locals: { access: { userId: null } },
+          status: () => reply,
+          json: () => reply,
+        };
+        await createEmployeeBulkImportHandler(counted)(
+          { body: { dryRun: false, rows } } as never,
+          reply as never,
+        );
+        return writes;
+      };
+      const saved = (key: string) =>
+        t.prisma.employee.count({
+          where: {
+            email: { startsWith: key },
+            serviceEvents: { some: { kind: 'JOINED' } },
+          },
+        });
+      // One write for each row ran out of time on a slow connection.
+      assert.deepEqual(await run('shfull'), [
+        'Employee.createMany',
+        'EmployeeServiceEvent.createMany',
+        'AuditLog.create',
+      ]);
+      assert.equal(await saved('shfull'), 300);
+      await assert.rejects(run('shfail', true), { message: 'audit failed' });
+      assert.equal(await saved('shfail'), 0);
     });
 
     test('archiving adds the leaving row, never before the last event', async () => {
@@ -553,7 +610,7 @@ describe('service history (PostgreSQL)', () => {
       );
     });
 
-    test('a missing leaving date can be added once, for archived staff', async () => {
+    test('HR adds a missing leaving date and can correct it', async () => {
       const leave = (id: string, effectiveDate: string) =>
         add(id, { kind: 'LEFT', effectiveDate });
       const { id } = await existing(undefined, { status: 'ARCHIVED' });
@@ -565,11 +622,68 @@ describe('service history (PostgreSQL)', () => {
         ['OPENING', '2023-04-30', assistant],
         ['LEFT', '2023-04-30', assistant],
       ]);
-      await succeeds(leave(id, '2023-05-01'), 409);
       await succeeds(add(id, pastPost('2021-01-01')), 201);
+
+      // The opening row can move back, but not past a real entry.
+      await succeeds(leave(id, '2020-12-31'), 400);
+      await succeeds(leave(id, day(1)), 400);
+      const corrected = await add(id, {
+        kind: 'LEFT',
+        effectiveDate: '2022-05-31',
+        orderRef: 'JCET/31',
+      });
+      assert.equal(corrected.status, 201);
+      assert.equal(corrected.data.at(-1).orderRef, 'JCET/31');
+      assert.deepEqual(await history(id), [
+        ['PAST', '2021-01-01', assistant],
+        ['OPENING', '2022-05-31', assistant],
+        ['LEFT', '2022-05-31', assistant],
+      ]);
+      await succeeds(leave(id, '2022-06-30'), 201);
+      assert.deepEqual((await history(id)).at(-1), [
+        'LEFT',
+        '2022-06-30',
+        assistant,
+      ]);
+      const audits = await t.prisma.auditLog.findMany({
+        where: { resource: 'employee_service_event', resourceId: id },
+        orderBy: { createdAt: 'asc' },
+      });
+      assert.deepEqual(
+        audits.map((row) => row.action.split('.').at(-1)),
+        ['add', 'add', 'correct', 'correct'],
+      );
+      // The old date is kept in the audit log.
+      assert.match(JSON.stringify(audits[2]!.beforeJson), /2023-04-30/);
+      assert.match(JSON.stringify(audits[2]!.afterJson), /2022-05-31/);
+      await succeeds(
+        add(id, { kind: 'LEFT', effectiveDate: '2022-01-01' }, hod.token),
+        403,
+      );
 
       const active = await hire();
       await succeeds(leave(active.id, day(0)), 409);
+    });
+
+    test('a leaving date never moves a real posting', async () => {
+      const { id } = await hire();
+      await succeeds(
+        patch(id, { designationId: professor, effectiveDate: '2024-01-01' }),
+      );
+      await succeeds(t.request('DELETE', `/employees/${id}`, hr.token));
+      await succeeds(
+        add(id, { kind: 'LEFT', effectiveDate: '2023-12-31' }),
+        400,
+      );
+      await succeeds(
+        add(id, { kind: 'LEFT', effectiveDate: '2024-05-31' }),
+        201,
+      );
+      assert.deepEqual(await history(id), [
+        ['JOINED', '2020-06-01', assistant],
+        ['CHANGED', '2024-01-01', professor],
+        ['LEFT', '2024-05-31', professor],
+      ]);
     });
   });
 });

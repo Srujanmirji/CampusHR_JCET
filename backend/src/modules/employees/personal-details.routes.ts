@@ -59,10 +59,8 @@ export function createPersonalDetailsRouter(
           'There is nothing to change.',
         );
       }
-      if (
-        (access.scope !== 'all' || editing.scope !== 'all') &&
-        !names.every(isOwnField)
-      ) {
+      const isHr = access.scope === 'all' && editing.scope === 'all';
+      if (!isHr && !names.every(isOwnField)) {
         throw new HttpError(
           403,
           'FORBIDDEN',
@@ -73,6 +71,7 @@ export function createPersonalDetailsRouter(
         data: await repo.save(id, updatedAt, fields, {
           actorUserId: access.userId,
           ip: req.ip,
+          isHr,
         }),
       });
     });

@@ -264,7 +264,22 @@ export async function recordEmployeeChange(
   };
 }
 
-/** Adds the leaving row and returns its date. */
+/**
+ * The first day the employee can have left, given their other entries. The
+ * opening row only marks when records began, so it doesn't count.
+ */
+function earliestLeaving(
+  employee: EmployeeRecord,
+  posts: ServiceEventRecord[],
+) {
+  const last = posts.at(posts.at(-1)?.kind === 'OPENING' ? -2 : -1);
+  return later(
+    employee.joiningDate,
+    last?.effectiveDate ?? employee.joiningDate,
+  );
+}
+
+/** Adds or corrects the leaving row and returns its date. */
 export async function recordLeaving(
   tx: Tx,
   employee: EmployeeRecord,
@@ -273,22 +288,46 @@ export async function recordLeaving(
   orderRef?: string | null,
 ) {
   const events = await ensureHistory(tx, employee, leftOn);
-  const effectiveDate = later(leftOn, events.at(-1)!.effectiveDate);
-  await tx.employeeServiceEvent.create({
-    data: {
-      employeeId: employee.id,
-      kind: 'LEFT',
-      effectiveDate,
-      ...positionOf(employee),
-      orderRef,
-      recordedById,
-    },
-  });
+  const left = events.find((event) => event.kind === 'LEFT');
+  const posts = events.filter((event) => event !== left);
+  const effectiveDate = later(leftOn, earliestLeaving(employee, posts));
+  const latest = posts.at(-1);
+  if (latest?.kind === 'OPENING' && effectiveDate < latest.effectiveDate) {
+    await tx.employeeServiceEvent.update({
+      where: { id: latest.id },
+      data: { effectiveDate },
+    });
+  }
+  const data = { effectiveDate, orderRef, recordedById };
+  if (left) {
+    await tx.employeeServiceEvent.update({ where: { id: left.id }, data });
+  } else {
+    await tx.employeeServiceEvent.create({
+      data: {
+        ...data,
+        employeeId: employee.id,
+        kind: 'LEFT',
+        ...positionOf(employee),
+      },
+    });
+  }
   return effectiveDate;
 }
 
-/** The leaving date of someone archived before history was kept. */
-export async function addMissingLeavingDate(
+/** Whether the leaving date came from an exit, whose letters state it. */
+export async function leftByExit(tx: Tx, employeeId: string) {
+  const exit = await tx.exitRequest.findFirst({
+    where: { employeeId, status: 'COMPLETED' },
+    select: { id: true },
+  });
+  return exit !== null;
+}
+
+/**
+ * HR adds the leaving date of someone archived before history was kept, or
+ * corrects one. Returns the rows before a correction, for the audit log.
+ */
+export async function saveLeavingDate(
   tx: Tx,
   employee: EmployeeRecord,
   leftOn: Date,
@@ -299,13 +338,13 @@ export async function addMissingLeavingDate(
     throw conflict('Archive this employee to record that they left.');
   }
   const events = await listServiceEvents(tx, employee.id);
-  if (events.some((event) => event.kind === 'LEFT')) {
-    throw conflict('Their leaving date is already recorded.');
+  if (await leftByExit(tx, employee.id)) {
+    throw conflict(
+      'This date comes from their completed exit and is in their letters, so it can’t be changed.',
+    );
   }
-  const earliest = later(
-    employee.joiningDate,
-    events.at(-1)?.effectiveDate ?? employee.joiningDate,
-  );
+  const posts = events.filter((event) => event.kind !== 'LEFT');
+  const earliest = earliestLeaving(employee, posts);
   if (leftOn < earliest) {
     throw invalid(`The leaving date can’t be before ${show(earliest)}.`);
   }
@@ -313,6 +352,7 @@ export async function addMissingLeavingDate(
     throw invalid('The leaving date can’t be in the future.');
   }
   await recordLeaving(tx, employee, leftOn, recordedById, orderRef);
+  return posts.length < events.length ? events : undefined;
 }
 
 /** A post held before the latest one, such as an order found late. */

@@ -119,8 +119,9 @@ export function EmployeeProfileDrawer({
   const personalScope = scopeOf('employee.read_sensitive');
   const canSeePersonal =
     personalScope === 'all' || (personalScope === 'own' && isSelf);
+  // HR can still complete the details of someone who left, for AISHE.
   const editPersonal =
-    canEditAll && personalScope === 'all'
+    scopeOf('employee.update') === 'all' && personalScope === 'all'
       ? 'all'
       : active && isSelf && scopeOf('employee.update')
         ? 'own'
@@ -147,7 +148,7 @@ export function EmployeeProfileDrawer({
                   {initialsOf(employee)}
                 </AvatarFallback>
               </Avatar>
-              <div className="flex flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1 break-words">
                 <SheetTitle className="text-xl">{name}</SheetTitle>
                 <SheetDescription>
                   {employee.designation.name} · {employee.department.name}

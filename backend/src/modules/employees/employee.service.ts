@@ -16,7 +16,6 @@ import {
   type EmployeeUpdateInput,
   type ServiceHistoryInput,
 } from './employee.schema.js';
-import type { ServiceEventRecord } from './service-history.js';
 
 const notFound = () => new HttpError(404, 'NOT_FOUND', 'Employee not found.');
 
@@ -83,7 +82,9 @@ export function toEmployeeDto(
   };
 }
 
-const toServiceEventDto = (event: ServiceEventRecord) => ({
+const toServiceEventDto = (
+  event: Awaited<ReturnType<EmployeeRepository['history']>>[number],
+) => ({
   ...event,
   effectiveDate: event.effectiveDate.toISOString().slice(0, 10),
 });

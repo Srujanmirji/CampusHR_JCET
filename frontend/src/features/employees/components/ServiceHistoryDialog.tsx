@@ -38,6 +38,7 @@ export type HistoryAction =
   | { type: 'past' }
   | { type: 'left' }
   | { type: 'correct'; event: ServiceEvent }
+  | { type: 'correctLeft'; event: ServiceEvent }
   | { type: 'remove'; event: ServiceEvent };
 
 const COPY = {
@@ -63,6 +64,14 @@ const COPY = {
     dateLabel: 'Started on',
     submit: 'Save correction',
     done: 'Posting corrected.',
+  },
+  correctLeft: {
+    title: 'Correct leaving date',
+    description:
+      'Fixes the last working day or order number. The audit log keeps the old date.',
+    dateLabel: 'Last working day',
+    submit: 'Save correction',
+    done: 'Leaving date corrected.',
   },
   remove: {
     title: 'Remove earlier post?',
@@ -92,6 +101,9 @@ export function ServiceHistoryDialog({
   const [designationId, setDesignationId] = useState('');
   const [employmentType, setEmploymentType] = useState('');
   const [problem, setProblem] = useState('');
+  // The version these fields came from. The employee is refreshed while this
+  // is open, and a save must not pass as having seen the newer one.
+  const [updatedAt] = useState(employee.updatedAt);
 
   const save = useMutation<unknown>({
     mutationFn: () => {
@@ -106,12 +118,13 @@ export function ServiceHistoryDialog({
             employmentType: employmentType as EmploymentType,
           });
         case 'left':
+        case 'correctLeft':
           return addServiceHistory(employee.id, { kind: 'LEFT', ...entry });
         case 'correct':
           return updateEmployee(employee.id, {
             ...entry,
             correction: true,
-            updatedAt: employee.updatedAt,
+            updatedAt,
           });
         case 'remove':
           return removeServiceHistory(employee.id, action.event.id);
@@ -123,7 +136,7 @@ export function ServiceHistoryDialog({
       onClose();
     },
     onError: (error) => {
-      // Fetch the latest, so trying again works from what is saved now.
+      // Fetch the latest, to show it once this is closed.
       if (error instanceof ApiError && error.code === 'RECORD_CHANGED') {
         void queryClient.invalidateQueries({ queryKey: ['employees'] });
         setProblem(

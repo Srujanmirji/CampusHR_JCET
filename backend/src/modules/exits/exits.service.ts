@@ -422,7 +422,11 @@ export function createExitService(repo: ExitRepository, notifier: Notifier) {
       );
       if (after === before) return;
       await tellApprovers(after, 'Exit changed and waiting for approval');
-      if (after.lastWorkingDay.getTime() !== before.lastWorkingDay.getTime()) {
+      if (before.status === 'APPROVED') {
+        await tellLeaver(after, 'Your exit changed and needs approval again');
+      } else if (
+        after.lastWorkingDay.getTime() !== before.lastWorkingDay.getTime()
+      ) {
         await tellLeaver(after, 'Your last working day changed');
       }
     },
@@ -484,6 +488,9 @@ export function createExitService(repo: ExitRepository, notifier: Notifier) {
         },
       );
       await tellApprovers(after, 'Exit withdrawn');
+      if (!isRaisedByLeaver(after)) {
+        await tellLeaver(after, 'Your exit is withdrawn');
+      }
     },
 
     async cancel(access: Access, id: string, note: string, ip?: string) {

@@ -255,7 +255,7 @@ describe('personal details (PostgreSQL)', () => {
       }
     });
 
-    test('archived staff can be viewed but not changed', async () => {
+    test('only HR changes the details of archived staff', async () => {
       const { hr, colleague } = people;
       await t.prisma.employee.update({
         where: { id: colleague.id },
@@ -263,11 +263,19 @@ describe('personal details (PostgreSQL)', () => {
       });
       try {
         assert.equal((await view(hr, colleague.id)).status, 200);
-        const error = await fails(
-          save(hr, colleague.id, { updatedAt: null, address: 'x' }),
-          409,
-        );
+        const own = { updatedAt: null, address: 'x' };
+        const error = await fails(save(colleague, colleague.id, own), 409);
         assert.equal(error.code, 'ARCHIVED');
+        const saved = await save(hr, colleague.id, {
+          updatedAt: null,
+          gender: SECRETS.gender,
+        });
+        assert.equal(saved.status, 200);
+        assert.partialDeepStrictEqual((await audits()).at(-1), {
+          action: 'employee.personal_details.update',
+          resourceId: colleague.id,
+          afterJson: { fields: ['gender'] },
+        });
       } finally {
         await t.prisma.employee.update({
           where: { id: colleague.id },
@@ -505,7 +513,7 @@ describe('personal details (PostgreSQL)', () => {
       /audit unavailable/,
     );
     await assert.rejects(
-      repo.save(faculty.id, null, { address: 'x' }, actor),
+      repo.save(faculty.id, null, { address: 'x' }, { ...actor, isHr: true }),
       /audit unavailable/,
     );
     assert.equal(await t.prisma.employeePersonalDetails.count(), 0);

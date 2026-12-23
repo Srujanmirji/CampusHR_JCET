@@ -37,10 +37,12 @@ AICTE and VTU numbers, address, emergency contact, blood group, ORCID and Scopus
 - HR Admin and Super Admin can read and change all of them. Opening someone
   else's details is recorded.
 - Everyone can read their own, and can change their address, emergency contact,
-  blood group, ORCID and Scopus ID.
+  blood group, ORCID and Scopus ID. Faculty and non-teaching staff open theirs
+  from **My Record** in the menu.
 - The HOD and the Principal cannot see other people's.
 - HR can fill in many people at once from a CSV file, up to 300 rows. A check runs
   first and saves nothing.
+- HR can still fill in the details of someone who has left, for the AISHE worksheet.
 
 Aadhaar and PAN are never stored. HR copies the PAN from the paper file when
 filling in AISHE.
@@ -51,6 +53,10 @@ Each change of department, designation or employment type adds a dated entry, wi
 an optional office order number. HR can also correct the latest entry, or add an
 earlier post that was found late. For staff who were already in CampusHR, history
 starts on the day this feature is deployed.
+
+HR can correct the leaving date of an archived person, for example when they were
+archived long after they left. A leaving date set by a completed exit cannot be
+changed, because it is in their letters.
 
 ## Reminders
 
@@ -83,7 +89,9 @@ Rules:
 
 - Nobody approves, edits, clears or completes their own exit, or approves one they
   recorded.
-- Changing the dates of an approved exit sends it back for approval.
+- Changing the dates of an approved exit sends it back for approval, and the person
+  is told. They are also told if HR withdraws an exit HR recorded. Nothing is sent
+  after a death.
 - The login stays on until HR completes the exit. If someone must stop using CampusHR
   at once, turn off the login first, then finish the exit.
 - **Archive** is only for a record added by mistake. It is refused while an exit is
@@ -94,5 +102,7 @@ Rules:
 ## AISHE worksheet
 
 HR Admin and Super Admin open it from **Accreditation → AISHE**. It lists each
-teacher on the chosen date with what is missing, and downloads as CSV. Check the
+teacher on the chosen date with what is missing, and downloads as CSV. For someone
+who has left, a missing mobile number or highest qualification is added in the file,
+because their main record can no longer be edited. Check the
 column names and option wording on the live AISHE portal before using it.

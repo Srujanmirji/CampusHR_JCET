@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { writeAudit } from '../../common/audit.js';
 import { HttpError } from '../../common/http-error.js';
 import { parse } from '../../common/validate.js';
-import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
+import { Prisma, type PrismaClient } from '../../generated/prisma/client.js';
 import type { Access, AuthService } from '../auth/auth.service.js';
 import {
   assertConsistent,
@@ -21,7 +21,7 @@ import {
 } from './personal-details.schema.js';
 
 // Below the 30 seconds the API may run for (vercel.json).
-const TRANSACTION_TIMEOUT_MS = 25_000;
+export const TRANSACTION_TIMEOUT_MS = 25_000;
 const KEY = 'employeeCode';
 const COLUMNS: string[] = [KEY, ...FIELDS];
 
@@ -115,35 +115,33 @@ async function checkRows(
   dryRun: boolean,
 ) {
   const codes = rows.map((row) => (row[KEY] ?? '').trim().toUpperCase());
-  if (!dryRun) {
-    // The same lock as a single save, so neither overwrites the other.
-    await tx.$queryRaw`SELECT id FROM employees WHERE employee_code = ANY(${codes}::text[]) ORDER BY id FOR UPDATE`;
-  }
-  const employees = new Map(
-    (
-      await tx.employee.findMany({
-        where: { employeeCode: { in: codes } },
-        select: {
-          id: true,
-          employeeCode: true,
-          status: true,
-          joiningDate: true,
-          personalDetails: true,
-        },
-      })
-    ).map((employee) => [employee.employeeCode, employee]),
-  );
+  // Some codes were stored in small letters. A save takes the same lock as a
+  // single one, so neither overwrites the other.
+  const found = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM employees WHERE upper(employee_code) = ANY(${codes}::text[])
+    ORDER BY id ${dryRun ? Prisma.empty : Prisma.sql`FOR UPDATE`}`;
+  const employees = await tx.employee.findMany({
+    where: { id: { in: found.map(({ id }) => id) } },
+    select: {
+      id: true,
+      employeeCode: true,
+      joiningDate: true,
+      personalDetails: true,
+    },
+  });
+  const withCode = (code: string) =>
+    employees.filter(({ employeeCode }) => employeeCode.toUpperCase() === code);
 
   const check = (cells: Record<string, string>, index: number) => {
     const code = codes[index]!;
-    const employee = employees.get(code);
+    const [employee, namesake] = withCode(code);
     if (!code) throw rowError('Enter the employee code.');
     if (codes.indexOf(code) < index) {
       throw rowError('This employee is in the file more than once.');
     }
     if (!employee) throw rowError('No employee has this code.');
-    if (employee.status === 'ARCHIVED') {
-      throw rowError('Archived employees cannot be edited.');
+    if (namesake) {
+      throw rowError('More than one employee has this code. Use the profile.');
     }
     const input = parseRow(cells);
     assertConsistent(
@@ -169,7 +167,7 @@ async function checkRows(
       return {
         row,
         error: error.message,
-        employeeId: employees.get(row.employeeCode)?.id,
+        employeeId: withCode(row.employeeCode)[0]?.id,
       };
     }
   });

@@ -62,7 +62,8 @@ of fields and not their values.
 
 Audit actions: `employee.personal_details.view`, `employee.personal_details.update`,
 `employee.personal_details.import`, `employee.service_history.add`,
-`employee.service_history.remove`, `aishe.export`, `exit.create`, `exit.update`,
+`employee.service_history.correct`, `employee.service_history.remove`,
+`aishe.export`, `exit.create`, `exit.update`,
 `exit.approve`, `exit.reject`, `exit.withdraw`, `exit.cancel`, `exit.clear`,
 `exit.unclear`, `exit.complete`, `appraisal.start`, `appraisal.submit`,
 `appraisal.review`, `appraisal.return`, `appraisal.finalise`, `appraisal.delete`,

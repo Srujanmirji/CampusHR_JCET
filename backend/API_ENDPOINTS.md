@@ -124,7 +124,8 @@ and changing a login (see Logins). It does not cover `PATCH /employees/:id`:
 HR Admin can still edit the employee record of an HOD or the Principal.
 
 - `POST /employees/bulk-import` (`employee.create`) also accepts the optional
-  columns `probationEndDate`, `contractEndDate` and `retirementDate`.
+  columns `probationEndDate`, `contractEndDate` and `retirementDate`. Employee
+  codes are stored in capitals.
 
 Employee changes are written to `audit_logs` with before and after values.
 
@@ -132,13 +133,15 @@ Employee changes are written to `audit_logs` with before and after values.
 
 - `GET /employees/:id/service-history` (`employee.read`) → entries, oldest
   first: `{ id, kind, effectiveDate, employmentType, orderRef, department,
-designation }`. `kind` is `PAST`, `JOINED`, `OPENING`, `CHANGED` or `LEFT`.
+designation, isFromExit }`. `kind` is `PAST`, `JOINED`, `OPENING`, `CHANGED` or
+  `LEFT`. `isFromExit` is true for a leaving date set by a completed exit.
 - `POST /employees/:id/service-history` (`employee.update`, all scope; others
   get 403) → 201 with all entries. Either an earlier post `{ kind: 'PAST',
 effectiveDate, departmentId, designationId, employmentType, orderRef? }`, or
-  the missing leaving date of an archived person `{ kind: 'LEFT',
-effectiveDate, orderRef? }`. 400 for a date out of range; 409 `CONFLICT` if
-  that entry already exists.
+  the leaving date of an archived person `{ kind: 'LEFT', effectiveDate,
+orderRef? }`, which adds a missing one or corrects the recorded one. 400 for a
+  date out of range; 409 `CONFLICT` if an earlier post already has that date, or
+  if a completed exit set the leaving date.
 - `DELETE /employees/:id/service-history/:eventId` (same permission) → the
   remaining entries. Only `PAST` entries can be removed (409 `CONFLICT`).
 
@@ -154,11 +157,13 @@ Private. Every reply has `Cache-Control: no-store`. See `SECURITY.md`.
   change → `{ updatedAt, changed }`, where `changed` lists field names only.
   Own scope may change `address`, `emergencyContactName`,
   `emergencyContactRelation`, `emergencyContactPhone`, `bloodGroup`, `orcidId`
-  and `scopusId`; other fields answer 403. 409 `RECORD_CHANGED` or `ARCHIVED`.
+  and `scopusId`; other fields answer 403. 409 `RECORD_CHANGED`, or `ARCHIVED`
+  for an archived person at own scope. All scope can still save their details.
 - `POST /employees/personal-import` (both permissions at all scope, otherwise
   403) `{ dryRun? (default true), rows }`, 1–300 rows of text cells keyed by
   `employeeCode` → `{ dryRun, totalRows, validOrSavedCount, errorCount,
-results }`. Blank cells change nothing. An unknown column refuses the whole
+results }`. Capitals in the code don't matter, and archived staff are included.
+  Blank cells change nothing. An unknown column refuses the whole
   file (400). Rows with an error are skipped; the others are saved.
 
 HR fields: `gender`, `dateOfBirth`, `socialCategory`, `religiousCommunity`,
@@ -197,12 +202,13 @@ lastWorkingDay, noticePeriodMonths? }` → 201 `{ id }`. `type` is `RESIGNATION`
   `RETIREMENT`, `CONTRACT_END`, `TERMINATION` or `DEATH`. 403 for your own exit.
 - `PATCH /exits/:id` (`exit.manage`) `{ updatedAt, noticeDate?, lastWorkingDay?,
 noticePeriodMonths? }` → 204. A real change to an approved exit sends it back to
-  `PENDING`.
+  `PENDING` and tells the leaver, except after a death.
 - `POST /exits/:id/decision` (`exit.approve`) `{ decision: APPROVED|REJECTED,
 updatedAt, note }` → 204. The note is required for a rejection.
 - `POST /exits/:id/withdraw` → 204, while `PENDING`. The leaver
   (`exit.request`) withdraws a resignation they raised; HR (`exit.manage`)
-  withdraws one HR recorded, never their own.
+  withdraws one HR recorded, never their own, and the leaver is told, except
+  after a death.
 - `POST /exits/:id/cancel` (`exit.approve`) `{ note }` → 204, after approval.
 - `PUT /exits/:id/clearances/:section` (`exit.clear`) `{ cleared: true,
 clearedByName, note? }` or `{ cleared: false, note? }` → 204, after approval.

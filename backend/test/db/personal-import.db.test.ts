@@ -188,6 +188,72 @@ describe('personal details import (PostgreSQL)', () => {
     assert.equal((await stored(people.hod))!.vtuId, 'V-3');
   });
 
+  test('includes archived staff', async () => {
+    const reply = await save([{ employeeCode: 'PIT-GONE', gender: 'Female' }]);
+    assert.equal(reply.data.results[0].status, 'SAVED');
+    assert.equal((await stored(people.gone))!.gender, 'FEMALE');
+    assert.partialDeepStrictEqual((await audits())[0], {
+      action: 'employee.personal_details.update',
+      resourceId: people.gone.id,
+    });
+  });
+
+  test('finds a code stored in small letters, but never guesses', async () => {
+    const { id } = people.ravi;
+    const store = (employeeCode: string) =>
+      t.prisma.employee.update({ where: { id }, data: { employeeCode } });
+    const first = async (employeeCode: string, dryRun: boolean) =>
+      (await send([{ employeeCode, address: 'x' }], { dryRun })).data
+        .results[0] as Result;
+    try {
+      await store('pit-r_vi');
+      for (const code of ['pit-r_vi', 'PIT-R_VI']) {
+        assert.equal((await first(code, true)).status, 'VALID');
+        assert.equal((await first(code, false)).status, 'SAVED');
+      }
+      assert.equal((await stored(people.ravi))!.address, 'x');
+      assert.match((await first('PIT-RAVI', true)).message, /No employee/);
+
+      // Two people whose codes differ only in capitals.
+      await store('pit-asha');
+      for (const dryRun of [true, false]) {
+        const result = await first('PIT-ASHA', dryRun);
+        assert.equal(result.status, 'ERROR');
+        assert.match(result.message, /More than one/);
+      }
+      assert.equal(await stored(people.asha), null);
+    } finally {
+      await store('PIT-RAVI');
+    }
+  });
+
+  test('new staff imported with a code in small letters can be found', async () => {
+    const created = await t.request(
+      'POST',
+      '/employees/bulk-import',
+      people.hr.token,
+      {
+        dryRun: false,
+        rows: [
+          {
+            employeeCode: 'pit-new',
+            firstName: 'New',
+            lastName: 'Test',
+            email: 'pitnew@jcet.test',
+            departmentCode: 'CSE',
+            designationName: 'Professor',
+            joiningDate: '2024-07-01',
+          },
+        ],
+      },
+    );
+    assert.equal(created.status, 201);
+    assert.equal(created.data.results[0].employeeCode, 'pit-new', 'as typed');
+    await t.prisma.employee.findUniqueOrThrow({
+      where: { employeeCode: 'PIT-NEW' },
+    });
+  });
+
   test('refuses the whole file for an unknown or missing column', async () => {
     const good = { employeeCode: 'PIT-ASHA', address: 'x' };
     for (const [rows, message] of [
@@ -211,7 +277,6 @@ describe('personal details import (PostgreSQL)', () => {
     const cases: [Row, RegExp][] = [
       [{ employeeCode: '' }, /employee code/i],
       [{ employeeCode: 'Zz-nobody', address: 'x' }, /No employee/],
-      [{ employeeCode: 'PIT-GONE', address: 'x' }, /Archived/],
       [{ gender: '', address: ' ' }, /No details/],
       [{ gender: 'Zz-value' }, /gender.*FEMALE/],
       [{ bloodGroup: 'Zz-value' }, /bloodGroup.*AB-/],

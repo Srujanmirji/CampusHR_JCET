@@ -180,7 +180,7 @@ export function AisheWorksheet() {
             <section className="flex flex-col gap-3">
               <SectionHeader
                 title={`Details to fill in (${incomplete.length})`}
-                description="Open a profile to fill in one person. For many at once, use Bulk Import CSV on the Employees page."
+                description="Open a profile to fill in one person. For many at once, use Bulk Import CSV on the Employees page. For someone who has left, add a missing mobile number or highest qualification in the file."
               />
               <People people={incomplete} />
             </section>

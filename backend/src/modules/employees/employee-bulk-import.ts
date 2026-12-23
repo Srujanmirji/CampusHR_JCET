@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { parse } from '../../common/validate.js';
@@ -8,6 +9,7 @@ import {
   staffDatesError,
   toStaffDateColumns,
 } from './employee.schema.js';
+import { TRANSACTION_TIMEOUT_MS } from './personal-details-import.js';
 import { joinedEvent } from './service-history.js';
 
 // An empty cell means there is no date.
@@ -87,7 +89,6 @@ export function createEmployeeBulkImportHandler(prisma: PrismaClient) {
     const seenPins = new Set<string>();
     const results: BulkImportRowResult[] = [];
     const toCreate: Array<{
-      rowNumber: number;
       employeeCode: string;
       biometricPin: string | null;
       firstName: string;
@@ -184,8 +185,8 @@ export function createEmployeeBulkImportHandler(prisma: PrismaClient) {
       seenEmails.add(emailKey);
       if (pinValue) seenPins.add(pinValue);
       toCreate.push({
-        rowNumber,
-        employeeCode: row.employeeCode,
+        // Every other lookup expects capitals; the reply keeps what was typed.
+        employeeCode: codeKey,
         biometricPin: pinValue,
         firstName: row.firstName,
         lastName: row.lastName,
@@ -209,40 +210,36 @@ export function createEmployeeBulkImportHandler(prisma: PrismaClient) {
     }
 
     if (!input.dryRun && toCreate.length > 0) {
-      await prisma.$transaction([
-        ...toCreate.map((item) =>
-          prisma.employee.create({
+      const staff = toCreate.map(({ staffDates, ...item }) => ({
+        id: randomUUID(),
+        ...item,
+        ...staffDates,
+      }));
+      await prisma.$transaction(
+        async (tx) => {
+          await tx.employee.createMany({ data: staff });
+          await tx.employeeServiceEvent.createMany({
+            data: staff.map((person) => ({
+              employeeId: person.id,
+              ...joinedEvent(person, person.joiningDate, actor.userId).create,
+            })),
+          });
+          await tx.auditLog.create({
             data: {
-              employeeCode: item.employeeCode,
-              biometricPin: item.biometricPin,
-              firstName: item.firstName,
-              lastName: item.lastName,
-              email: item.email,
-              phone: item.phone,
-              departmentId: item.departmentId,
-              designationId: item.designationId,
-              employmentType: item.employmentType,
-              joiningDate: item.joiningDate,
-              ...item.staffDates,
-              qualification: item.qualification,
-              serviceEvents: joinedEvent(item, item.joiningDate, actor.userId),
+              actorUserId: actor.userId,
+              action: 'employee.bulk_import',
+              resource: 'Employee',
+              resourceId: 'bulk',
+              ip: req.ip ?? null,
+              afterJson: {
+                createdCount: staff.length,
+                totalRows: input.rows.length,
+              },
             },
-          }),
-        ),
-        prisma.auditLog.create({
-          data: {
-            actorUserId: actor.userId,
-            action: 'employee.bulk_import',
-            resource: 'Employee',
-            resourceId: 'bulk',
-            ip: req.ip ?? null,
-            afterJson: {
-              createdCount: toCreate.length,
-              totalRows: input.rows.length,
-            },
-          },
-        }),
-      ]);
+          });
+        },
+        { timeout: TRANSACTION_TIMEOUT_MS },
+      );
     }
 
     res.status(input.dryRun ? 200 : 201).json({

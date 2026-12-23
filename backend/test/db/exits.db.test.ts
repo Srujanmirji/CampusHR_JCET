@@ -257,14 +257,26 @@ describe('exits (PostgreSQL)', () => {
         decisionNote: null,
       });
       assert.equal((await inbox(hod)).length, 1, 'approvers are told');
-      assert.equal((await inbox(asha)).length, 0, 'the last day is the same');
+      const titles = async () => (await inbox(asha)).map((note) => note.title);
+      const reopened = 'Your exit changed and needs approval again';
+      assert.deepEqual(await titles(), [reopened]);
       const after = await view(hr, id);
       assert.equal(after.clearedSections, 1, 'ticks stay');
       await expect(tick(hr, id, 'LIBRARY'), 409);
 
       await expect(edit(hr, id, { lastWorkingDay: fromToday(20) }), 204);
-      assert.equal((await inbox(asha)).length, 1);
+      assert.deepEqual(await titles(), [
+        reopened,
+        'Your last working day changed',
+      ]);
       await expect(edit(hr, id, { lastWorkingDay: fromToday(-9) }), 400);
+      // One message, even if the last day changes too.
+      await expect(decide(hod, id), 204);
+      await expect(edit(hr, id, { lastWorkingDay: fromToday(21) }), 204);
+      assert.deepEqual((await titles()).slice(2), [
+        'Your exit is approved',
+        reopened,
+      ]);
       const stale = await call(hr, 'PATCH', `/${id}`, {
         updatedAt: before.updatedAt.toISOString(),
         noticePeriodMonths: 2,
@@ -293,7 +305,16 @@ describe('exits (PostgreSQL)', () => {
 
       const recorded = (await expect(record(hr, asha.id), 201)).data.id;
       await expect(call(asha, 'POST', `/${recorded}/withdraw`), 403);
+      assert.deepEqual(await inbox(asha), [], 'their own withdrawal');
       await expect(call(hr2, 'POST', `/${recorded}/withdraw`), 204);
+      assert.deepEqual(
+        (await inbox(asha)).map((note) => note.title),
+        ['Your exit is withdrawn'],
+      );
+      const death = { type: 'DEATH' };
+      const dead = (await expect(record(hr, other.id, death), 201)).data.id;
+      await expect(call(hr, 'POST', `/${dead}/withdraw`), 204);
+      assert.deepEqual(await inbox(other), []);
 
       const forHr = (await expect(record(hr, hr2.id), 201)).data.id;
       await expect(call(hr2, 'POST', `/${forHr}/withdraw`), 403);

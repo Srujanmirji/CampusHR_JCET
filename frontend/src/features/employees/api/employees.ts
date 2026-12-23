@@ -100,6 +100,8 @@ const serviceEventSchema = z.object({
   effectiveDate: z.string(),
   employmentType: employeeSchema.shape.employmentType,
   orderRef: z.string().nullable(),
+  // The leaving date set by a completed exit can't be corrected.
+  isFromExit: z.boolean(),
   department: employeeSchema.shape.department,
   designation: z.object({ id: z.number(), name: z.string() }),
 });

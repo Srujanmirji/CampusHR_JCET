@@ -102,6 +102,51 @@ describe('exit completion and records (PostgreSQL)', () => {
       );
     });
 
+    test('leaving is on the last day, even before history began', async () => {
+      const asha = await add('Faculty');
+      const { departmentId, designationId, employmentType } =
+        await t.prisma.employee.findUniqueOrThrow({ where: { id: asha.id } });
+      // The row the migration adds for everyone on release day.
+      await t.prisma.employeeServiceEvent.create({
+        data: {
+          employeeId: asha.id,
+          kind: 'OPENING',
+          effectiveDate: campusDay(),
+          departmentId,
+          designationId,
+          employmentType,
+        },
+      });
+      const lastDay = fromToday(-200);
+      const id = await approved(asha, {
+        noticeDate: fromToday(-260),
+        lastWorkingDay: lastDay,
+      });
+      await tickAll(id);
+      await expect(complete(hr, id), 204);
+      const path = `/employees/${asha.id}/service-history`;
+      const history = async () =>
+        (await t.request('GET', path, hr.token)).data.map(
+          (row: {
+            kind: string;
+            effectiveDate: string;
+            isFromExit: boolean;
+          }) => [row.kind, row.effectiveDate, row.isFromExit],
+        );
+      const expected = [
+        ['OPENING', lastDay, false],
+        ['LEFT', lastDay, true],
+      ];
+      assert.deepEqual(await history(), expected);
+
+      // The letters carry this date, so it stays.
+      const change = { kind: 'LEFT', effectiveDate: fromToday(-100) };
+      const refused = await t.request('POST', path, hr.token, change);
+      assert.equal(refused.status, 409);
+      assert.match(refused.error!.message, /exit/);
+      assert.deepEqual(await history(), expected);
+    });
+
     test('is refused until everything is ready', async () => {
       const asha = await add('Faculty');
       const pending = (await expect(record(hr, asha.id), 201)).data.id;

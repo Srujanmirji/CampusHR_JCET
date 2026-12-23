@@ -117,6 +117,15 @@ export function ServiceHistorySection({
                       Correct
                     </Button>
                   )}
+                  {canEdit && event.kind === 'LEFT' && !event.isFromExit && (
+                    <Button
+                      variant="ghost"
+                      aria-label="Correct the leaving date"
+                      onClick={() => setAction({ type: 'correctLeft', event })}
+                    >
+                      Correct
+                    </Button>
+                  )}
                 </li>
               ))}
             </ol>

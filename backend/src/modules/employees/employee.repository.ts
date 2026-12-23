@@ -4,13 +4,14 @@ import { HttpError } from '../../common/http-error.js';
 import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
 import type { ServiceHistoryInput } from './employee.schema.js';
 import {
-  addMissingLeavingDate,
   addPastPost,
   joinedEvent,
+  leftByExit,
   listServiceEvents,
   recordEmployeeChange,
   recordLeaving,
   removePastPost,
+  saveLeavingDate,
   type PostingDetails,
 } from './service-history.js';
 
@@ -128,6 +129,17 @@ export async function archiveEmployeeTx(
   return archived;
 }
 
+/** The history as shown, with whether an exit set the leaving date. */
+async function readHistory(tx: Prisma.TransactionClient, employeeId: string) {
+  const events = await listServiceEvents(tx, employeeId);
+  const isFromExit =
+    events.at(-1)?.kind === 'LEFT' && (await leftByExit(tx, employeeId));
+  return events.map((event) => ({
+    ...event,
+    isFromExit: event.kind === 'LEFT' && isFromExit,
+  }));
+}
+
 export function createEmployeeRepository(prisma: PrismaClient) {
   /** Changes the history of one employee, locked so edits can't overlap. */
   function changeHistory(
@@ -136,7 +148,7 @@ export function createEmployeeRepository(prisma: PrismaClient) {
     change: (
       tx: Prisma.TransactionClient,
       employee: EmployeeRecord,
-    ) => Promise<Pick<AuditEntry, 'before' | 'after'>>,
+    ) => Promise<Partial<Pick<AuditEntry, 'action' | 'before' | 'after'>>>,
   ) {
     return prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM employees WHERE id = ${employeeId}::uuid FOR UPDATE`;
@@ -150,7 +162,7 @@ export function createEmployeeRepository(prisma: PrismaClient) {
         resourceId: employeeId,
         ...(await change(tx, employee)),
       });
-      return listServiceEvents(tx, employeeId);
+      return readHistory(tx, employeeId);
     });
   }
 
@@ -306,23 +318,28 @@ export function createEmployeeRepository(prisma: PrismaClient) {
     },
 
     history(employeeId: string) {
-      return listServiceEvents(prisma, employeeId);
+      return readHistory(prisma, employeeId);
     },
 
     addHistory(employeeId: string, input: ServiceHistoryInput, audit: Audit) {
       return changeHistory(employeeId, audit, async (tx, employee) => {
         if (input.kind === 'PAST') {
           await addPastPost(tx, employee, input, audit.actorUserId);
-        } else {
-          await addMissingLeavingDate(
-            tx,
-            employee,
-            campusDay(input.effectiveDate),
-            input.orderRef,
-            audit.actorUserId,
-          );
+          return { after: input };
         }
-        return { after: input };
+        const corrected = await saveLeavingDate(
+          tx,
+          employee,
+          campusDay(input.effectiveDate),
+          input.orderRef,
+          audit.actorUserId,
+        );
+        if (!corrected) return { after: input };
+        return {
+          action: 'employee.service_history.correct',
+          before: corrected,
+          after: await listServiceEvents(tx, employeeId),
+        };
       });
     },
 
