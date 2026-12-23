@@ -153,5 +153,7 @@ Record the drill date, elapsed RTO, row counts, and operator name in the release
 
 ## 6. Dependency Security Disposition (`SEC-06`)
 
-- **Web & API Production Runtime (`npm audit --omit=dev`):** `0 critical`, `0 high` runtime vulnerabilities (`prisma` CLI is a build-time devDependency).
-- **Build-Time Tooling:** `vite` patched to `>=8.3.7` (`0 critical` workspace advisories); remaining Expo CLI transitive advisories exist only inside mobile build-time tooling and never ship in the Vercel API or web bundle.
+Checked 23 December 2026. Advisories change daily, so re-run `npm audit` before each release.
+
+- **Web & API (`npm audit --omit=dev`):** `0 critical`; `2 high` entries that share one cause: `mysql2`, pulled in by the `prisma` CLI. CampusHR connects only to PostgreSQL and never loads the MySQL driver. The only offered fix is a Prisma 8 pre-release, so revisit it once a patched stable release ships.
+- **Mobile build tooling:** the remaining advisories come from the Expo CLI (`plist`, `minimatch`) and run only on the build machine. They clear with a future Expo SDK update.
