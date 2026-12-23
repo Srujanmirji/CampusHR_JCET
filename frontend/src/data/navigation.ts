@@ -21,6 +21,7 @@ import {
   DoorOpen,
   BookOpenCheck,
   ClipboardCheck,
+  IdCard,
 } from 'lucide-react';
 
 // `permission` (product/USER_ROLES.md) decides who sees each page; the
@@ -234,6 +235,13 @@ export const facultyNavigation: {
     label: 'Academic Calendar',
     icon: CalendarDays,
     group: 'My Academics',
+  },
+  {
+    path: '/employees',
+    permission: 'employee.read',
+    label: 'My Record',
+    icon: IdCard,
+    group: 'My Services',
   },
   {
     path: '/attendance',
@@ -601,6 +609,13 @@ export const nonTeachingNavigation: {
     label: 'Dashboard',
     icon: LayoutDashboard,
     group: 'Overview',
+  },
+  {
+    path: '/employees',
+    permission: 'employee.read',
+    label: 'My Record',
+    icon: IdCard,
+    group: 'My Services & Duties',
   },
   {
     path: '/attendance',

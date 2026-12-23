@@ -144,7 +144,10 @@ function AppraisalDetail({ id, onBack }: { id: string; onBack: () => void }) {
             </Card>
             <Card>
               <CardContent>
-                <AppraisalFacts facts={appraisal.facts} />
+                <AppraisalFacts
+                  facts={appraisal.facts}
+                  isDraft={appraisal.status === 'DRAFT'}
+                />
               </CardContent>
             </Card>
           </div>

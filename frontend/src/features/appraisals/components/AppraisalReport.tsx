@@ -37,7 +37,14 @@ const Titles = ({ titles }: { titles: string[] }) =>
   );
 
 /** What CampusHR already holds for the year. It gives no marks. */
-export function AppraisalFacts({ facts }: { facts: Facts }) {
+export function AppraisalFacts({
+  facts,
+  isDraft = false,
+}: {
+  facts: Facts;
+  /** Not submitted yet, so the facts are as of now. */
+  isDraft?: boolean;
+}) {
   const { theoryHours, labHours, totalHours } = facts.weeklyHours;
   const attendance = Object.entries(facts.attendance)
     .map(([key, count]) => `${count} ${ATTENDANCE[key] ?? key}`)
@@ -52,7 +59,13 @@ export function AppraisalFacts({ facts }: { facts: Facts }) {
         </p>
       </div>
       <dl className="flex flex-col gap-3">
-        <Item label="Weekly hours on the timetable at that time">
+        <Item
+          label={
+            isDraft
+              ? 'Weekly hours on the current timetable'
+              : 'Weekly hours on the timetable when submitted'
+          }
+        >
           {totalHours} ({theoryHours} theory, {labHours} lab)
         </Item>
         <Item label="Attendance (days)">{attendance || 'None recorded'}</Item>

@@ -280,7 +280,7 @@ export function ExitDetailSheet({
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
-        <SheetHeader className="pr-14">
+        <SheetHeader>
           <SheetTitle className="text-xl">
             {exit
               ? `${exit.employee.firstName} ${exit.employee.lastName}`

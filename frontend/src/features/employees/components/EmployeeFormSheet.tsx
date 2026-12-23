@@ -399,42 +399,38 @@ export function EmployeeFormSheet({
               </FieldDescription>
               {fieldError('biometricPin')}
             </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field data-invalid={Boolean(errors.designationId)}>
-                <FieldLabel htmlFor="designationId">Designation</FieldLabel>
-                <Controller
-                  control={control}
-                  name="designationId"
-                  render={({ field }) => (
-                    <DesignationSelect
-                      id="designationId"
-                      value={field.value}
-                      onChange={field.onChange}
-                      {...described('designationId')}
-                    />
-                  )}
-                />
-                {fieldError('designationId')}
-              </Field>
-              <Field data-invalid={Boolean(errors.employmentType)}>
-                <FieldLabel htmlFor="employmentType">
-                  Employment type
-                </FieldLabel>
-                <Controller
-                  control={control}
-                  name="employmentType"
-                  render={({ field }) => (
-                    <EmploymentTypeSelect
-                      id="employmentType"
-                      value={field.value}
-                      onChange={field.onChange}
-                      {...described('employmentType')}
-                    />
-                  )}
-                />
-                {fieldError('employmentType')}
-              </Field>
-            </div>
+            <Field data-invalid={Boolean(errors.designationId)}>
+              <FieldLabel htmlFor="designationId">Designation</FieldLabel>
+              <Controller
+                control={control}
+                name="designationId"
+                render={({ field }) => (
+                  <DesignationSelect
+                    id="designationId"
+                    value={field.value}
+                    onChange={field.onChange}
+                    {...described('designationId')}
+                  />
+                )}
+              />
+              {fieldError('designationId')}
+            </Field>
+            <Field data-invalid={Boolean(errors.employmentType)}>
+              <FieldLabel htmlFor="employmentType">Employment type</FieldLabel>
+              <Controller
+                control={control}
+                name="employmentType"
+                render={({ field }) => (
+                  <EmploymentTypeSelect
+                    id="employmentType"
+                    value={field.value}
+                    onChange={field.onChange}
+                    {...described('employmentType')}
+                  />
+                )}
+              />
+              {fieldError('employmentType')}
+            </Field>
             {hasNewPost && (
               <FieldSet
                 className="rounded-lg border p-4"

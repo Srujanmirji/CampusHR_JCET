@@ -15,7 +15,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { useCan } from '@/features/auth/hooks/useCan';
+import { useCan, useScope } from '@/features/auth/hooks/useCan';
 import { useSession } from '@/features/auth/hooks/useSession';
 import { useLeaveWaiting } from '@/features/leave/hooks/useLeaveWaiting';
 
@@ -32,6 +32,7 @@ export function Sidebar({
 }) {
   const { pathname } = useLocation();
   const can = useCan();
+  const scopeOf = useScope();
   const session = useSession();
   const userRole = session.status === 'signedIn' ? session.user.role : null;
   const isFaculty = userRole === 'Faculty';
@@ -47,7 +48,23 @@ export function Sidebar({
         : isNonTeaching
           ? nonTeachingNavigation
           : navigation;
-  const items = baseNav.filter((item) => can(item.permission));
+  // Someone who sees only their own record goes straight to it.
+  const seesOwnRecord = scopeOf('employee.read') === 'own';
+  const ownId =
+    session.status === 'signedIn' ? session.user.employeeId : undefined;
+  const items = baseNav
+    .filter(
+      (item) =>
+        can(item.permission) &&
+        !(item.path === '/employees' && seesOwnRecord && !ownId),
+    )
+    .map((item) => ({
+      ...item,
+      to:
+        item.path === '/employees' && seesOwnRecord
+          ? `/employees?employee=${ownId}`
+          : item.path,
+    }));
   const pending = useLeaveWaiting().data?.length ?? 0;
   const groups = isFaculty
     ? ['Overview', 'My Academics', 'My Services', 'Communication']
@@ -114,12 +131,12 @@ export function Sidebar({
               <ul>
                 {items
                   .filter((item) => item.group === group)
-                  .map(({ path, label, icon: Icon }) => (
+                  .map(({ path, to, label, icon: Icon }) => (
                     <li key={path}>
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <NavLink
-                            to={path}
+                            to={to}
                             onClick={onNavigate}
                             aria-label={collapsed ? label : undefined}
                             className={cn(
