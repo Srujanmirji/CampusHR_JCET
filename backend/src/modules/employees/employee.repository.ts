@@ -1,5 +1,18 @@
 import { writeAudit, type AuditEntry } from '../../common/audit.js';
+import { campusDay } from '../../common/campus-time.js';
+import { HttpError } from '../../common/http-error.js';
 import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
+import type { ServiceHistoryInput } from './employee.schema.js';
+import {
+  addMissingLeavingDate,
+  addPastPost,
+  joinedEvent,
+  listServiceEvents,
+  recordEmployeeChange,
+  recordLeaving,
+  removePastPost,
+  type PostingDetails,
+} from './service-history.js';
 
 export const employeeSelect = {
   id: true,
@@ -15,6 +28,7 @@ export const employeeSelect = {
   qualification: true,
   specialization: true,
   experienceYears: true,
+  updatedAt: true,
   department: { select: { id: true, code: true, name: true } },
   designation: { select: { id: true, name: true, category: true } },
   headOf: { select: { id: true } },
@@ -26,7 +40,95 @@ export type EmployeeRecord = Prisma.EmployeeGetPayload<{
 
 type Audit = Omit<AuditEntry, 'resource' | 'resourceId' | 'before' | 'after'>;
 
+export const recordChanged = () =>
+  new HttpError(
+    409,
+    'RECORD_CHANGED',
+    'This employee’s record changed after you opened it. Load the latest details and try again.',
+  );
+
+/** Saves only if nobody changed the employee since `before` was read. */
+async function updateUnchanged(
+  tx: Prisma.TransactionClient,
+  before: EmployeeRecord,
+  data: Prisma.EmployeeUncheckedUpdateInput,
+) {
+  try {
+    return await tx.employee.update({
+      where: { id: before.id, updatedAt: before.updatedAt },
+      // Set even when only the history changes, so the row is always locked
+      // and older copies of it are always stale.
+      data: { ...data, updatedAt: new Date() },
+      select: employeeSelect,
+    });
+  } catch (error) {
+    // Prisma reports P2025 when no row still matches.
+    if ((error as { code?: string }).code === 'P2025') throw recordChanged();
+    throw error;
+  }
+}
+
+/**
+ * Archives the employee, ends their login, clears any HOD post and records
+ * when they left.
+ */
+export async function archiveEmployeeTx(
+  tx: Prisma.TransactionClient,
+  before: EmployeeRecord,
+  leftOn: Date,
+  audit: Audit,
+) {
+  await tx.department.updateMany({
+    where: { hodEmployeeId: before.id },
+    data: { hodEmployeeId: null },
+  });
+  await tx.user.updateMany({
+    where: { employeeId: before.id },
+    data: { status: 'INACTIVE' },
+  });
+  const archived = await updateUnchanged(tx, before, { status: 'ARCHIVED' });
+  const recordedLeaving = await recordLeaving(
+    tx,
+    archived,
+    leftOn,
+    audit.actorUserId,
+  );
+  await writeAudit(tx, {
+    ...audit,
+    resource: 'employee',
+    resourceId: before.id,
+    before,
+    after: { ...archived, leftOn: recordedLeaving },
+  });
+  return archived;
+}
+
 export function createEmployeeRepository(prisma: PrismaClient) {
+  /** Changes the history of one employee, locked so edits can't overlap. */
+  function changeHistory(
+    employeeId: string,
+    audit: Audit,
+    change: (
+      tx: Prisma.TransactionClient,
+      employee: EmployeeRecord,
+    ) => Promise<Pick<AuditEntry, 'before' | 'after'>>,
+  ) {
+    return prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM employees WHERE id = ${employeeId}::uuid FOR UPDATE`;
+      const employee = await tx.employee.findUniqueOrThrow({
+        where: { id: employeeId },
+        select: employeeSelect,
+      });
+      await writeAudit(tx, {
+        ...audit,
+        resource: 'employee_service_event',
+        resourceId: employeeId,
+        ...(await change(tx, employee)),
+      });
+      return listServiceEvents(tx, employeeId);
+    });
+  }
+
   return {
     async list(
       where: Prisma.EmployeeWhereInput,
@@ -111,7 +213,14 @@ export function createEmployeeRepository(prisma: PrismaClient) {
     create(data: Prisma.EmployeeUncheckedCreateInput, audit: Audit) {
       return prisma.$transaction(async (tx) => {
         const created = await tx.employee.create({
-          data,
+          data: {
+            ...data,
+            serviceEvents: joinedEvent(
+              data,
+              data.joiningDate,
+              audit.actorUserId,
+            ),
+          },
           select: employeeSelect,
         });
         await writeAudit(tx, {
@@ -128,49 +237,63 @@ export function createEmployeeRepository(prisma: PrismaClient) {
       before: EmployeeRecord,
       data: Prisma.EmployeeUncheckedUpdateInput,
       audit: Audit,
+      posting: PostingDetails = {},
     ) {
       return prisma.$transaction(async (tx) => {
-        const updated = await tx.employee.update({
-          where: { id: before.id },
-          data,
-          select: employeeSelect,
-        });
+        const updated = await updateUnchanged(tx, before, data);
+        const history = await recordEmployeeChange(
+          tx,
+          before,
+          updated,
+          posting,
+          audit.actorUserId,
+        );
         await writeAudit(tx, {
           ...audit,
           resource: 'employee',
           resourceId: before.id,
-          before,
-          after: updated,
+          before: history
+            ? { ...before, serviceHistory: history.before }
+            : before,
+          after: history
+            ? { ...updated, serviceHistory: history.after }
+            : updated,
         });
         return updated;
       });
     },
 
-    /** Archives the employee, ends their login, and clears any HOD post. */
     archive(before: EmployeeRecord, audit: Audit) {
-      return prisma.$transaction(async (tx) => {
-        await tx.department.updateMany({
-          where: { hodEmployeeId: before.id },
-          data: { hodEmployeeId: null },
-        });
-        await tx.user.updateMany({
-          where: { employeeId: before.id },
-          data: { status: 'INACTIVE' },
-        });
-        const archived = await tx.employee.update({
-          where: { id: before.id },
-          data: { status: 'ARCHIVED' },
-          select: employeeSelect,
-        });
-        await writeAudit(tx, {
-          ...audit,
-          resource: 'employee',
-          resourceId: before.id,
-          before,
-          after: archived,
-        });
-        return archived;
+      return prisma.$transaction((tx) =>
+        archiveEmployeeTx(tx, before, campusDay(), audit),
+      );
+    },
+
+    history(employeeId: string) {
+      return listServiceEvents(prisma, employeeId);
+    },
+
+    addHistory(employeeId: string, input: ServiceHistoryInput, audit: Audit) {
+      return changeHistory(employeeId, audit, async (tx, employee) => {
+        if (input.kind === 'PAST') {
+          await addPastPost(tx, employee, input, audit.actorUserId);
+        } else {
+          await addMissingLeavingDate(
+            tx,
+            employee,
+            campusDay(input.effectiveDate),
+            input.orderRef,
+            audit.actorUserId,
+          );
+        }
+        return { after: input };
       });
+    },
+
+    removeHistory(employeeId: string, eventId: number, audit: Audit) {
+      return changeHistory(employeeId, audit, async (tx, employee) => ({
+        before: await removePastPost(tx, employee, eventId),
+      }));
     },
   };
 }

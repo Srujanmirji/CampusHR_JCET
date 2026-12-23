@@ -35,6 +35,8 @@ const employeeSchema = z.object({
     category: z.enum(['TEACHING', 'NON_TEACHING']),
   }),
   isHod: z.boolean(),
+  // Sent back on save, so an out-of-date edit is refused.
+  updatedAt: z.string().optional(),
 });
 export type Employee = z.infer<typeof employeeSchema>;
 
@@ -76,6 +78,38 @@ export interface EmployeeInput {
   experienceYears: number | null;
 }
 
+/** Goes with a change of department, designation or employment type. */
+export interface PostingInput {
+  updatedAt?: string;
+  effectiveDate?: string;
+  orderRef?: string | null;
+  /** Fixes the latest history entry instead of adding one. */
+  correction?: boolean;
+}
+
+const serviceEventSchema = z.object({
+  id: z.number(),
+  kind: z.enum(['PAST', 'JOINED', 'OPENING', 'CHANGED', 'LEFT']),
+  effectiveDate: z.string(),
+  employmentType: employeeSchema.shape.employmentType,
+  orderRef: z.string().nullable(),
+  department: employeeSchema.shape.department,
+  designation: z.object({ id: z.number(), name: z.string() }),
+});
+export type ServiceEvent = z.infer<typeof serviceEventSchema>;
+const historySchema = z.object({ data: z.array(serviceEventSchema) });
+
+export type ServiceHistoryInput = {
+  effectiveDate: string;
+  orderRef: string | null;
+} & (
+  | { kind: 'LEFT' }
+  | ({ kind: 'PAST' } & Pick<
+      EmployeeInput,
+      'departmentId' | 'designationId' | 'employmentType'
+    >)
+);
+
 export async function listEmployees(filters: EmployeeFilters) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
@@ -92,7 +126,7 @@ export async function getEmployee(id: string) {
 
 export async function updateEmployee(
   id: string,
-  input: Partial<EmployeeInput>,
+  input: Partial<EmployeeInput> & PostingInput,
 ) {
   return oneSchema.parse(
     await apiRequest(`/employees/${id}`, { method: 'PATCH', body: input }),
@@ -102,5 +136,32 @@ export async function updateEmployee(
 export async function archiveEmployee(id: string) {
   return oneSchema.parse(
     await apiRequest(`/employees/${id}`, { method: 'DELETE' }),
+  ).data;
+}
+
+/** Oldest first. */
+export async function getServiceHistory(id: string) {
+  return historySchema.parse(
+    await apiRequest(`/employees/${id}/service-history`),
+  ).data;
+}
+
+export async function addServiceHistory(
+  id: string,
+  input: ServiceHistoryInput,
+) {
+  return historySchema.parse(
+    await apiRequest(`/employees/${id}/service-history`, {
+      method: 'POST',
+      body: input,
+    }),
+  ).data;
+}
+
+export async function removeServiceHistory(id: string, eventId: number) {
+  return historySchema.parse(
+    await apiRequest(`/employees/${id}/service-history/${eventId}`, {
+      method: 'DELETE',
+    }),
   ).data;
 }

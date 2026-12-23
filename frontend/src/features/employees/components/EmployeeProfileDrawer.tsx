@@ -33,15 +33,10 @@ import {
   updateEmployee,
   type Employee,
 } from '../api/employees';
+import { showDate } from '../utils/dates';
 import { initialsOf } from '../utils/initials';
 import { LoginSection } from './LoginSection';
-
-const dateFormat = new Intl.DateTimeFormat('en-IN', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+import { ServiceHistorySection } from './ServiceHistorySection';
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -263,11 +258,7 @@ export function EmployeeProfileDrawer({
               <Detail label="Employment type">
                 {EMPLOYMENT_TYPES[employee.employmentType]}
               </Detail>
-              <Detail label="Joined">
-                {dateFormat.format(
-                  new Date(`${employee.joiningDate}T00:00:00Z`),
-                )}
-              </Detail>
+              <Detail label="Joined">{showDate(employee.joiningDate)}</Detail>
             </Section>
             <Section title="Contact">
               <Detail label="College email">
@@ -291,6 +282,11 @@ export function EmployeeProfileDrawer({
                   : `${employee.experienceYears} ${employee.experienceYears === 1 ? 'year' : 'years'}`}
               </Detail>
             </Section>
+            <ServiceHistorySection
+              key={`history-${employee.id}`}
+              employee={employee}
+              canEdit={scopeOf('employee.update') === 'all'}
+            />
             {scopeOf('user.manage') && (
               <LoginSection
                 key={employee.id}

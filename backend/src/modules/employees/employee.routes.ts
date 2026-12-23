@@ -40,5 +40,20 @@ export function createEmployeeRouter(
       '/:id',
       ...requirePermission(auth, 'employee.archive'),
       controller.archive,
+    )
+    .get(
+      '/:id/service-history',
+      ...requirePermission(auth, 'employee.read'),
+      controller.history,
+    )
+    .post(
+      '/:id/service-history',
+      ...requirePermission(auth, 'employee.update'),
+      controller.addHistory,
+    )
+    .delete(
+      '/:id/service-history/:eventId',
+      ...requirePermission(auth, 'employee.update'),
+      controller.removeHistory,
     );
 }

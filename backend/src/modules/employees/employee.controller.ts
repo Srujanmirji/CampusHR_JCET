@@ -7,6 +7,7 @@ import {
   employeeCreateSchema,
   employeeListSchema,
   employeeUpdateSchema,
+  serviceHistorySchema,
 } from './employee.schema.js';
 import type { EmployeeService } from './employee.service.js';
 
@@ -60,5 +61,50 @@ export function createEmployeeController(employees: EmployeeService) {
     });
   };
 
-  return { list, get, nextCode, create, update, archive };
+  const history: RequestHandler = async (req, res) => {
+    res.json({ data: await employees.history(access(res), idParam(req)) });
+  };
+
+  const addHistory: RequestHandler = async (req, res) => {
+    const input = parse(serviceHistorySchema, req.body);
+    res.status(201).json({
+      data: await employees.addHistory(
+        access(res),
+        idParam(req),
+        input,
+        req.ip,
+      ),
+    });
+  };
+
+  const removeHistory: RequestHandler = async (req, res) => {
+    const eventId = z.coerce
+      .number()
+      .int()
+      .positive()
+      .safeParse(req.params.eventId);
+    if (!eventId.success) {
+      throw new HttpError(404, 'NOT_FOUND', 'Service history entry not found.');
+    }
+    res.json({
+      data: await employees.removeHistory(
+        access(res),
+        idParam(req),
+        eventId.data,
+        req.ip,
+      ),
+    });
+  };
+
+  return {
+    list,
+    get,
+    nextCode,
+    create,
+    update,
+    archive,
+    history,
+    addHistory,
+    removeHistory,
+  };
 }

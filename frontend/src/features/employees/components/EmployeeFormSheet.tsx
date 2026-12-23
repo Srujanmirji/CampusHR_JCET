@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -13,16 +13,9 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
+  FieldLegend,
+  FieldSet,
 } from '@/components/ui/field';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import {
   Sheet,
   SheetContent,
@@ -32,15 +25,13 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { ApiError } from '@/services/api';
+import { getEmployee, updateEmployee, type Employee } from '../api/employees';
+import { campusToday } from '../utils/dates';
 import {
-  listDepartments,
-  listDesignations,
-} from '@/features/departments/api/departments';
-import {
-  EMPLOYMENT_TYPES,
-  updateEmployee,
-  type Employee,
-} from '../api/employees';
+  DepartmentSelect,
+  DesignationSelect,
+  EmploymentTypeSelect,
+} from './PostSelects';
 
 const optional = z.string().trim().max(200);
 const formSchema = z.object({
@@ -77,6 +68,10 @@ const formSchema = z.object({
   qualification: optional,
   specialization: optional,
   experienceYears: z.string().regex(/^(\d{1,2})?$/, 'Enter whole years, 0–60.'),
+  // Asked only when the department, designation or employment type changes.
+  postChange: z.enum(['', 'posting', 'correction']),
+  effectiveDate: z.string(),
+  orderRef: z.string().trim().max(100),
 });
 type FormValues = z.infer<typeof formSchema>;
 
@@ -98,8 +93,24 @@ function toValues(employee?: Employee): FormValues {
     specialization: employee?.specialization ?? '',
     experienceYears:
       employee?.experienceYears == null ? '' : String(employee.experienceYears),
+    postChange: '',
+    effectiveDate: campusToday(),
+    orderRef: '',
   };
 }
+
+const POST_CHANGES = [
+  {
+    value: 'posting',
+    label: 'New posting',
+    hint: 'They moved to this post. The old one stays in their service history.',
+  },
+  {
+    value: 'correction',
+    label: 'Correction',
+    hint: 'The record was wrong. This fixes the latest entry.',
+  },
+] as const;
 
 /** Edit an employee (HR). New hires are added through Onboarding. */
 export function EmployeeFormSheet({
@@ -112,22 +123,13 @@ export function EmployeeFormSheet({
   employee?: Employee;
 }) {
   const queryClient = useQueryClient();
-  const departments = useQuery({
-    queryKey: ['departments'],
-    queryFn: listDepartments,
-    enabled: open,
-  });
-  const designations = useQuery({
-    queryKey: ['designations'],
-    queryFn: listDesignations,
-    enabled: open,
-  });
   const {
     register,
     control,
     handleSubmit,
     reset,
     setError,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -137,6 +139,39 @@ export function EmployeeFormSheet({
   useEffect(() => {
     if (open) reset(toValues(employee));
   }, [open, employee, reset]);
+
+  // Replaces the opened copy when someone else changed the record.
+  const loadLatest = useMutation({
+    mutationFn: getEmployee,
+    onSuccess: (latest) => {
+      void queryClient.invalidateQueries({ queryKey: ['employees'] });
+      reset(toValues(latest));
+      // reset() forgets the fields until they render again.
+      requestAnimationFrame(() => setFocus('firstName'));
+      toast.success('Latest details loaded. Make your changes again.');
+    },
+    onError: (error) =>
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : 'Could not load. Try again.',
+      ),
+  });
+  const current = loadLatest.data ?? employee;
+  const close = () => {
+    loadLatest.reset();
+    onOpenChange(false);
+  };
+
+  const [departmentId, designationId, employmentType, postChange] = useWatch({
+    control,
+    name: ['departmentId', 'designationId', 'employmentType', 'postChange'],
+  });
+  const hasNewPost =
+    current !== undefined &&
+    (departmentId !== String(current.department.id) ||
+      designationId !== String(current.designation.id) ||
+      employmentType !== current.employmentType);
 
   const save = useMutation({
     mutationFn: (values: FormValues) => {
@@ -155,6 +190,14 @@ export function EmployeeFormSheet({
         specialization: blank(values.specialization),
         experienceYears:
           values.experienceYears === '' ? null : Number(values.experienceYears),
+        updatedAt: current?.updatedAt,
+        ...(hasNewPost &&
+          (values.postChange === 'correction'
+            ? { correction: true }
+            : {
+                effectiveDate: values.effectiveDate,
+                orderRef: blank(values.orderRef),
+              })),
       };
       if (!employee) throw new Error('No employee selected.');
       return updateEmployee(employee.id, input);
@@ -165,15 +208,34 @@ export function EmployeeFormSheet({
       toast.success(
         `Saved ${saved.firstName} ${saved.lastName} (${saved.employeeCode}).`,
       );
-      onOpenChange(false);
+      close();
     },
   });
 
   const submit = handleSubmit(async (values) => {
+    if (hasNewPost && !values.postChange) {
+      setError('postChange', { message: 'Choose new posting or correction.' });
+      // setError can't focus a radio group; setFocus can.
+      setFocus('postChange');
+      return;
+    }
+    if (
+      hasNewPost &&
+      values.postChange === 'posting' &&
+      !values.effectiveDate
+    ) {
+      setError(
+        'effectiveDate',
+        { message: 'Enter the date the new posting starts.' },
+        { shouldFocus: true },
+      );
+      return;
+    }
     try {
       await save.mutateAsync(values);
     } catch (error) {
       setError('root', {
+        type: error instanceof ApiError ? error.code : undefined,
         message:
           error instanceof ApiError
             ? error.message
@@ -192,7 +254,10 @@ export function EmployeeFormSheet({
   });
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet
+      open={open}
+      onOpenChange={(next) => (next ? onOpenChange(true) : close())}
+    >
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
         <SheetHeader>
           <SheetTitle>Edit employee</SheetTitle>
@@ -254,30 +319,12 @@ export function EmployeeFormSheet({
                 control={control}
                 name="departmentId"
                 render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger
-                      id="departmentId"
-                      {...described('departmentId')}
-                    >
-                      <SelectValue
-                        placeholder={
-                          departments.isPending
-                            ? 'Loading…'
-                            : 'Choose a department'
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {departments.data?.map((department) => (
-                        <SelectItem
-                          key={department.id}
-                          value={String(department.id)}
-                        >
-                          {department.name} ({department.code})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <DepartmentSelect
+                    id="departmentId"
+                    value={field.value}
+                    onChange={field.onChange}
+                    {...described('departmentId')}
+                  />
                 )}
               />
               {fieldError('departmentId')}
@@ -319,40 +366,12 @@ export function EmployeeFormSheet({
                   control={control}
                   name="designationId"
                   render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger
-                        id="designationId"
-                        {...described('designationId')}
-                      >
-                        <SelectValue placeholder="Choose" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(['TEACHING', 'NON_TEACHING'] as const).map(
-                          (category) => (
-                            <SelectGroup key={category}>
-                              <SelectLabel>
-                                {category === 'TEACHING'
-                                  ? 'Teaching'
-                                  : 'Non-teaching'}
-                              </SelectLabel>
-                              {designations.data
-                                ?.filter(
-                                  (designation) =>
-                                    designation.category === category,
-                                )
-                                .map((designation) => (
-                                  <SelectItem
-                                    key={designation.id}
-                                    value={String(designation.id)}
-                                  >
-                                    {designation.name}
-                                  </SelectItem>
-                                ))}
-                            </SelectGroup>
-                          ),
-                        )}
-                      </SelectContent>
-                    </Select>
+                    <DesignationSelect
+                      id="designationId"
+                      value={field.value}
+                      onChange={field.onChange}
+                      {...described('designationId')}
+                    />
                   )}
                 />
                 {fieldError('designationId')}
@@ -365,28 +384,77 @@ export function EmployeeFormSheet({
                   control={control}
                   name="employmentType"
                   render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger
-                        id="employmentType"
-                        {...described('employmentType')}
-                      >
-                        <SelectValue placeholder="Choose" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Object.entries(EMPLOYMENT_TYPES).map(
-                          ([value, label]) => (
-                            <SelectItem key={value} value={value}>
-                              {label}
-                            </SelectItem>
-                          ),
-                        )}
-                      </SelectContent>
-                    </Select>
+                    <EmploymentTypeSelect
+                      id="employmentType"
+                      value={field.value}
+                      onChange={field.onChange}
+                      {...described('employmentType')}
+                    />
                   )}
                 />
                 {fieldError('employmentType')}
               </Field>
             </div>
+            {hasNewPost && (
+              <FieldSet
+                className="rounded-lg border p-4"
+                aria-describedby={
+                  errors.postChange ? 'postChange-error' : undefined
+                }
+              >
+                <FieldLegend variant="label" className="px-1">
+                  Is this a new posting or a correction?
+                </FieldLegend>
+                <div className="flex flex-col gap-1">
+                  {POST_CHANGES.map(({ value, label, hint }) => (
+                    <label
+                      key={value}
+                      className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5"
+                    >
+                      <input
+                        type="radio"
+                        value={value}
+                        className="mt-0.5 size-4 shrink-0 accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                        {...register('postChange')}
+                      />
+                      <span className="flex flex-col gap-0.5 text-sm">
+                        <span className="font-medium">{label}</span>
+                        <span className="text-muted-foreground">{hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {fieldError('postChange')}
+                {postChange === 'posting' && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field data-invalid={Boolean(errors.effectiveDate)}>
+                      <FieldLabel htmlFor="effectiveDate">Starts on</FieldLabel>
+                      <Input
+                        id="effectiveDate"
+                        type="date"
+                        max={campusToday()}
+                        {...described('effectiveDate')}
+                        {...register('effectiveDate')}
+                      />
+                      {fieldError('effectiveDate')}
+                    </Field>
+                    <Field data-invalid={Boolean(errors.orderRef)}>
+                      <FieldLabel htmlFor="orderRef">
+                        Office order number (optional)
+                      </FieldLabel>
+                      <Input
+                        id="orderRef"
+                        autoComplete="off"
+                        maxLength={100}
+                        {...described('orderRef')}
+                        {...register('orderRef')}
+                      />
+                      {fieldError('orderRef')}
+                    </Field>
+                  </div>
+                )}
+              </FieldSet>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <Field data-invalid={Boolean(errors.joiningDate)}>
                 <FieldLabel htmlFor="joiningDate">Joining date</FieldLabel>
@@ -435,14 +503,33 @@ export function EmployeeFormSheet({
               {fieldError('specialization')}
             </Field>
           </FieldGroup>
-          {errors.root && (
+          {errors.root && errors.root.type !== 'RECORD_CHANGED' && (
             <FieldError id="employee-form-error">
               {errors.root.message}
             </FieldError>
           )}
+          {errors.root?.type === 'RECORD_CHANGED' && employee && (
+            <div className="flex flex-col items-start gap-3 rounded-lg border border-destructive/30 p-4">
+              <FieldError id="employee-form-error">
+                Someone changed this record after you opened it, so nothing was
+                saved. Loading the latest details replaces what you typed here.
+              </FieldError>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={loadLatest.isPending}
+                onClick={() => loadLatest.mutate(employee.id)}
+              >
+                {loadLatest.isPending && (
+                  <LoaderCircle className="animate-spin" />
+                )}
+                Load latest
+              </Button>
+            </div>
+          )}
         </form>
         <SheetFooter className="flex-row justify-end gap-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={close}>
             Cancel
           </Button>
           <Button type="submit" form="employee-form" disabled={isSubmitting}>

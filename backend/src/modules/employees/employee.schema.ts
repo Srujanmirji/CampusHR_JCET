@@ -54,11 +54,49 @@ export const employeeCreateSchema = z.object({
 });
 export type EmployeeCreateInput = z.infer<typeof employeeCreateSchema>;
 
-export const employeeUpdateSchema = employeeCreateSchema.partial().strict();
+// The updatedAt the editor was looking at, so a stale save can be refused.
+const updatedAtSchema = z.iso.datetime().optional();
+
+export const employeeUpdateSchema = employeeCreateSchema
+  .partial()
+  .extend({
+    updatedAt: updatedAtSchema,
+    // About a change of department, designation or employment type.
+    effectiveDate: z.iso.date().optional(),
+    orderRef: optionalText(100),
+    correction: z.boolean().optional(),
+  })
+  .strict();
 export type EmployeeUpdateInput = z.infer<typeof employeeUpdateSchema>;
 
 // Own-scope updates: contact details only (product/USER_ROLES.md, note 1).
-export const ownUpdateSchema = z.object({ phone: phoneSchema }).strict();
+export const ownUpdateSchema = z
+  .object({ phone: phoneSchema, updatedAt: updatedAtSchema })
+  .strict();
+
+const pastPostSchema = z
+  .object({
+    kind: z.literal('PAST'),
+    effectiveDate: z.iso.date(),
+    departmentId: employeeCreateSchema.shape.departmentId,
+    designationId: employeeCreateSchema.shape.designationId,
+    employmentType: employeeCreateSchema.shape.employmentType,
+    orderRef: optionalText(100),
+  })
+  .strict();
+export type PastPostInput = z.infer<typeof pastPostSchema>;
+
+export const serviceHistorySchema = z.discriminatedUnion('kind', [
+  pastPostSchema,
+  z
+    .object({
+      kind: z.literal('LEFT'),
+      effectiveDate: z.iso.date(),
+      orderRef: optionalText(100),
+    })
+    .strict(),
+]);
+export type ServiceHistoryInput = z.infer<typeof serviceHistorySchema>;
 
 export const employeeListSchema = z.object({
   search: z.string().trim().max(100).optional(),

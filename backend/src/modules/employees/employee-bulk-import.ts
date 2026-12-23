@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { parse } from '../../common/validate.js';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import type { Access } from '../auth/auth.service.js';
+import { joinedEvent } from './service-history.js';
 
 const bulkRowSchema = z.object({
   employeeCode: z.string().trim().min(2).max(40),
@@ -180,8 +181,8 @@ export function createEmployeeBulkImportHandler(prisma: PrismaClient) {
     }
 
     if (!input.dryRun && toCreate.length > 0) {
-      await prisma.$transaction(
-        toCreate.map((item) =>
+      await prisma.$transaction([
+        ...toCreate.map((item) =>
           prisma.employee.create({
             data: {
               employeeCode: item.employeeCode,
@@ -195,13 +196,11 @@ export function createEmployeeBulkImportHandler(prisma: PrismaClient) {
               employmentType: item.employmentType,
               joiningDate: item.joiningDate,
               qualification: item.qualification,
+              serviceEvents: joinedEvent(item, item.joiningDate, actor.userId),
             },
           }),
         ),
-      );
-
-      await prisma.auditLog
-        .create({
+        prisma.auditLog.create({
           data: {
             actorUserId: actor.userId,
             action: 'employee.bulk_import',
@@ -213,8 +212,8 @@ export function createEmployeeBulkImportHandler(prisma: PrismaClient) {
               totalRows: input.rows.length,
             },
           },
-        })
-        .catch(() => {});
+        }),
+      ]);
     }
 
     res.status(input.dryRun ? 200 : 201).json({

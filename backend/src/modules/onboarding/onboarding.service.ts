@@ -5,6 +5,7 @@ import type { Access } from '../auth/auth.service.js';
 import { BCRYPT_COST } from '../auth/auth.service.js';
 import type { Notifier } from '../notifications/notifications.service.js';
 import { nextEmployeeCode } from '../employees/employee.service.js';
+import { joinedEvent } from '../employees/service-history.js';
 import {
   createCandidateSchema,
   decideCandidateSchema,
@@ -590,6 +591,7 @@ export function createOnboardingService(
         specialization: candidate.specialization,
         experienceYears: candidate.experienceYears,
         status: 'ACTIVE',
+        serviceEvents: joinedEvent(candidate, joiningDate, access.userId),
       };
 
       let userInput: Prisma.UserCreateInput | undefined;

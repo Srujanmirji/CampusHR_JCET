@@ -2,16 +2,19 @@ import { HttpError } from '../../common/http-error.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { Access } from '../auth/auth.service.js';
 import { PROTECTED_ROLES, SUPER_ADMIN } from '../users/users.service.js';
-import type {
-  EmployeeRecord,
-  EmployeeRepository,
+import {
+  recordChanged,
+  type EmployeeRecord,
+  type EmployeeRepository,
 } from './employee.repository.js';
 import {
   ownUpdateSchema,
   type EmployeeCreateInput,
   type EmployeeListQuery,
   type EmployeeUpdateInput,
+  type ServiceHistoryInput,
 } from './employee.schema.js';
+import type { ServiceEventRecord } from './service-history.js';
 
 const notFound = () => new HttpError(404, 'NOT_FOUND', 'Employee not found.');
 
@@ -57,6 +60,11 @@ export function toEmployeeDto(employee: EmployeeRecord) {
   };
 }
 
+const toServiceEventDto = (event: ServiceEventRecord) => ({
+  ...event,
+  effectiveDate: event.effectiveDate.toISOString().slice(0, 10),
+});
+
 const toDate = (date: string) => new Date(`${date}T00:00:00Z`);
 
 export function createEmployeeService(repo: EmployeeRepository) {
@@ -67,8 +75,27 @@ export function createEmployeeService(repo: EmployeeRepository) {
     return employee;
   }
 
+  /** Finds the employee for someone who may edit the whole record. */
+  function findForHr(access: Access, id: string) {
+    if (access.scope !== 'all') {
+      throw new HttpError(
+        403,
+        'FORBIDDEN',
+        'Only HR can change service history.',
+      );
+    }
+    return findVisible(access, id);
+  }
+
   async function assertReferences(
-    input: EmployeeUpdateInput,
+    input: Pick<
+      EmployeeUpdateInput,
+      | 'departmentId'
+      | 'designationId'
+      | 'email'
+      | 'employeeCode'
+      | 'biometricPin'
+    >,
     exceptId?: string,
   ) {
     if (
@@ -194,8 +221,18 @@ export function createEmployeeService(repo: EmployeeRepository) {
           'You can only change your own contact details.',
         );
       }
+      const {
+        updatedAt,
+        effectiveDate,
+        orderRef,
+        correction,
+        joiningDate,
+        ...rest
+      } = input;
+      if (updatedAt && Date.parse(updatedAt) !== before.updatedAt.getTime()) {
+        throw recordChanged();
+      }
       await assertReferences(input, id);
-      const { joiningDate, ...rest } = input;
       const updated = await repo.update(
         before,
         {
@@ -203,6 +240,11 @@ export function createEmployeeService(repo: EmployeeRepository) {
           ...(joiningDate ? { joiningDate: toDate(joiningDate) } : {}),
         },
         { actorUserId: access.userId, action: 'employee.update', ip },
+        {
+          effectiveDate: effectiveDate ? toDate(effectiveDate) : undefined,
+          orderRef,
+          correction,
+        },
       );
       return toEmployeeDto(updated);
     },
@@ -235,6 +277,47 @@ export function createEmployeeService(repo: EmployeeRepository) {
         ip,
       });
       return toEmployeeDto(archived);
+    },
+
+    async history(access: Access, id: string) {
+      await findVisible(access, id);
+      return (await repo.history(id)).map(toServiceEventDto);
+    },
+
+    async addHistory(
+      access: Access,
+      id: string,
+      input: ServiceHistoryInput,
+      ip?: string,
+    ) {
+      await findForHr(access, id);
+      if (input.kind === 'PAST') {
+        await assertReferences({
+          departmentId: input.departmentId,
+          designationId: input.designationId,
+        });
+      }
+      const events = await repo.addHistory(id, input, {
+        actorUserId: access.userId,
+        action: 'employee.service_history.add',
+        ip,
+      });
+      return events.map(toServiceEventDto);
+    },
+
+    async removeHistory(
+      access: Access,
+      id: string,
+      eventId: number,
+      ip?: string,
+    ) {
+      await findForHr(access, id);
+      const events = await repo.removeHistory(id, eventId, {
+        actorUserId: access.userId,
+        action: 'employee.service_history.remove',
+        ip,
+      });
+      return events.map(toServiceEventDto);
     },
   };
 }

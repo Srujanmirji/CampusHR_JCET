@@ -27,6 +27,7 @@ test('institutionSettingsSchema accepts defaults and rejects invalid workload bo
 
 test('employee bulk import validates dry-run rows, skips duplicates, and commits valid rows', async () => {
   const created: Array<Record<string, unknown>> = [];
+  const audits: Array<Record<string, unknown>> = [];
   const mockPrisma = {
     department: {
       async findMany() {
@@ -49,16 +50,22 @@ test('employee bulk import validates dry-run rows, skips duplicates, and commits
         ];
       },
       create(args: { data: Record<string, unknown> }) {
-        return args.data;
+        return { list: created, data: args.data };
       },
     },
     auditLog: {
-      async create() {
-        return {};
+      create(args: { data: Record<string, unknown> }) {
+        return { list: audits, data: args.data };
       },
     },
-    async $transaction(ops: Array<Record<string, unknown>>) {
-      created.push(...ops);
+    // Nothing is stored until the transaction runs.
+    async $transaction(
+      ops: Array<{
+        list: Array<Record<string, unknown>>;
+        data: Record<string, unknown>;
+      }>,
+    ) {
+      for (const { list, data } of ops) list.push(data);
       return ops;
     },
   } as unknown as PrismaClient;
@@ -132,6 +139,7 @@ test('employee bulk import validates dry-run rows, skips duplicates, and commits
   assert.equal(dryData.skippedCount, 2);
   assert.equal(dryData.errorCount, 1);
   assert.equal(created.length, 0);
+  assert.equal(audits.length, 0);
 
   // Commit writes only the 1 valid row with its biometricPin
   await handler(
@@ -142,4 +150,12 @@ test('employee bulk import validates dry-run rows, skips duplicates, and commits
   assert.equal(created.length, 1);
   assert.equal(created[0]?.employeeCode, 'JCET-CSE-101');
   assert.equal(created[0]?.biometricPin, '105');
+  assert.partialDeepStrictEqual(created[0], {
+    serviceEvents: { create: { kind: 'JOINED', recordedById: 'admin-1' } },
+  });
+  assert.equal(audits.length, 1);
+  assert.partialDeepStrictEqual(audits[0], {
+    action: 'employee.bulk_import',
+    afterJson: { createdCount: 1, totalRows: 4 },
+  });
 });
