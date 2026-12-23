@@ -178,6 +178,11 @@ export interface AcademicCalendarService {
     date: Date | string,
     context?: CalendarContext,
   ): Promise<DayClassification>;
+  getWorkingDatesBetween(
+    startDate: Date | string,
+    endDate: Date | string,
+    context?: CalendarContext,
+  ): Promise<Date[]>;
   getWorkingDaysBetween(
     startDate: Date | string,
     endDate: Date | string,
@@ -1224,7 +1229,7 @@ export function createAcademicCalendarService(
       };
     },
 
-    async getWorkingDaysBetween(startDateInput, endDateInput, context) {
+    async getWorkingDatesBetween(startDateInput, endDateInput, context) {
       const { dateObj: start } = normalizeDate(startDateInput);
       const { dateObj: end } = normalizeDate(endDateInput);
 
@@ -1236,7 +1241,7 @@ export function createAcademicCalendarService(
         );
       }
 
-      let count = 0;
+      const dates: Date[] = [];
       const current = new Date(start);
 
       // Pre-fetch all calendar days in range for high performance
@@ -1282,26 +1287,35 @@ export function createAcademicCalendarService(
 
         if (explicit) {
           if (explicit.dayType === 'SPECIAL_WORKING_DAY') {
-            count++;
+            dates.push(new Date(current));
           } else if (
             explicit.dayType === 'PUBLIC_HOLIDAY' ||
             explicit.dayType === 'WEEKLY_OFF'
           ) {
             // non-working
           } else if (explicit.isWorkingDay) {
-            count++;
+            dates.push(new Date(current));
           }
         } else {
           const isWorking = patternMap.get(dayOfWeek) ?? dayOfWeek !== 0;
           if (isWorking) {
-            count++;
+            dates.push(new Date(current));
           }
         }
 
         current.setUTCDate(current.getUTCDate() + 1);
       }
 
-      return count;
+      return dates;
+    },
+
+    async getWorkingDaysBetween(startDateInput, endDateInput, context) {
+      const dates = await this.getWorkingDatesBetween(
+        startDateInput,
+        endDateInput,
+        context,
+      );
+      return dates.length;
     },
 
     async getNonWorkingDaysBetween(startDateInput, endDateInput, context) {

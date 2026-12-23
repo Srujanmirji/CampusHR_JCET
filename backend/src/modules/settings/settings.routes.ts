@@ -51,7 +51,7 @@ export function createSettingsRouter(auth: AuthService, prisma: PrismaClient) {
               name: true,
               semesters: {
                 orderBy: { startDate: 'desc' },
-                select: { name: true },
+                select: { name: true, isCurrent: true },
               },
             },
           })
@@ -67,7 +67,9 @@ export function createSettingsRouter(auth: AuthService, prisma: PrismaClient) {
       const byName = new Map(
         designations.map((d) => [d.name.toLowerCase(), d.workload?.maxHours]),
       );
-      const activeSemester = activeYear?.semesters[0]?.name;
+      const activeSemester = activeYear?.semesters.find(
+        (semester) => semester.isCurrent,
+      )?.name;
 
       const data: InstitutionSettings = {
         ...base,

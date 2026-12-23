@@ -21,6 +21,9 @@ import type {
   OnDutyRepository,
 } from './on-duty.repository.js';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_ON_DUTY_SPAN_DAYS = 366;
+
 export function calculateWorkingDays(
   startDateStr: string,
   endDateStr: string,
@@ -82,10 +85,11 @@ export interface OnDutyService {
 }
 
 export interface OnDutyCalendarChecker {
-  isWorkingDay(
-    date: Date | string,
+  getWorkingDatesBetween(
+    startDate: string,
+    endDate: string,
     context?: { departmentId?: number | null; employeeType?: string | null },
-  ): Promise<boolean>;
+  ): Promise<Date[]>;
 }
 
 export function createOnDutyService(
@@ -98,36 +102,23 @@ export function createOnDutyService(
     endDateStr: string,
     context?: { departmentId?: number | null; employeeType?: string | null },
   ): Promise<{ totalDays: number; dates: Date[] }> {
-    if (!calendarService) {
-      return calculateWorkingDays(startDateStr, endDateStr);
-    }
-    const start = new Date(`${startDateStr}T00:00:00Z`);
-    const end = new Date(`${endDateStr}T00:00:00Z`);
-    if (start > end) {
+    const spanDays =
+      (Date.parse(endDateStr) - Date.parse(startDateStr)) / DAY_MS + 1;
+    if (spanDays > MAX_ON_DUTY_SPAN_DAYS) {
       throw new HttpError(
         400,
         'VALIDATION_ERROR',
-        'Start date cannot be after end date.',
+        `On-duty requests cannot exceed ${MAX_ON_DUTY_SPAN_DAYS} days.`,
       );
     }
-    const candidateDates: Date[] = [];
-    const current = new Date(start);
-    while (current <= end) {
-      candidateDates.push(new Date(current));
-      current.setUTCDate(current.getUTCDate() + 1);
+    if (!calendarService) {
+      return calculateWorkingDays(startDateStr, endDateStr);
     }
-    const checks = await Promise.all(
-      candidateDates.map(async (d) => ({
-        date: d,
-        working: await calendarService.isWorkingDay(
-          d.toISOString().slice(0, 10),
-          context,
-        ),
-      })),
+    const dates = await calendarService.getWorkingDatesBetween(
+      startDateStr,
+      endDateStr,
+      context,
     );
-    const dates = checks
-      .filter((item) => item.working)
-      .map((item) => item.date);
     return { totalDays: dates.length, dates };
   }
   async function transition(

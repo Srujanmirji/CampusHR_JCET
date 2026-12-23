@@ -198,14 +198,13 @@ test('on-duty apply and approval exclude calendar holidays when AcademicCalendar
   };
 
   // Tuesday 2026-11-17 is a Public Holiday in the Academic Calendar
+  let calendarLookups = 0;
   const calendar = {
-    async isWorkingDay(date: Date | string) {
-      const str =
-        typeof date === 'string'
-          ? date.slice(0, 10)
-          : date.toISOString().slice(0, 10);
-      if (str === '2026-11-17') return false;
-      return new Date(`${str}T00:00:00Z`).getUTCDay() !== 0;
+    async getWorkingDatesBetween() {
+      calendarLookups += 1;
+      return ['2026-11-16', '2026-11-18'].map(
+        (day) => new Date(`${day}T00:00:00Z`),
+      );
     },
   };
 
@@ -222,6 +221,28 @@ test('on-duty apply and approval exclude calendar holidays when AcademicCalendar
     },
   );
   assert.equal(created.totalDays, 2, 'Holiday on 2026-11-17 must be excluded');
+  assert.equal(calendarLookups, 1, 'one lookup per range, not one per day');
+
+  await assert.rejects(
+    service.apply(
+      {
+        scope: 'own',
+        userId: randomUUID(),
+        employeeId: empId,
+        departmentId: 1,
+      },
+      {
+        category: 'FDP_WORKSHOP',
+        title: 'Endless workshop',
+        description: 'A range far beyond any real duty',
+        venue: 'Bengaluru',
+        startDate: '0001-01-01',
+        endDate: '9999-12-31',
+      },
+    ),
+    /cannot exceed 366 days/,
+  );
+  assert.equal(calendarLookups, 1, 'oversized ranges never reach the database');
 
   await service.review(
     {
@@ -308,7 +329,11 @@ test('settings GET overlays live workload thresholds & academic year, PATCH sync
       async findFirst() {
         return {
           name: '2026-27',
-          semesters: [{ name: 'Odd Semester 2026', isCurrent: true }],
+          // Latest start first, as the query orders them.
+          semesters: [
+            { name: 'Even Semester 2027', isCurrent: false },
+            { name: 'Odd Semester 2026', isCurrent: true },
+          ],
         };
       },
     },
