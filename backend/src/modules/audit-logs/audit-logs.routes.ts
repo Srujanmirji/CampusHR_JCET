@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { escapeCsvCell } from '../../common/csv.js';
 import { parse } from '../../common/validate.js';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import { requirePermission } from '../../middleware/auth.js';
@@ -15,12 +16,6 @@ const auditQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   format: z.enum(['json', 'csv']).default('json'),
 });
-
-function escapeCsvCell(val: string | null | undefined): string {
-  if (!val) return '';
-  const safe = /^[\s]*[=+\-@\t\r\n]/.test(val) ? `'${val}` : val;
-  return /[,"\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
 
 export function createAuditLogsRouter(auth: AuthService, prisma: PrismaClient) {
   const canRead = requirePermission(auth, 'audit_log.read');

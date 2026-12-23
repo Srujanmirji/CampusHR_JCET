@@ -275,8 +275,8 @@ describe('employees and departments (PostgreSQL)', () => {
           phone: '123 4567',
         })
       ).status,
-      403,
-      'HODs have no employee.update',
+      404,
+      'HODs can update only their own record',
     );
   });
 

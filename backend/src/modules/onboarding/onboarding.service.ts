@@ -24,6 +24,15 @@ import type {
   OnboardingRepository,
 } from './onboarding.repository.js';
 
+/** College details printed on letters. */
+export const INSTITUTION = {
+  name: 'Jain College of Engineering & Technology (JCET), Hubballi',
+  address:
+    '404/4/5, Hebballi Road, Sai Nagar, Unkal, Hubballi – 580031, Karnataka',
+  affiliation: 'Approved by AICTE, New Delhi & Affiliated to VTU, Belagavi',
+  authorizedSignatory: 'Principal & Member Secretary',
+};
+
 export function formatAppointmentLetter(candidate: OnboardingCandidateRecord) {
   const issueDate = candidate.issuedAt
     ? candidate.issuedAt.toISOString().slice(0, 10)
@@ -44,13 +53,7 @@ export function formatAppointmentLetter(candidate: OnboardingCandidateRecord) {
     probationMonths: candidate.probationMonths,
     noticePeriodMonths: candidate.noticePeriodMonths,
     expectedJoiningDate: joiningDate,
-    institution: {
-      name: 'Jain College of Engineering & Technology (JCET), Hubballi',
-      address:
-        '404/4/5, Hebballi Road, Sai Nagar, Unkal, Hubballi – 580031, Karnataka',
-      affiliation: 'Approved by AICTE, New Delhi & Affiliated to VTU, Belagavi',
-      authorizedSignatory: 'Principal & Member Secretary',
-    },
+    institution: INSTITUTION,
     termsAndConditions: [
       `1. You will be placed on probation for a period of ${candidate.probationMonths} months from the date of joining.`,
       `2. You will be required to give ${candidate.noticePeriodMonths} months' notice prior to resignation.`,

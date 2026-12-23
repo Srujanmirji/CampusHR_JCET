@@ -1,5 +1,6 @@
 import { Router, type Response } from 'express';
 import { z } from 'zod';
+import { escapeCsvCell } from '../../common/csv.js';
 import { HttpError } from '../../common/http-error.js';
 import { parse } from '../../common/validate.js';
 import type { PrismaClient } from '../../generated/prisma/client.js';
@@ -12,13 +13,6 @@ const accreditationQuerySchema = z.object({
   departmentId: z.coerce.number().int().positive().optional(),
   format: z.enum(['json', 'csv']).default('json'),
 });
-
-function escapeCsvCell(val: string | number | null | undefined): string {
-  if (val === null || val === undefined) return '';
-  const raw = String(val);
-  const safe = /^[\s]*[=+\-@\t\r\n]/.test(raw) ? `'${raw}` : raw;
-  return /[,"\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
 
 function isPhdText(text: string | null | undefined): boolean {
   if (!text) return false;

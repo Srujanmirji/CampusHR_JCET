@@ -46,6 +46,10 @@ department and own leave. Each role is granted only its widest scope per action.
 Approved 13 October 2026. The server seeds these grants from
 `backend/src/modules/auth/permissions.ts`; keep the two in step.
 
+Added in December 2026 and waiting for the owner's approval: the Exits and
+Appraisals rows, and Principal and HOD access to their own record
+(`employee.update`, `employee.read_sensitive`).
+
 `A` = all · `D` = own department · `O` = own records · `—` = no access.
 The key is `resource.action.<scope>`, e.g. `leave.approve.department`.
 
@@ -54,10 +58,10 @@ The key is `resource.action.<scope>`, e.g. `leave.approve.department`.
 | **Employees**                                   |             |          |           |     |         |                    |
 | `employee.read`                                 |      A      |    A     |     A     |  D  |    O    |         O          |
 | `employee.create`                               |      A      |    A     |     —     |  —  |    —    |         —          |
-| `employee.update` ¹                             |      A      |    A     |     —     |  —  |    O    |         O          |
+| `employee.update` ¹                             |      A      |    A     |     O     |  O  |    O    |         O          |
 | `employee.archive`                              |      A      |    A     |     —     |  —  |    —    |         —          |
-| `employee.read_sensitive` (Aadhaar, PAN)        |      A      |    A     |     —     |  —  |    O    |         O          |
-| `academic_record.manage` (qualifications, publications) |      A      |    A     |     O     |  O  |    O    |         O          |
+| `employee.read_sensitive` (personal details)    |      A      |    A     |     O     |  O  |    O    |         O          |
+| `academic_record.manage` (qualifications, publications, training) |      A      |    A     |     O     |  O  |    O    |         O          |
 | **Departments**                                 |             |          |           |     |         |                    |
 | `department.read`                               |      A      |    A     |     A     |  A  |    A    |         A          |
 | `department.manage` (create, edit, assign HOD)  |      A      |    A     |     —     |  —  |    —    |         —          |
@@ -112,6 +116,16 @@ The key is `resource.action.<scope>`, e.g. `leave.approve.department`.
 | `recruitment.read`                              |      A      |    A     |     A     |  D  |    —    |         —          |
 | `recruitment.manage`                            |      A      |    A     |     —     |  —  |    —    |         —          |
 | `recruitment.approve`                           |      —      |    —     |     A     |  D  |    —    |         —          |
+| **Exits**                                       |             |          |           |     |         |                    |
+| `exit.read`                                     |      A      |    A     |     A     |  D  |    O    |         O          |
+| `exit.request` (own resignation)                |      —      |    O     |     O     |  O  |    O    |         O          |
+| `exit.manage` (record, edit, complete)          |      A      |    A     |     —     |  —  |    —    |         —          |
+| `exit.clear` (no-dues ticks)                    |      A      |    A     |     —     |  D  |    —    |         —          |
+| `exit.approve` ⁴                                |      A      |    —     |     A     |  D  |    —    |         —          |
+| **Appraisals**                                  |             |          |           |     |         |                    |
+| `appraisal.submit`                              |      —      |    —     |     —     |  O  |    O    |         —          |
+| `appraisal.read`                                |      —      |    A     |     A     |  D  |    O    |         —          |
+| `appraisal.review`                              |      —      |    —     |     A     |  D  |    —    |         —          |
 | **Helpdesk** (Phase 6)                          |             |          |           |     |         |                    |
 | `helpdesk.create`                               |      O      |    O     |     O     |  O  |    O    |         O          |
 | `helpdesk.manage`                               |      A      |    A     |     —     |  —  |    —    |         —          |
@@ -121,9 +135,14 @@ The key is `resource.action.<scope>`, e.g. `leave.approve.department`.
 | `settings.manage`                               |      A      |    —     |     —     |  —  |    —    |         —          |
 | `audit_log.read`                                |      A      |    —     |     A     |  —  |    —    |         —          |
 
-¹ Own: contact details only (phone, address). Everything else is HR.
+¹ Own: phone, address, emergency contact, blood group, ORCID and Scopus ID. Everything else is HR.
 ² Faculty and staff → HOD → HR (`LEAVE_MANAGEMENT.md`). An HOD's own leave goes to the Principal.
 ³ Only a Super Admin can create, change or assign Super Admin, Principal and HOD logins. HR Admin manages the rest.
+⁴ Who approves an exit:
+
+- Faculty and staff: their HOD or the Principal.
+- An HOD, an HR Admin, or any termination: the Principal.
+- The Principal: a Super Admin, who can decide no other exit.
 
 ### Rules
 
@@ -132,6 +151,13 @@ The key is `resource.action.<scope>`, e.g. `leave.approve.department`.
 - Own-scope self-service (leave, attendance) needs an account linked
   to an employee record. A Super Admin system account without one has none.
 - Granting or removing permissions, and changing a user's role, is audit-logged.
+- **Exits:** nobody decides, clears, edits or completes their own exit, or decides
+  one they recorded. Only a Super Admin completes or archives an HOD, Principal or
+  Super Admin login.
+- **Sudden exits:** turn off the login first, then finish the dues.
+- **Confidential report:** read by the HOD who reviewed that appraisal and by the
+  Principal. Super Admin has no screen for it, but could reset such a login's
+  password. That is audit-logged and signs the person out.
 
 ### Decisions (approved 13 October 2026)
 
