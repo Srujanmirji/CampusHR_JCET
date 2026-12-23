@@ -107,13 +107,19 @@ export interface LeavePolicyService {
   createPolicy(
     access: Access,
     input: CreateLeavePolicyInput,
+    ip?: string,
   ): Promise<LeavePolicyRecord>;
   updatePolicy(
     access: Access,
     id: string,
     input: UpdateLeavePolicyInput,
+    ip?: string,
   ): Promise<LeavePolicyRecord>;
-  deletePolicy(access: Access, id: string): Promise<LeavePolicyRecord>;
+  deletePolicy(
+    access: Access,
+    id: string,
+    ip?: string,
+  ): Promise<LeavePolicyRecord>;
   getEmployee(employeeId: string): Promise<EmployeeWithCategoryRecord>;
   calculateEmployeeBalance(
     access: Access,
@@ -177,6 +183,11 @@ export const DEFAULT_DUTY_MAPPINGS: Record<string, 'ODE' | 'OOD'> = {
   OFFICIAL_COLLEGE_DUTY: 'OOD',
 };
 
+// A scoped login missing the department or employee that scopes it sees nothing.
+const hasNoScope = (access: Access) =>
+  (access.scope === 'department' && !access.departmentId) ||
+  (access.scope === 'own' && !access.employeeId);
+
 export function createLeavePolicyService(
   policyRepo: LeavePolicyRepository,
   leaveRepo: LeaveRepository,
@@ -205,6 +216,7 @@ export function createLeavePolicyService(
 
   return {
     async listPolicies(access: Access, query: QueryLeavePolicyInput) {
+      if (hasNoScope(access)) return [];
       const where: Parameters<typeof policyRepo.findPolicies>[0] = {};
       if (query.policyYear) where.policyYear = query.policyYear;
       if (query.employeeCategory)
@@ -239,7 +251,6 @@ export function createLeavePolicyService(
       }
       if (
         access.scope === 'department' &&
-        access.departmentId &&
         employee.departmentId !== access.departmentId
       ) {
         throw forbidden(
@@ -315,7 +326,11 @@ export function createLeavePolicyService(
       return policy;
     },
 
-    async createPolicy(access: Access, rawInput: CreateLeavePolicyInput) {
+    async createPolicy(
+      access: Access,
+      rawInput: CreateLeavePolicyInput,
+      ip?: string,
+    ) {
       assertManage(access);
       const input = createLeavePolicySchema.parse(rawInput);
 
@@ -331,6 +346,12 @@ export function createLeavePolicyService(
       }
 
       return policyRepo.writePolicy(async (transaction) => {
+        // Used days are counted by leave type, so every policy needs one.
+        const leaveTypeId = await transaction.findLeaveTypeId(input.code);
+        if (leaveTypeId === null) {
+          throw invalid(`There is no leave type with the code ${input.code}`);
+        }
+
         // Check duplicate or overlapping effective date range in same scope
         const policies = await transaction.findPolicies({
           code: input.code,
@@ -361,7 +382,7 @@ export function createLeavePolicyService(
         );
         const nextVersion = maxVersion + 1;
 
-        return transaction.createPolicy({
+        const created = await transaction.createPolicy({
           code: input.code,
           name: input.name,
           description: input.description ?? null,
@@ -372,7 +393,7 @@ export function createLeavePolicyService(
           departmentId: input.departmentId ?? null,
           policyGroupId: input.policyGroupId ?? null,
           approvalStatus: input.approvalStatus ?? 'AWAITING_APPROVAL',
-          leaveTypeId: input.leaveTypeId ?? null,
+          leaveTypeId,
           annualEntitlement: input.annualEntitlement ?? null,
           entitlementUnit: input.entitlementUnit ?? 'DAYS',
           carryForwardAllowed: input.carryForwardAllowed ?? false,
@@ -400,6 +421,14 @@ export function createLeavePolicyService(
           effectiveFrom: newFrom,
           effectiveTo: newTo,
         });
+        await transaction.audit({
+          actorUserId: access.userId,
+          action: 'leave_policy.create',
+          resourceId: created.id,
+          after: created,
+          ip,
+        });
+        return created;
       });
     },
 
@@ -407,6 +436,7 @@ export function createLeavePolicyService(
       access: Access,
       id: string,
       input: UpdateLeavePolicyInput,
+      ip?: string,
     ) {
       assertManage(access);
       return policyRepo.writePolicy(async (transaction) => {
@@ -469,6 +499,11 @@ export function createLeavePolicyService(
               existing.version ?? 1,
             ) + 1,
         };
+        if (existing.leaveTypeId === null) {
+          updateData.leaveTypeId = await transaction.findLeaveTypeId(
+            existing.code,
+          );
+        }
         if (input.name !== undefined) updateData.name = input.name;
         if (input.description !== undefined)
           updateData.description = input.description;
@@ -478,6 +513,8 @@ export function createLeavePolicyService(
           updateData.approvalStatus = input.approvalStatus;
         if (input.annualEntitlement !== undefined)
           updateData.annualEntitlement = input.annualEntitlement;
+        if (input.entitlementUnit !== undefined)
+          updateData.entitlementUnit = input.entitlementUnit;
         if (input.carryForwardAllowed !== undefined)
           updateData.carryForwardAllowed = input.carryForwardAllowed;
         if (input.carryForwardLimit !== undefined)
@@ -518,16 +555,33 @@ export function createLeavePolicyService(
         if (input.effectiveFrom) updateData.effectiveFrom = nextFrom;
         if (input.effectiveTo !== undefined) updateData.effectiveTo = nextTo;
 
-        return transaction.updatePolicy(id, updateData);
+        const updated = await transaction.updatePolicy(id, updateData);
+        await transaction.audit({
+          actorUserId: access.userId,
+          action: 'leave_policy.update',
+          resourceId: id,
+          before: existing,
+          after: updated,
+          ip,
+        });
+        return updated;
       });
     },
 
-    async deletePolicy(access: Access, id: string) {
+    async deletePolicy(access: Access, id: string, ip?: string) {
       assertManage(access);
       return policyRepo.writePolicy(async (transaction) => {
         const existing = await transaction.findPolicyById(id);
         if (!existing) throw notFound('Leave policy not found');
-        return transaction.deletePolicy(id);
+        const deleted = await transaction.deletePolicy(id);
+        await transaction.audit({
+          actorUserId: access.userId,
+          action: 'leave_policy.delete',
+          resourceId: id,
+          before: existing,
+          ip,
+        });
+        return deleted;
       });
     },
 
@@ -825,13 +879,16 @@ export function createLeavePolicyService(
       access: Access,
       query: QueryLeaveBalanceAdjustmentInput,
     ) {
+      if (hasNoScope(access)) return [];
       const where: Parameters<typeof policyRepo.findAdjustments>[0] = {};
       if (query.employeeId) where.employeeId = query.employeeId;
       if (query.policyYear) where.policyYear = query.policyYear;
       if (query.leaveCode) where.leaveCode = query.leaveCode.toUpperCase();
 
-      if (access.scope === 'own' && access.employeeId) {
-        where.employeeId = access.employeeId;
+      if (access.scope === 'own') {
+        where.employeeId = access.employeeId!;
+      } else if (access.scope === 'department') {
+        where.employee = { departmentId: access.departmentId! };
       }
 
       return policyRepo.findAdjustments(where);

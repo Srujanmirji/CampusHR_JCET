@@ -1,6 +1,10 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Router } from 'express';
 import type { PrismaClient } from '../../generated/prisma/client.js';
+import {
+  copyPoliciesToYear,
+  targetPolicyYear,
+} from '../leave/leave-policy-year.js';
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -62,6 +66,12 @@ export function createCronCleanupRouter(
       }),
     ]);
 
+    // Last, so a failure here (logged, 500) never stops the purge.
+    const policiesCreated = await copyPoliciesToYear(
+      prisma,
+      targetPolicyYear(new Date(now)),
+    );
+
     res.json({
       status: 'ok',
       purged: {
@@ -69,6 +79,7 @@ export function createCronCleanupRouter(
         passwordResetChallenges: challenges.count,
         passwordResetThrottles: throttles.count,
       },
+      policiesCreated,
     });
   });
 }

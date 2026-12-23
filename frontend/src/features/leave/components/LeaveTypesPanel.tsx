@@ -62,11 +62,30 @@ import { getLeaveTheme } from '../utils/leave';
 
 type SubView = 'policies' | 'adjustments' | 'duty-mappings';
 
+const THIS_YEAR = String(new Date().getFullYear());
+const NEXT_YEAR = String(Number(THIS_YEAR) + 1);
+
+/** Warns before HR adds a policy by hand and so stops the December copy. */
+function yearlyCopyNotice(policies: LeavePolicyDto[]): string | null {
+  const count = (year: string) =>
+    policies.filter((p) => p.policyYear === year).length;
+  const next = count(NEXT_YEAR);
+  const current = count(THIS_YEAR);
+  if (next === 0) {
+    return `${NEXT_YEAR} has no policies yet. In December they are copied from ${THIS_YEAR} automatically. Adding one by hand stops that copy.`;
+  }
+  if (next < current / 2) {
+    return `${NEXT_YEAR} has only ${next} of the ${current} policies in ${THIS_YEAR}. Adding a policy by hand stops the automatic copy, so add the rest by hand too.`;
+  }
+  return null;
+}
+
 export function LeaveTypesPanel() {
   const [subView, setSubView] = useState<SubView>('policies');
   const [categoryFilter, setCategoryFilter] = useState<
     'ALL' | 'TEACHING' | 'NON_TEACHING'
   >('ALL');
+  const [year, setYear] = useState(THIS_YEAR);
   const [editingPolicy, setEditingPolicy] = useState<
     LeavePolicyDto | 'new' | null
   >(null);
@@ -90,7 +109,14 @@ export function LeaveTypesPanel() {
   });
 
   const policies = policiesQuery.data ?? [];
+  const years = [
+    ...new Set([THIS_YEAR, NEXT_YEAR, ...policies.map((p) => p.policyYear)]),
+  ].sort();
+  const copyNotice = policiesQuery.isSuccess
+    ? yearlyCopyNotice(policies)
+    : null;
   const filteredPolicies = policies.filter((p) => {
+    if (p.policyYear !== year) return false;
     if (categoryFilter === 'ALL') return true;
     return p.employeeCategory === categoryFilter || p.appliesToAllCategories;
   });
@@ -119,7 +145,7 @@ export function LeaveTypesPanel() {
           </div>
         </div>
 
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b pb-3">
+        <div className="mt-4 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b pb-3">
           <Tabs
             value={subView}
             onValueChange={(val) => setSubView(val as SubView)}
@@ -141,29 +167,62 @@ export function LeaveTypesPanel() {
           </Tabs>
 
           {subView === 'policies' && (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground font-medium">
-                Workforce:
-              </span>
-              <Select
-                value={categoryFilter}
-                onValueChange={(val) =>
-                  setCategoryFilter(val as 'ALL' | 'TEACHING' | 'NON_TEACHING')
-                }
-              >
-                <SelectTrigger className="h-8 w-44 text-xs">
-                  <SelectValue placeholder="All Categories" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All Staff Categories</SelectItem>
-                  <SelectItem value="TEACHING">
-                    Teaching Faculty Only
-                  </SelectItem>
-                  <SelectItem value="NON_TEACHING">
-                    Non-Teaching Staff Only
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="policy-year-filter"
+                  className="text-xs text-muted-foreground font-medium"
+                >
+                  Year:
+                </label>
+                <Select value={year} onValueChange={setYear}>
+                  <SelectTrigger
+                    id="policy-year-filter"
+                    className="h-8 w-28 text-xs"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {years.map((option) => (
+                      <SelectItem key={option} value={option}>
+                        {option}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="policy-workforce-filter"
+                  className="text-xs text-muted-foreground font-medium"
+                >
+                  Workforce:
+                </label>
+                <Select
+                  value={categoryFilter}
+                  onValueChange={(val) =>
+                    setCategoryFilter(
+                      val as 'ALL' | 'TEACHING' | 'NON_TEACHING',
+                    )
+                  }
+                >
+                  <SelectTrigger
+                    id="policy-workforce-filter"
+                    className="h-8 w-44 text-xs"
+                  >
+                    <SelectValue placeholder="All Categories" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">All Staff Categories</SelectItem>
+                    <SelectItem value="TEACHING">
+                      Teaching Faculty Only
+                    </SelectItem>
+                    <SelectItem value="NON_TEACHING">
+                      Non-Teaching Staff Only
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           )}
         </div>
@@ -188,6 +247,12 @@ export function LeaveTypesPanel() {
               </div>
             </div>
 
+            {copyNotice && year === NEXT_YEAR && (
+              <p className="mx-6 my-2 rounded-lg border bg-muted/40 p-3 text-xs text-foreground">
+                {copyNotice}
+              </p>
+            )}
+
             {policiesQuery.isPending ? (
               <div className="flex flex-col gap-2 px-6 py-4">
                 <Skeleton className="h-12 w-full" />
@@ -204,7 +269,7 @@ export function LeaveTypesPanel() {
             ) : filteredPolicies.length === 0 ? (
               <EmptyState
                 title="No policies found"
-                description="No policies match the selected workforce filter. Add a policy or select all categories."
+                description="No policies match this year and workforce. Choose another year, select all categories, or add a policy."
               />
             ) : (
               <div className="overflow-x-auto">
@@ -278,7 +343,7 @@ export function LeaveTypesPanel() {
 
                           <TableCell className="text-right tabular-nums font-semibold">
                             {pol.annualEntitlement !== null ? (
-                              `${pol.annualEntitlement} ${pol.entitlementUnit.toLowerCase()}`
+                              `${pol.annualEntitlement} ${pol.entitlementUnit.toLowerCase().replaceAll('_', ' ')}`
                             ) : (
                               <span className="text-xs text-muted-foreground font-normal">
                                 As per policy
@@ -533,6 +598,9 @@ export function LeaveTypesPanel() {
       {editingPolicy && (
         <EditPolicyDialog
           policy={editingPolicy === 'new' ? undefined : editingPolicy}
+          initialYear={year}
+          years={years}
+          copyNotice={copyNotice}
           onClose={() => setEditingPolicy(null)}
         />
       )}
@@ -546,9 +614,15 @@ export function LeaveTypesPanel() {
 
 function EditPolicyDialog({
   policy,
+  initialYear,
+  years,
+  copyNotice,
   onClose,
 }: {
   policy?: LeavePolicyDto;
+  initialYear: string;
+  years: string[];
+  copyNotice: string | null;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -559,7 +633,9 @@ function EditPolicyDialog({
   const [code, setCode] = useState(policy?.code ?? 'CL');
   const [name, setName] = useState(policy?.name ?? '');
   const [description, setDescription] = useState(policy?.description ?? '');
-  const [policyYear, setPolicyYear] = useState(policy?.policyYear ?? '2026');
+  const [policyYear, setPolicyYear] = useState(
+    policy?.policyYear ?? initialYear,
+  );
   const [category, setCategory] = useState<'TEACHING' | 'NON_TEACHING'>(
     policy?.employeeCategory ?? 'TEACHING',
   );
@@ -591,7 +667,7 @@ function EditPolicyDialog({
     policy?.minimumNoticeDays?.toString() ?? '1',
   );
   const [maximumConsecutiveDays, setMaximumConsecutiveDays] = useState(
-    policy?.maximumConsecutiveDays?.toString() ?? '15',
+    policy ? (policy.maximumConsecutiveDays?.toString() ?? '') : '15',
   );
   const [attendanceStatus, setAttendanceStatus] = useState(
     policy?.attendanceStatus ?? 'ON_LEAVE',
@@ -630,7 +706,10 @@ function EditPolicyDialog({
         requiresAcademicCoverage: category === 'TEACHING',
         requiresOperationalCoverage: category === 'NON_TEACHING',
         active,
-        effectiveFrom: policy?.effectiveFrom ?? '2026-01-01',
+        // The API takes plain dates but returns full timestamps.
+        effectiveFrom: policy
+          ? policy.effectiveFrom.slice(0, 10)
+          : `${policyYear.slice(0, 4)}-01-01`,
       };
       return saveLeavePolicy(policy?.id, payload);
     },
@@ -686,12 +765,22 @@ function EditPolicyDialog({
 
             <Field>
               <FieldLabel htmlFor="pol-year">Policy Year</FieldLabel>
-              <Input
-                id="pol-year"
+              <Select
                 value={policyYear}
-                placeholder="2026"
-                onChange={(e) => setPolicyYear(e.target.value)}
-              />
+                disabled={Boolean(policy)}
+                onValueChange={setPolicyYear}
+              >
+                <SelectTrigger id="pol-year">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {years.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {option}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
 
             <Field>
@@ -716,6 +805,15 @@ function EditPolicyDialog({
               </Select>
             </Field>
           </div>
+
+          {!policy && copyNotice && policyYear === NEXT_YEAR && (
+            <p
+              role="status"
+              className="rounded-lg border bg-muted/40 p-3 text-foreground"
+            >
+              {copyNotice}
+            </p>
+          )}
 
           <Field>
             <FieldLabel htmlFor="pol-name">Policy Display Name</FieldLabel>
@@ -883,7 +981,9 @@ function EditPolicyDialog({
           </div>
 
           <Field>
-            <FieldLabel htmlFor="pol-max">Max Consecutive Days</FieldLabel>
+            <FieldLabel htmlFor="pol-max">
+              Max Consecutive Days (Leave blank for no maximum)
+            </FieldLabel>
             <Input
               id="pol-max"
               inputMode="numeric"
@@ -947,7 +1047,7 @@ function NewAdjustmentDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const [employeeId, setEmployeeId] = useState('');
   const [leaveCode, setLeaveCode] = useState('CL');
-  const [policyYear, setPolicyYear] = useState('2026');
+  const [policyYear, setPolicyYear] = useState(THIS_YEAR);
   const [adjustmentType, setAdjustmentType] = useState<
     'CREDIT' | 'DEBIT' | 'OPENING_CORRECTION'
   >('CREDIT');

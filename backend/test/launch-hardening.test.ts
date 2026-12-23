@@ -257,7 +257,7 @@ test('on-duty apply and approval exclude calendar holidays when AcademicCalendar
   assert.deepEqual(creditedDates, ['2026-11-16', '2026-11-18']);
 });
 
-test('settings GET overlays live workload thresholds & academic year, PATCH syncs WorkloadThreshold, and /api/v1/cron/cleanup purges stale auth rows', async () => {
+test('settings GET overlays live workload thresholds & academic year, PATCH syncs WorkloadThreshold, and /api/v1/cron/cleanup purges stale auth rows', async (t) => {
   const upsertedThresholds: Array<{
     designationId: number;
     maxHours: number;
@@ -265,6 +265,7 @@ test('settings GET overlays live workload thresholds & academic year, PATCH sync
   let deletedSessions = 0;
   let deletedChallenges = 0;
   let deletedThrottles = 0;
+  let policyCopyFails = false;
 
   const adminId = randomUUID();
   const { repo: authRepo } = createMemoryAuthRepository([
@@ -341,6 +342,19 @@ test('settings GET overlays live workload thresholds & academic year, PATCH sync
       async create() {
         return {};
       },
+    },
+    async $transaction(work: (tx: unknown) => Promise<unknown>) {
+      return work({
+        async $executeRaw() {
+          if (policyCopyFails) throw new Error('copy failed');
+          return 12;
+        },
+        auditLog: {
+          async create() {
+            return {};
+          },
+        },
+      });
     },
     refreshSession: {
       async deleteMany() {
@@ -446,14 +460,26 @@ test('settings GET overlays live workload thresholds & academic year, PATCH sync
     const cronBody = (await okCron.json()) as {
       status: string;
       purged: Record<string, number>;
+      policiesCreated: number;
     };
     assert.equal(cronBody.status, 'ok');
+    assert.equal(cronBody.policiesCreated, 12);
     assert.deepEqual(cronBody.purged, {
       refreshSessions: 14,
       passwordResetChallenges: 5,
       passwordResetThrottles: 3,
     });
     assert.equal(deletedSessions + deletedChallenges + deletedThrottles, 22);
+
+    // A failed policy copy is reported, but the purge has already run.
+    policyCopyFails = true;
+    deletedSessions = 0;
+    t.mock.method(console, 'error', () => {});
+    const failedCron = await fetch(`${base}/cron/cleanup`, {
+      headers: { Authorization: 'Bearer cron-secret-at-least-16-chars' },
+    });
+    assert.equal(failedCron.status, 500);
+    assert.equal(deletedSessions, 14);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
