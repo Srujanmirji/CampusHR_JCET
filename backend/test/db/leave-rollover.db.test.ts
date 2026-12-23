@@ -154,6 +154,10 @@ describe('year-end rollover (PostgreSQL)', () => {
         policy('SPL_ML', YEAR, { annualEntitlement: null }),
         // For everyone, and only for one kind of appointment.
         policy('ODE', YEAR, { appliesToAllCategories: true }),
+        policy('ODE', YEAR, {
+          employeeCategory: 'NON_TEACHING',
+          annualEntitlement: 7,
+        }),
         policy('VL', YEAR, { employmentType: 'CONTRACT', ...carries(3) }),
         policy('COMP_OFF', YEAR, { annualEntitlement: 0, ...carries(1) }),
         policy('COMP_OFF', NEXT, { annualEntitlement: 0, ...carries(1) }),
@@ -425,6 +429,8 @@ describe('year-end rollover (PostgreSQL)', () => {
     assert.deepEqual(row('plain', 'OOD'), [12, 12, 0, 0, 12]);
     assert.deepEqual(row('plain', 'SPL_ML'), [null, null, 0, 0, null]);
     assert.deepEqual(row('contract', 'VL'), [10, 11, 3, 8, 13]);
+    // The policy for their own category wins over the one for everyone.
+    assert.deepEqual(row('clerk', 'ODE'), [7, 4, 0, 4, 7]);
     assert.equal(row('plain', 'VL'), undefined);
     assert.equal(row('plain', 'MATERNITY'), undefined);
     assert.equal(row('plain', 'PATERNITY'), undefined);

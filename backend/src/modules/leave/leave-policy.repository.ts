@@ -544,8 +544,13 @@ export function createLeavePolicyRepository(
             });
             return saved.count;
           },
-          // Under the 30 seconds a request may take.
-          { maxWait: 5_000, timeout: 20_000 },
+          {
+            // Each statement must see what the run it waited for has saved.
+            isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+            // Under the 30 seconds a request may take.
+            maxWait: 5_000,
+            timeout: 20_000,
+          },
         );
       } catch (error) {
         if ((error as { code?: string }).code === 'P2002') {
