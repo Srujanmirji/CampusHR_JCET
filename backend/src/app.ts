@@ -73,6 +73,9 @@ import { createWorkAssignmentRouter } from './modules/work-assignments/work-assi
 import { createOnboardingRepository } from './modules/onboarding/onboarding.repository.js';
 import { createOnboardingService } from './modules/onboarding/onboarding.service.js';
 import { createOnboardingRouter } from './modules/onboarding/onboarding.routes.js';
+import { createExitRepository } from './modules/exits/exits.repository.js';
+import { createExitRouter } from './modules/exits/exits.routes.js';
+import { createExitService } from './modules/exits/exits.service.js';
 import { createOnDutyRepository } from './modules/on-duty/on-duty.repository.js';
 import { createOnDutyService } from './modules/on-duty/on-duty.service.js';
 import { createOnDutyRouter } from './modules/on-duty/on-duty.routes.js';
@@ -122,6 +125,7 @@ export const REGISTERED_SPA_ROUTES = new Set([
   '/circulars',
   '/work-assignments',
   '/onboarding',
+  '/exits',
   '/reports',
   '/accreditation',
   '/notifications',
@@ -377,6 +381,13 @@ export function createApp(
         createOnboardingRepository(prisma),
         notifications.notifier,
       ),
+    ),
+  );
+  app.use(
+    '/api/v1/exits',
+    createExitRouter(
+      auth,
+      createExitService(createExitRepository(prisma), notifications.notifier),
     ),
   );
   app.use(

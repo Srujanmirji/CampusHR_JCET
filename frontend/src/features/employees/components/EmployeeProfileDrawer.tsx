@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Archive, LoaderCircle, Pencil, Phone } from 'lucide-react';
+import { Archive, DoorOpen, LoaderCircle, Pencil, Phone } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -25,6 +26,7 @@ import {
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { useScope } from '@/features/auth/hooks/useCan';
 import { useSession } from '@/features/auth/hooks/useSession';
+import { ExitFormDialog } from '@/features/exits/components/ExitFormDialog';
 import { ApiError } from '@/services/api';
 import {
   archiveEmployee,
@@ -63,7 +65,9 @@ export function EmployeeProfileDrawer({
   const scopeOf = useScope();
   const session = useSession();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [isRecordingExit, setIsRecordingExit] = useState(false);
   const [phone, setPhone] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState('');
 
@@ -110,6 +114,7 @@ export function EmployeeProfileDrawer({
   const canEditPhone =
     active && !canEditAll && isSelf && scopeOf('employee.update') === 'own';
   const canArchive = active && scopeOf('employee.archive') === 'all';
+  const canRecordExit = active && !isSelf && scopeOf('exit.manage') === 'all';
   const personalScope = scopeOf('employee.read_sensitive');
   const canSeePersonal =
     personalScope === 'all' || (personalScope === 'own' && isSelf);
@@ -161,7 +166,7 @@ export function EmployeeProfileDrawer({
           </SheetHeader>
 
           <div className="flex flex-col gap-5 px-4 pb-6">
-            {(canEditAll || canArchive || canEditPhone) && (
+            {(canEditAll || canArchive || canEditPhone || canRecordExit) && (
               <div className="flex flex-wrap gap-2">
                 {canEditAll && (
                   <Button onClick={onEdit}>
@@ -179,6 +184,15 @@ export function EmployeeProfileDrawer({
                   >
                     <Phone />
                     Update phone
+                  </Button>
+                )}
+                {canRecordExit && (
+                  <Button
+                    variant="outline"
+                    onClick={() => setIsRecordingExit(true)}
+                  >
+                    <DoorOpen />
+                    Record exit
                   </Button>
                 )}
                 {canArchive && (
@@ -325,14 +339,22 @@ export function EmployeeProfileDrawer({
         </SheetContent>
       </Sheet>
 
+      {isRecordingExit && (
+        <ExitFormDialog
+          form={{ mode: 'record', employee: { id: employee.id, name } }}
+          onClose={() => setIsRecordingExit(false)}
+          onSaved={(id) => void navigate(`/exits?exit=${id}`)}
+        />
+      )}
+
       <Dialog open={confirmArchive} onOpenChange={setConfirmArchive}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Archive {name}?</DialogTitle>
             <DialogDescription>
-              They leave the active directory, their CampusHR login is disabled,
-              and any HOD post they hold is cleared. The record and its history
-              are kept.
+              Use this only for a record added by mistake. For someone leaving,
+              record an exit. Archiving disables their CampusHR login and clears
+              any HOD post they hold. The record and its history are kept.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

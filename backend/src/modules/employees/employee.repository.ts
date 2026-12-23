@@ -50,6 +50,28 @@ export const recordChanged = () =>
     'This employee’s record changed after you opened it. Load the latest details and try again.',
   );
 
+export const OPEN_EXIT = {
+  in: ['PENDING', 'APPROVED'],
+} satisfies Prisma.EnumExitStatusFilter;
+
+/** Call with the employee row locked, so a new exit can't arrive meanwhile. */
+export async function assertNoOpenExit(
+  tx: Prisma.TransactionClient,
+  employeeId: string,
+) {
+  const open = await tx.exitRequest.findFirst({
+    where: { employeeId, status: OPEN_EXIT },
+    select: { id: true },
+  });
+  if (open) {
+    throw new HttpError(
+      409,
+      'EXIT_OPEN',
+      'There is already an open exit for this person. Complete or cancel it on the Exits page first.',
+    );
+  }
+}
+
 /** Saves only if nobody changed the employee since `before` was read. */
 async function updateUnchanged(
   tx: Prisma.TransactionClient,
@@ -244,6 +266,10 @@ export function createEmployeeRepository(prisma: PrismaClient) {
     ) {
       return prisma.$transaction(async (tx) => {
         const updated = await updateUnchanged(tx, before, data);
+        // The department decides who approves the exit.
+        if (updated.department.id !== before.department.id) {
+          await assertNoOpenExit(tx, before.id);
+        }
         const history = await recordEmployeeChange(
           tx,
           before,
@@ -267,9 +293,16 @@ export function createEmployeeRepository(prisma: PrismaClient) {
     },
 
     archive(before: EmployeeRecord, audit: Audit) {
-      return prisma.$transaction((tx) =>
-        archiveEmployeeTx(tx, before, campusDay(), audit),
-      );
+      return prisma.$transaction(async (tx) => {
+        const archived = await archiveEmployeeTx(
+          tx,
+          before,
+          campusDay(),
+          audit,
+        );
+        await assertNoOpenExit(tx, before.id);
+        return archived;
+      });
     },
 
     history(employeeId: string) {

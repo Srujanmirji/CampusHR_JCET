@@ -65,7 +65,7 @@ export function formatAppointmentLetter(candidate: OnboardingCandidateRecord) {
 }
 
 /** The same day `months` later, or that month's last day if it is shorter. */
-function addMonths(date: Date, months: number) {
+export function addMonths(date: Date, months: number) {
   const year = date.getUTCFullYear();
   const month = date.getUTCMonth() + months;
   const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();

@@ -1491,14 +1491,21 @@ a:hover .metric-card[data-slot='card'] {
 @media print {
   body:has(.report-print) #root,
   body:has(.report-print) [data-slot='dialog-overlay'],
+  body:has(.report-print) [data-slot='sheet-overlay'],
+  body:has(.report-print) [data-slot='sheet-content'],
   body:has(.report-print) [data-sonner-toaster],
   .report-print [data-report-controls],
   .report-print [data-slot='dialog-close'] {
     display: none !important;
   }
+  html:has(.report-print),
+  body:has(.report-print) {
+    background: white;
+  }
   .report-print {
     position: static;
-    transform: none;
+    /* Dialogs are centred with translate; the build drops it beside transform. */
+    translate: none;
     width: 100%;
     max-width: none;
     max-height: none;

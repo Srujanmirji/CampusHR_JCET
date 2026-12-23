@@ -52,6 +52,7 @@ interface Reminder {
   dueDate: Date;
   title: string;
   body: string;
+  link: string;
 }
 
 const describe = (person: Person) =>
@@ -78,6 +79,7 @@ async function findDue(prisma: PrismaClient, today: Date) {
         dueDate,
         title,
         body: `${describe(person)}: ${label} on ${show(dueDate)}.`,
+        link: `/employees?employee=${person.id}`,
       });
     }
   }
@@ -87,15 +89,20 @@ async function findDue(prisma: PrismaClient, today: Date) {
       lastWorkingDay: { lt: today },
       employee: { status: 'ACTIVE' },
     },
-    select: { lastWorkingDay: true, employee: { select: personSelect } },
+    select: {
+      id: true,
+      lastWorkingDay: true,
+      employee: { select: personSelect },
+    },
   });
-  for (const { lastWorkingDay, employee: person } of exits) {
+  for (const { id, lastWorkingDay, employee: person } of exits) {
     due.push({
       person,
       kind: 'EXIT_OVERDUE',
       dueDate: lastWorkingDay,
       title: 'Last working day has passed',
       body: `${describe(person)}: the last working day was ${show(lastWorkingDay)}. Complete the exit and check that their login is off.`,
+      link: `/exits?exit=${id}`,
     });
   }
   return due.filter(
@@ -127,7 +134,7 @@ export async function sendStaffReminders(
 
   let sent = 0;
   for (const reminder of await findDue(prisma, campusDay(now))) {
-    const { person, kind, dueDate, title, body } = reminder;
+    const { person, kind, dueDate, title, body, link } = reminder;
     const isNew = await prisma.$transaction(async (tx) => {
       // Two runs at once: the second waits here, then adds no row.
       const { count } = await tx.staffReminder.createMany({
@@ -141,7 +148,7 @@ export async function sendStaffReminders(
           kind: 'staff.reminder',
           title,
           body,
-          link: `/employees?employee=${person.id}`,
+          link,
         })),
       });
       return true;

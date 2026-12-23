@@ -18,6 +18,7 @@ import {
   LifeBuoy,
   Award,
   ShieldCheck,
+  DoorOpen,
 } from 'lucide-react';
 
 // `permission` (product/USER_ROLES.md) decides who sees each page; the
@@ -47,6 +48,13 @@ export const navigation: {
     permission: 'recruitment.read',
     label: 'Recruitment & Onboarding',
     icon: UserPlus,
+    group: 'People & academics',
+  },
+  {
+    path: '/exits',
+    permission: 'exit.read',
+    label: 'Exits',
+    icon: DoorOpen,
     group: 'People & academics',
   },
   {
@@ -240,6 +248,13 @@ export const facultyNavigation: {
     group: 'My Services',
   },
   {
+    path: '/exits',
+    permission: 'exit.read',
+    label: 'My Exit',
+    icon: DoorOpen,
+    group: 'My Services',
+  },
+  {
     path: '/circulars',
     permission: 'circular.read',
     label: 'Notice Board',
@@ -315,6 +330,13 @@ export const hodNavigation: {
     permission: 'recruitment.read',
     label: 'Dept. Recruits',
     icon: UserPlus,
+    group: 'Department Staff',
+  },
+  {
+    path: '/exits',
+    permission: 'exit.read',
+    label: 'Dept. Exits',
+    icon: DoorOpen,
     group: 'Department Staff',
   },
   {
@@ -438,6 +460,13 @@ export const principalNavigation: {
     group: 'Institutional People',
   },
   {
+    path: '/exits',
+    permission: 'exit.read',
+    label: 'Exits',
+    icon: DoorOpen,
+    group: 'Institutional People',
+  },
+  {
     path: '/attendance',
     permission: 'attendance.read',
     label: 'Campus Attendance',
@@ -541,6 +570,13 @@ export const nonTeachingNavigation: {
     permission: 'work_assignment.read',
     label: 'My Assigned Work',
     icon: ClipboardList,
+    group: 'My Services & Duties',
+  },
+  {
+    path: '/exits',
+    permission: 'exit.read',
+    label: 'My Exit',
+    icon: DoorOpen,
     group: 'My Services & Duties',
   },
   {

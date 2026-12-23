@@ -107,6 +107,10 @@ export const router = createBrowserRouter([
             ),
           },
           {
+            path: '/exits',
+            lazy: page(() => import('@/features/exits/pages/ExitsPage')),
+          },
+          {
             path: '/reports',
             lazy: page(() => import('@/features/reports/pages/ReportsPage')),
           },

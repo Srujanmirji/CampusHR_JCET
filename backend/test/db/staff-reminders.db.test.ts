@@ -213,11 +213,14 @@ describe('staff dates and reminders (PostgreSQL)', () => {
       });
     }
     /** What HR was told about this person. */
-    async function told(employee: { id: string }, person: Person = hr) {
+    async function told(
+      employee: { id: string; link?: string },
+      person: Person = hr,
+    ) {
       return t.prisma.notification.findMany({
         where: {
           user: { employeeId: person.id },
-          link: `/employees?employee=${employee.id}`,
+          link: employee.link ?? `/employees?employee=${employee.id}`,
         },
         orderBy: { createdAt: 'asc' },
       });
@@ -379,7 +382,7 @@ describe('staff dates and reminders (PostgreSQL)', () => {
         data: Parameters<typeof staff>[0] = {},
       ) => {
         const employee = await staff(data);
-        await t.prisma.exitRequest.create({
+        const { id } = await t.prisma.exitRequest.create({
           data: {
             employeeId: employee.id,
             type: 'TERMINATION',
@@ -390,7 +393,7 @@ describe('staff dates and reminders (PostgreSQL)', () => {
             approver: 'PRINCIPAL',
           },
         });
-        return employee;
+        return { id: employee.id, link: `/exits?exit=${id}` };
       };
       const overdue = await exit('2045-03-01');
       const others = [

@@ -49,6 +49,7 @@ test('SPA fallback allows registered workspace routes and rejects removed or unk
     '/circulars',
     '/work-assignments',
     '/onboarding',
+    '/exits',
     '/reports',
     '/accreditation',
     '/notifications',
@@ -91,5 +92,5 @@ test('SPA fallback allows registered workspace routes and rejects removed or unk
     );
   }
 
-  assert.equal(REGISTERED_SPA_ROUTES.size, 24);
+  assert.equal(REGISTERED_SPA_ROUTES.size, 25);
 });
