@@ -5,6 +5,7 @@ import type { AuthService } from '../auth/auth.service.js';
 import { createEmployeeBulkImportHandler } from './employee-bulk-import.js';
 import { createEmployeeController } from './employee.controller.js';
 import type { EmployeeService } from './employee.service.js';
+import { createPersonalImportHandler } from './personal-details-import.js';
 import { createPersonalDetailsRouter } from './personal-details.routes.js';
 
 export function createEmployeeRouter(
@@ -26,6 +27,11 @@ export function createEmployeeRouter(
       '/bulk-import',
       ...requirePermission(auth, 'employee.create'),
       createEmployeeBulkImportHandler(prisma),
+    );
+    router.post(
+      '/personal-import',
+      ...requirePermission(auth, 'employee.read_sensitive'),
+      createPersonalImportHandler(auth, prisma),
     );
     router.use('/:id/personal', createPersonalDetailsRouter(auth, prisma));
   }

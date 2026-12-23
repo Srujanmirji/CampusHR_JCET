@@ -3,7 +3,11 @@
 import { writeAudit, type AuditEntry } from '../../common/audit.js';
 import { campusDay } from '../../common/campus-time.js';
 import { HttpError } from '../../common/http-error.js';
-import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
+import type {
+  EmployeePersonalDetails,
+  Prisma,
+  PrismaClient,
+} from '../../generated/prisma/client.js';
 import { recordChanged } from './employee.repository.js';
 import {
   personalFieldsSchema,
@@ -13,34 +17,36 @@ import {
 type Actor = Pick<AuditEntry, 'actorUserId' | 'ip'>;
 type FieldName = keyof PersonalFields;
 
-const FIELDS = Object.keys(personalFieldsSchema.shape) as FieldName[];
-const RESOURCE = 'employee_personal_details';
+export const FIELDS = Object.keys(personalFieldsSchema.shape) as FieldName[];
+export const RESOURCE = 'employee_personal_details';
 
-const isoDay = (date: Date | null | undefined) =>
+export const isoDay = (date: Date | null | undefined) =>
   date?.toISOString().slice(0, 10) ?? null;
 
 /** Every field, null when not filled in. */
+export const toFields = (row: EmployeePersonalDetails | null) =>
+  ({
+    ...Object.fromEntries(FIELDS.map((field) => [field, row?.[field] ?? null])),
+    dateOfBirth: isoDay(row?.dateOfBirth),
+    teachingSince: isoDay(row?.teachingSince),
+  }) as PersonalFields;
+
 async function readDetails(tx: Prisma.TransactionClient, employeeId: string) {
   const row = await tx.employeePersonalDetails.findUnique({
     where: { employeeId },
   });
   return {
     updatedAt: row?.updatedAt.toISOString() ?? null,
-    fields: {
-      ...Object.fromEntries(
-        FIELDS.map((field) => [field, row?.[field] ?? null]),
-      ),
-      dateOfBirth: isoDay(row?.dateOfBirth),
-      teachingSince: isoDay(row?.teachingSince),
-    } as PersonalFields,
+    fields: toFields(row),
   };
 }
 
 /**
  * Checks fields against each other, but only the ones being changed, so an
- * old problem elsewhere doesn't block an unrelated edit.
+ * old problem elsewhere doesn't block an unrelated edit. A field left out of
+ * `merged` is unknown, and rules that need it are skipped.
  */
-function assertConsistent(
+export function assertConsistent(
   input: PersonalFields,
   merged: PersonalFields,
   joiningDate: string,
@@ -69,6 +75,8 @@ function assertConsistent(
     refuse('The date they started teaching must be after the date of birth.');
   }
   if (
+    merged.emergencyContactName !== undefined &&
+    merged.emergencyContactPhone !== undefined &&
     changes(
       'emergencyContactName',
       'emergencyContactRelation',
@@ -85,6 +93,13 @@ function assertConsistent(
 
 const toDate = (value: string | null | undefined) =>
   value ? new Date(`${value}T00:00:00Z`) : value;
+
+/** The given fields as stored. */
+export const toColumns = (input: PersonalFields) => ({
+  ...input,
+  dateOfBirth: toDate(input.dateOfBirth),
+  teachingSince: toDate(input.teachingSince),
+});
 
 export function createPersonalDetailsRepository(prisma: PrismaClient) {
   return {
@@ -142,11 +157,7 @@ export function createPersonalDetailsRepository(prisma: PrismaClient) {
           isoDay(employee.joiningDate)!,
         );
 
-        const data = {
-          ...input,
-          dateOfBirth: toDate(input.dateOfBirth),
-          teachingSince: toDate(input.teachingSince),
-        };
+        const data = toColumns(input);
         const { updatedAt } = await tx.employeePersonalDetails.upsert({
           where: { employeeId },
           create: { employeeId, ...data },

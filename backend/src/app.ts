@@ -24,6 +24,7 @@ import {
   createDesignationRouter,
 } from './modules/departments/department.routes.js';
 import { createDepartmentService } from './modules/departments/department.service.js';
+import { createAisheRouter } from './modules/employees/aishe.routes.js';
 import { createEmployeeRepository } from './modules/employees/employee.repository.js';
 import { createEmployeeRouter } from './modules/employees/employee.routes.js';
 import { createEmployeeService } from './modules/employees/employee.service.js';
@@ -441,6 +442,7 @@ export function createApp(
   app.use('/api/v1/settings', createSettingsRouter(auth, prisma));
   app.use('/api/v1/audit-logs', createAuditLogsRouter(auth, prisma));
   app.use('/api/v1/accreditation', createAccreditationRouter(auth, prisma));
+  app.use('/api/v1/aishe', createAisheRouter(auth, prisma));
   app.use('/api/v1/cron', createCronCleanupRouter(prisma, env.CRON_SECRET));
   if (env.NODE_ENV === 'production' && existsSync(webDir)) {
     app.use(express.static(webDir, { index: false, maxAge: '1h' }));
