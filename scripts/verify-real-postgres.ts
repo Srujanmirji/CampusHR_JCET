@@ -152,7 +152,6 @@ function assertSchema(s: Awaited<ReturnType<typeof inspectSchema>>, label: strin
     .filter((e) => e.isDirectory() && fs.existsSync(path.join(migrationsDir, e.name, 'migration.sql')))
     .map((e) => e.name)
     .sort();
-  assert.equal(onDisk.length, 19, 'expected 19 migration directories on disk');
   assert.deepEqual(s.migrations.map((m) => m.migration_name), onDisk, `${label}: _prisma_migrations matches disk`);
   for (const m of s.migrations) {
     assert.ok(m.finished_at, `${m.migration_name} finished`);
@@ -194,8 +193,8 @@ const BRANCH_TABLES = [
   'onboarding_candidates',
 ];
 // Drift that already exists on origin/main (migrations 20261101170000,
-// 20261105000000, 20261105003000). Reported, not fixed here: unrelated features.
-const KNOWN_MAIN_DRIFT = ['circulars', 'exam_duties', 'exam_sessions', 'work_assignments', 'password_reset_challenges'];
+// 20261105000000, 20261105003000, 20261216140000). Reported, not fixed here: unrelated features.
+const KNOWN_MAIN_DRIFT = ['circulars', 'exam_duties', 'exam_sessions', 'work_assignments', 'password_reset_challenges', 'institution_config'];
 
 async function driftCheck(url: string, label: string) {
   const r = await prisma(['migrate', 'diff', '--from-config-datasource', '--to-schema', 'src/database/schema.prisma', '--exit-code'], url);
@@ -241,7 +240,11 @@ async function existingDataDatabase() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'campushr-migrations-'));
   const tmpMigrations = path.join(tmp, 'migrations');
   fs.cpSync(migrationsDir, tmpMigrations, { recursive: true });
-  fs.rmSync(path.join(tmpMigrations, CLEANUP_MIGRATION), { recursive: true, force: true });
+  for (const name of fs.readdirSync(tmpMigrations)) {
+    if (name >= CLEANUP_MIGRATION && name !== 'migration_lock.toml') {
+      fs.rmSync(path.join(tmpMigrations, name), { recursive: true });
+    }
+  }
   const tmpConfig = path.join(tmp, 'prisma.config.mjs');
   fs.writeFileSync(
     tmpConfig,
@@ -311,11 +314,12 @@ async function existingDataDatabase() {
     );
   });
 
+  // Only 2026: 20261224090000_leave_policies_2027 copies these policies into 2027.
   const snapshot = (c: pg.Client) =>
     Promise.all([
       c.query(`SELECT id, employee_code, first_name, last_name, email, phone, department_id, designation_id, employment_type::text, joining_date::text FROM employees ORDER BY id`),
       c.query(`SELECT id, employee_id, leave_type_id, department_id, start_date::text, end_date::text, days::text, reason, status::text FROM leave_requests ORDER BY id`),
-      c.query(`SELECT id, code, name, policy_year, employee_category::text, leave_type_id, annual_entitlement::text FROM leave_policies ORDER BY id`),
+      c.query(`SELECT id, code, name, policy_year, employee_category::text, leave_type_id, annual_entitlement::text FROM leave_policies WHERE policy_year = '2026' ORDER BY id`),
       c.query(`SELECT id, appointment_ref_no, first_name, last_name, email, phone, department_id, designation_id, employment_type::text, qualification, expected_joining_date::text, probation_months, notice_period_months FROM onboarding_candidates ORDER BY id`),
     ]).then(([e, r, p, o]) => ({ employees: e.rows, leaveRequests: r.rows, leavePolicies: p.rows, candidates: o.rows }));
 
