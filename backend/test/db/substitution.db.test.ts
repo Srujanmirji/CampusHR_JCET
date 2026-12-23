@@ -122,12 +122,19 @@ describe('substitution (PostgreSQL)', () => {
   });
   after(() => t.stop());
 
-  test('maternity and paternity leave show as plain leave', async () => {
+  test('nothing in the list tells one type of leave from another', async () => {
     const paths = [
       '/substitution/leave?from=2034-07-01',
       '/substitution/leave/',
     ];
-    for (const code of ['MATERNITY', 'PATERNITY']) {
+    const seen: Record<string, unknown>[] = [];
+    // Casual leave counts 11 working days here, parental leave all 13.
+    for (const [code, days] of [
+      ['CL', 11],
+      ['SPL_ML', 11],
+      ['MATERNITY', 13],
+      ['PATERNITY', 13],
+    ] as const) {
       const type = await t.prisma.leaveType.findUniqueOrThrow({
         where: { code },
       });
@@ -138,7 +145,7 @@ describe('substitution (PostgreSQL)', () => {
           leaveTypeId: type.id,
           startDate: new Date('2034-07-03Z'),
           endDate: new Date('2034-07-15Z'),
-          days: 13,
+          days,
           reason: 'Test',
           status: 'APPROVED',
           approverRoles: ['HOD', 'HR Admin'],
@@ -163,11 +170,14 @@ describe('substitution (PostgreSQL)', () => {
             where: { id: shown.leaveType.id },
           });
           assert.ok(known === 0 && shown.leaveType.id > 0);
+          seen.push({ ...shown, id: null });
         }
       } finally {
         await t.prisma.leaveRequest.delete({ where: { id: leave.id } });
       }
     }
+    assert.equal(seen.length, 8);
+    for (const shown of seen) assert.deepEqual(shown, seen[0]);
   });
 
   test('HODs see approved leave that touches their department’s classes', async () => {

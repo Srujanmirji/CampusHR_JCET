@@ -63,8 +63,8 @@ Until then, an application or a credit is refused.
 - The leave may run into the next year. All its days count in the year it starts.
 - It never carries forward, and the year-end rollover leaves it out.
 - The reason, certificate number, cover note and decision notes are seen only by the
-  applicant, HR Admin, Super Admin and that request's approvers. Notifications and the
-  substitution list just say "Leave".
+  applicant, HR Admin, Super Admin and that request's approvers. Notifications just say
+  "Leave". The substitution list never names the type of any leave.
 - CampusHR does not check who is entitled. The approvers do.
 - Use the web app. The current mobile form refuses leave across 31 December and
   always asks for a reason.

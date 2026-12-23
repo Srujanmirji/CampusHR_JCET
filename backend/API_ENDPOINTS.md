@@ -442,8 +442,9 @@ day covers morning classes for FIRST, afternoon ones for SECOND).
 - `GET /substitution/leave?from=YYYY-MM-DD` → approved leave ending on or after
   `from` (default today) that affects classes in the caller's scope:
   `[{ leave: { id, employee, department, leaveType, startDate, endDate,
-halfDay, days }, classes, covered }]`. Faculty get an empty list. For maternity
-  and paternity leave, `leaveType` is `LEAVE`, here and in the next endpoint.
+halfDay, days }, classes, covered }]`. Faculty get an empty list. Here and in the
+  next endpoint `leaveType` is always `LEAVE`, never the real type, and `days` counts
+  the dates without Sundays, not the days charged.
 - `GET /substitution/leave/:leaveId` → `{ leave, classes: [{ date, hours, entry,
 coverage: null | { id, kind: SUBSTITUTE|NOT_NEEDED, substitute, note,
 assignedAt } }] }`; 404 when nothing is in scope.

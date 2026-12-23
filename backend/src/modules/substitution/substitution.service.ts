@@ -2,7 +2,6 @@ import { HttpError } from '../../common/http-error.js';
 import type { Access } from '../auth/auth.service.js';
 import type { Notifier } from '../notifications/notifications.service.js';
 import type { AcademicCalendarService } from '../academic-calendar/academic-calendar.service.js';
-import { isParentalLeave } from '../leave/leave.rules.js';
 import type { EntryRecord } from '../timetable/timetable.repository.js';
 import { toEntryDto } from '../timetable/timetable.service.js';
 import { weeklyHours } from '../workload/workload.calc.js';
@@ -44,9 +43,10 @@ const personDto = (person: {
 // ponytail: top 25 candidates; enough to choose from in one department.
 const CANDIDATE_LIMIT = 25;
 
-// Shown for maternity and paternity leave: any HOD whose class is affected
-// sees this list, and finding a substitute needs only the dates. The number is
-// no real leave type, and positive because the mobile app requires that.
+// Shown for every leave: any HOD whose class is affected sees this list, and
+// finding a substitute needs only the dates. Hiding just some types would give
+// those away. The number is no real leave type, and positive because the
+// mobile app requires that.
 const PRIVATE_LEAVE_TYPE = { id: 2_147_483_647, code: 'LEAVE', name: 'Leave' };
 
 export function toLeaveDto(leave: LeaveRecord) {
@@ -54,13 +54,14 @@ export function toLeaveDto(leave: LeaveRecord) {
     id: leave.id,
     employee: personDto(leave.employee),
     department: leave.department,
-    leaveType: isParentalLeave(leave.leaveType.code)
-      ? PRIVATE_LEAVE_TYPE
-      : leave.leaveType,
+    leaveType: PRIVATE_LEAVE_TYPE,
     startDate: isoDate(leave.startDate),
     endDate: isoDate(leave.endDate),
     halfDay: leave.halfDay,
-    days: leave.days,
+    // Not the days charged: parental leave can count Sundays, others do not.
+    days: leave.halfDay
+      ? 0.5
+      : leaveDates(leave.startDate, leave.endDate).length,
   };
 }
 
