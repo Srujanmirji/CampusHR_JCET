@@ -1,5 +1,4 @@
 import { HttpError } from '../../common/http-error.js';
-import type { Prisma } from '../../generated/prisma/client.js';
 import type { Access } from '../auth/auth.service.js';
 import type { AcademicCalendarService } from '../academic-calendar/academic-calendar.service.js';
 import {
@@ -19,7 +18,13 @@ import type {
   LeavePolicyRepository,
   OnDutyDutyMappingRecord,
 } from './leave-policy.repository.js';
-import { policyBalance, type ComputedLeaveBalance } from './leave-balance.js';
+import {
+  applicablePolicies,
+  isRolloverEntry,
+  policyBalance,
+  policyForCode,
+  type ComputedLeaveBalance,
+} from './leave-balance.js';
 import type { LeaveRepository } from './leave.repository.js';
 import {
   needsApprovedPolicy,
@@ -82,6 +87,21 @@ export interface LeavePolicyService {
     input: CreateLeaveBalanceAdjustmentInput,
     ip?: string,
   ): Promise<LeaveBalanceAdjustmentRecord>;
+  /** Everything the year-end rollover needs, in a fixed number of queries. */
+  loadRollover(
+    departmentId: number | undefined,
+    fromYear: number,
+    toYear: number,
+  ): Promise<{
+    employees: EmployeeWithCategoryRecord[];
+    policiesFrom: LeavePolicyRecord[];
+    policiesTo: LeavePolicyRecord[];
+    /** Of `fromYear`, newest first. */
+    adjustments: LeaveBalanceAdjustmentRecord[];
+    /** People whose rollover into `toYear` is already in the ledger. */
+    rolledOver: Set<string>;
+  }>;
+  /** All or nothing; 409 if anyone in `entries` was rolled over before. */
   executeRolloverLedger(
     access: Access,
     fromYear: number,
@@ -94,7 +114,7 @@ export interface LeavePolicyService {
       days: number;
       reason: string;
     }>,
-  ): Promise<LeaveBalanceAdjustmentRecord[]>;
+  ): Promise<number>;
   listAdjustments(
     access: Access,
     query: QueryLeaveBalanceAdjustmentInput,
@@ -177,8 +197,6 @@ export function createLeavePolicyService(
     }
   }
 
-  const inFlightRollovers = new Set<string>();
-
   return {
     async listPolicies(access: Access, query: QueryLeavePolicyInput) {
       if (hasNoScope(access)) return [];
@@ -227,35 +245,7 @@ export function createLeavePolicyService(
       const policies = await policyRepo.findPolicies({
         policyYear: year,
         active: true,
-        OR: [
-          { employeeCategory: employee.designation.category },
-          { appliesToAllCategories: true },
-        ],
-        AND: [
-          {
-            OR: [
-              { departmentId: employee.departmentId },
-              { departmentId: null },
-            ],
-          },
-          {
-            OR: [
-              {
-                employmentType:
-                  employee.employmentType as unknown as Prisma.LeavePolicyWhereInput['employmentType'],
-              },
-              { employmentType: null },
-            ],
-          },
-          {
-            OR: [
-              { policyGroupId: employee.policyGroupId },
-              { policyGroupId: null },
-            ],
-          },
-        ],
       });
-
       const dateMatched = referenceDate
         ? policies.filter(
             (pol) =>
@@ -264,25 +254,7 @@ export function createLeavePolicyService(
                 pol.effectiveTo.getTime() >= referenceDate.getTime()),
           )
         : policies;
-
-      // Filter and pick group-specific or department-specific if both exist for same code
-      const uniqueByCode = new Map<string, LeavePolicyRecord>();
-      for (const pol of dateMatched) {
-        const existing = uniqueByCode.get(pol.code);
-        if (!existing) {
-          uniqueByCode.set(pol.code, pol);
-        } else if (pol.policyGroupId && !existing.policyGroupId) {
-          // Group-specific overrides general policy
-          uniqueByCode.set(pol.code, pol);
-        } else if (pol.departmentId && !existing.departmentId) {
-          // Department specific overrides generic
-          uniqueByCode.set(pol.code, pol);
-        } else if ((pol.version ?? 1) > (existing.version ?? 1)) {
-          uniqueByCode.set(pol.code, pol);
-        }
-      }
-
-      return Array.from(uniqueByCode.values());
+      return applicablePolicies(dateMatched, employee);
     },
 
     async getPolicyById(_access: Access, id: string) {
@@ -655,47 +627,51 @@ export function createLeavePolicyService(
       );
     },
 
+    async loadRollover(departmentId, fromYear, toYear) {
+      const employee = {
+        status: 'ACTIVE' as const,
+        ...(departmentId ? { departmentId } : {}),
+      };
+      const [employees, policiesFrom, policiesTo, adjustments, written] =
+        await Promise.all([
+          policyRepo.findActiveEmployees(departmentId),
+          policyRepo.findPolicies({
+            policyYear: String(fromYear),
+            active: true,
+          }),
+          policyRepo.findPolicies({ policyYear: String(toYear), active: true }),
+          policyRepo.findAdjustments({
+            policyYear: String(fromYear),
+            employee,
+          }),
+          policyRepo.findAdjustments({ policyYear: String(toYear), employee }),
+        ]);
+      return {
+        employees,
+        policiesFrom,
+        policiesTo,
+        adjustments,
+        rolledOver: new Set(
+          written.filter(isRolloverEntry).map((entry) => entry.employeeId),
+        ),
+      };
+    },
+
     async executeRolloverLedger(access, fromYear, toYear, entries) {
       assertManage(access);
-      const lockKey = `${fromYear}_${toYear}`;
-      if (inFlightRollovers.has(lockKey)) {
-        throw new HttpError(
-          409,
-          'ROLLOVER_ALREADY_EXECUTED',
-          `Annual leave rollover from ${fromYear} to ${toYear} is already in progress or has been executed.`,
-        );
-      }
-      inFlightRollovers.add(lockKey);
-      try {
-        const rolloverTag = `[ANNUAL_ROLLOVER_${fromYear}_${toYear}]`;
-        const existingAdjustments = await policyRepo.findAdjustments({
-          policyYear: String(toYear),
-        });
-        const alreadyExecuted = existingAdjustments.some(
-          (adj) =>
-            adj.rolloverFromYear === fromYear ||
-            adj.reason.startsWith(rolloverTag),
-        );
-        if (alreadyExecuted) {
-          throw new HttpError(
-            409,
-            'ROLLOVER_ALREADY_EXECUTED',
-            `Annual leave rollover from ${fromYear} to ${toYear} has already been executed.`,
-          );
-        }
-
-        const prepared: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput[] =
-          [];
-        for (const item of entries) {
-          const employee = await resolveEmployee(item.employeeId);
-          const policy = await policyRepo.findPolicyByCodeAndContext(
-            item.leaveCode,
-            item.policyYear,
-            employee.designation.category,
-            employee.departmentId,
-            employee.policyGroupId,
-          );
-          prepared.push({
+      const [employees, policies] = await Promise.all([
+        policyRepo.findActiveEmployees(),
+        policyRepo.findPolicies({ policyYear: String(toYear), active: true }),
+      ]);
+      const byId = new Map(employees.map((person) => [person.id, person]));
+      return policyRepo.executeRolloverAdjustments(
+        fromYear,
+        toYear,
+        entries.map((item) => {
+          const employee = byId.get(item.employeeId);
+          if (!employee) throw notFound('Employee not found');
+          const policy = policyForCode(policies, item.leaveCode, employee);
+          return {
             employeeId: employee.id,
             leaveTypeId: policy?.leaveTypeId ?? null,
             policyId: policy?.id ?? null,
@@ -706,25 +682,9 @@ export function createLeavePolicyService(
             days: item.days,
             reason: item.reason,
             actorUserId: access.userId,
-          });
-        }
-
-        if (policyRepo.executeRolloverAdjustments) {
-          return await policyRepo.executeRolloverAdjustments(
-            fromYear,
-            toYear,
-            prepared,
-          );
-        }
-
-        const results: LeaveBalanceAdjustmentRecord[] = [];
-        for (const data of prepared) {
-          results.push(await policyRepo.createAdjustment(data));
-        }
-        return results;
-      } finally {
-        inFlightRollovers.delete(lockKey);
-      }
+          };
+        }),
+      );
     },
 
     async listAdjustments(

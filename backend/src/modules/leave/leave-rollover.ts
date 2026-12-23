@@ -1,10 +1,17 @@
 // Year-end leave rollover: preview, run and CSV (features/LEAVE_MANAGEMENT.md).
 // Maternity and paternity leave are left out: they never carry forward.
+import { escapeCsvCell } from '../../common/csv.js';
 import { HttpError } from '../../common/http-error.js';
 import type { Access } from '../auth/auth.service.js';
 import type { Notifier } from '../notifications/notifications.service.js';
 import type { LeavePolicyService } from './leave-policy.service.js';
+import type { LeavePolicyRecord } from './leave-policy.repository.js';
 import type { LeaveRepository, TakenRecord } from './leave.repository.js';
+import {
+  applicablePolicies,
+  policyBalance,
+  policyForCode,
+} from './leave-balance.js';
 import { daysByYear, isParentalLeave, yearBalance } from './leave.rules.js';
 import type { RolloverExecuteInput, RolloverQuery } from './leave.schema.js';
 
@@ -43,13 +50,244 @@ export interface RolloverSummary {
   records: EmployeeRolloverRecord[];
 }
 
+type RolloverBalance = EmployeeRolloverRecord['balances'][number];
+
 const forbidden = (message: string) => new HttpError(403, 'FORBIDDEN', message);
+
+const total = (balances: RolloverBalance[], key: 'carriedForward' | 'lapsed') =>
+  balances.reduce((sum, balance) => sum + balance[key], 0);
+
+function groupByEmployee<T extends { employeeId: string }>(rows: T[]) {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const group = groups.get(row.employeeId);
+    if (group) group.push(row);
+    else groups.set(row.employeeId, [row]);
+  }
+  return groups;
+}
+
+/** Next year's policy, or this year's when there is none, sets the limits. */
+function carryOver(
+  from: LeavePolicyRecord,
+  to: LeavePolicyRecord | undefined,
+  closingBalance: number,
+) {
+  const rules = to ?? from;
+  const carriedForward = rules.carryForwardAllowed
+    ? Math.min(rules.carryForwardLimit ?? 0, closingBalance)
+    : 0;
+  const surplus = Math.max(0, closingBalance - carriedForward);
+  const entitlement = to?.annualEntitlement ?? from.annualEntitlement;
+  return {
+    closingBalance,
+    carriedForward,
+    lapsed: rules.lapseAtYearEnd || rules.carryForwardAllowed ? surplus : 0,
+    nextYearOpening: entitlement === null ? null : entitlement + carriedForward,
+  };
+}
+
+function quotaBalance(
+  type: Awaited<ReturnType<LeaveRepository['types']>>[number],
+  taken: TakenRecord[],
+  fromYear: number,
+  toYear: number,
+  firstYear: number,
+): RolloverBalance {
+  const row = {
+    leaveTypeId: type.id,
+    leaveTypeCode: type.code,
+    leaveTypeName: type.name,
+    yearlyQuota: type.yearlyQuota,
+    carryForwardMax: type.carryForwardMax,
+  };
+  const days = daysByYear(taken, type.id);
+  const from = yearBalance(type, days, fromYear, firstYear);
+  const to = yearBalance(type, days, toYear, firstYear);
+  if (from.entitled === null) {
+    return {
+      ...row,
+      closingBalance: null,
+      carriedForward: 0,
+      lapsed: 0,
+      nextYearOpening: null,
+    };
+  }
+  const closingBalance = Math.max(0, from.entitled - from.used);
+  return {
+    ...row,
+    closingBalance,
+    carriedForward: to.carriedIn,
+    lapsed: Math.max(0, closingBalance - to.carriedIn),
+    nextYearOpening: to.entitled,
+  };
+}
+
+const toRecord = (
+  employee: Awaited<ReturnType<LeaveRepository['activeEmployees']>>[number],
+  balances: RolloverBalance[],
+): EmployeeRolloverRecord => ({
+  employeeId: employee.id,
+  employeeCode: employee.employeeCode,
+  name: `${employee.firstName} ${employee.lastName}`,
+  department: employee.department,
+  joiningDate: employee.joiningDate.toISOString().slice(0, 10),
+  balances,
+});
+
+function summarise(
+  fromYear: number,
+  toYear: number,
+  records: EmployeeRolloverRecord[],
+): RolloverSummary {
+  const departments = new Map<
+    string,
+    RolloverSummary['departmentSummaries'][number]
+  >();
+  for (const { department, balances } of records) {
+    const before = departments.get(department.code);
+    departments.set(department.code, {
+      departmentCode: department.code,
+      departmentName: department.name,
+      employeeCount: (before?.employeeCount ?? 0) + 1,
+      carriedForward:
+        (before?.carriedForward ?? 0) + total(balances, 'carriedForward'),
+      lapsed: (before?.lapsed ?? 0) + total(balances, 'lapsed'),
+    });
+  }
+  const all = records.flatMap((record) => record.balances);
+  return {
+    fromYear,
+    toYear,
+    totalEmployees: records.length,
+    totalDaysCarriedForward: total(all, 'carriedForward'),
+    totalDaysLapsed: total(all, 'lapsed'),
+    departmentSummaries: [...departments.values()],
+    records,
+  };
+}
 
 export function createLeaveRollover(
   repo: LeaveRepository,
   notifier?: Notifier,
   policyService?: LeavePolicyService,
 ) {
+  /** Balances under the leave policies, computed from one load of each table. */
+  async function policyRecords(
+    policies: LeavePolicyService,
+    departmentId: number | undefined,
+    fromYear: number,
+    toYear: number,
+  ) {
+    const [types, data] = await Promise.all([
+      repo.types(),
+      policies.loadRollover(departmentId, fromYear, toYear),
+    ]);
+    const taken = groupByEmployee(
+      await repo.allTaken(data.employees.map((employee) => employee.id)),
+    );
+    const adjustments = groupByEmployee(data.adjustments);
+
+    const records = data.employees.map((employee) => {
+      const nextPolicies = applicablePolicies(data.policiesTo, employee);
+      const balances = applicablePolicies(data.policiesFrom, employee)
+        .filter((policy) => !isParentalLeave(policy.code))
+        .map((policy): RolloverBalance => {
+          const row = {
+            leaveTypeId: types.find((t) => t.code === policy.code)?.id ?? 0,
+            leaveTypeCode: policy.code,
+            leaveTypeName: policy.name,
+            yearlyQuota: policy.annualEntitlement,
+            carryForwardMax: policy.carryForwardLimit ?? 0,
+          };
+          if (policy.annualEntitlement === null) {
+            return {
+              ...row,
+              closingBalance: null,
+              carriedForward: 0,
+              lapsed: 0,
+              nextYearOpening: null,
+            };
+          }
+          // The policy that the balance screens use.
+          const counted =
+            policyForCode(data.policiesFrom, policy.code, employee) ?? policy;
+          const { entitled, used } = policyBalance(
+            counted,
+            employee.joiningDate,
+            fromYear,
+            taken.get(employee.id) ?? [],
+            (adjustments.get(employee.id) ?? []).filter(
+              (adjustment) => adjustment.leaveCode === counted.code,
+            ),
+          );
+          return {
+            ...row,
+            ...carryOver(
+              policy,
+              nextPolicies.find((next) => next.code === policy.code),
+              Math.max(0, entitled === null ? 0 : entitled - used),
+            ),
+          };
+        });
+      return toRecord(employee, balances);
+    });
+    return { records, rolledOver: data.rolledOver };
+  }
+
+  /** Balances from the leave types' own quotas, when there are no policies. */
+  async function quotaRecords(
+    departmentId: number | undefined,
+    fromYear: number,
+    toYear: number,
+  ) {
+    const [types, employees] = await Promise.all([
+      repo.types(),
+      repo.activeEmployees(departmentId),
+    ]);
+    const taken = groupByEmployee(
+      await repo.allTaken(employees.map((employee) => employee.id)),
+    );
+    return employees.map((employee) =>
+      toRecord(
+        employee,
+        types
+          .filter((type) => type.active && !isParentalLeave(type.code))
+          .map((type) =>
+            quotaBalance(
+              type,
+              taken.get(employee.id) ?? [],
+              fromYear,
+              toYear,
+              employee.joiningDate.getUTCFullYear(),
+            ),
+          ),
+      ),
+    );
+  }
+
+  async function load(access: Access, query: RolloverQuery) {
+    if (access.scope === 'own') {
+      throw forbidden(
+        'Only Department Heads and HR Administrators can preview leave rollover.',
+      );
+    }
+    if (access.scope === 'department' && !access.departmentId) {
+      throw forbidden('Your login is not linked to a department.');
+    }
+    const departmentId =
+      access.scope === 'department' ? access.departmentId! : query.departmentId;
+    const fromYear = query.year;
+    const toYear = query.targetYear ?? fromYear + 1;
+    const { records, rolledOver } = policyService
+      ? await policyRecords(policyService, departmentId, fromYear, toYear)
+      : {
+          records: await quotaRecords(departmentId, fromYear, toYear),
+          rolledOver: new Set<string>(),
+        };
+    return { fromYear, toYear, records, rolledOver };
+  }
+
   return {
     /**
      * Previews institutional year-end leave rollover and carry-forward balances.
@@ -58,231 +296,13 @@ export function createLeaveRollover(
       access: Access,
       query: RolloverQuery,
     ): Promise<RolloverSummary> {
-      let deptId = query.departmentId;
-      if (access.scope === 'department') {
-        deptId = access.departmentId ?? undefined;
-      } else if (access.scope === 'own') {
-        throw forbidden(
-          'Only Department Heads and HR Administrators can preview leave rollover.',
-        );
-      }
-
-      const fromYear = query.year;
-      const toYear = query.targetYear ?? fromYear + 1;
-
-      const [types, employees] = await Promise.all([
-        repo.types(),
-        repo.activeEmployees(deptId),
-      ]);
-
-      const employeeIds = employees.map((e) => e.id);
-      const allTaken =
-        employeeIds.length > 0 ? await repo.allTaken(employeeIds) : [];
-
-      const takenByEmp = new Map<string, TakenRecord[]>();
-      for (const t of allTaken) {
-        let list = takenByEmp.get(t.employeeId);
-        if (!list) {
-          list = [];
-          takenByEmp.set(t.employeeId, list);
-        }
-        list.push({
-          leaveTypeId: t.leaveTypeId,
-          startDate: t.startDate,
-          endDate: t.endDate,
-          days: t.days,
-          status: t.status,
-        });
-      }
-
-      let totalDaysCarriedForward = 0;
-      let totalDaysLapsed = 0;
-
-      const deptMap = new Map<
-        string,
-        {
-          departmentCode: string;
-          departmentName: string;
-          employeeCount: number;
-          carriedForward: number;
-          lapsed: number;
-        }
-      >();
-
-      const records: EmployeeRolloverRecord[] = [];
-
-      for (const emp of employees) {
-        let balances: EmployeeRolloverRecord['balances'];
-
-        if (policyService) {
-          const policiesFrom = await policyService.getApplicablePolicies(
-            access,
-            emp.id,
-            String(fromYear),
-          );
-          const policiesTo = await policyService.getApplicablePolicies(
-            access,
-            emp.id,
-            String(toYear),
-          );
-
-          balances = await Promise.all(
-            policiesFrom
-              .filter((policy) => !isParentalLeave(policy.code))
-              .map(async (polFrom) => {
-                const polTo = policiesTo.find((p) => p.code === polFrom.code);
-                const type = types.find((t) => t.code === polFrom.code);
-
-                let closingBalance: number | null = null;
-                let carriedForward = 0;
-                let lapsed = 0;
-                let nextYearOpening: number | null = null;
-
-                if (polFrom.annualEntitlement !== null) {
-                  const balFrom = await policyService.calculateEmployeeBalance(
-                    access,
-                    emp.id,
-                    polFrom.code,
-                    String(fromYear),
-                  );
-
-                  closingBalance = Math.max(
-                    0,
-                    balFrom.entitled !== null
-                      ? balFrom.entitled - balFrom.used
-                      : 0,
-                  );
-
-                  const carryForwardAllowed = polTo
-                    ? polTo.carryForwardAllowed
-                    : polFrom.carryForwardAllowed;
-                  const carryForwardCap =
-                    (polTo
-                      ? polTo.carryForwardLimit
-                      : polFrom.carryForwardLimit) ?? 0;
-                  carriedForward = carryForwardAllowed
-                    ? Math.min(carryForwardCap, closingBalance)
-                    : 0;
-                  const surplus = Math.max(0, closingBalance - carriedForward);
-                  const lapseAtYearEnd = polTo
-                    ? polTo.lapseAtYearEnd
-                    : polFrom.lapseAtYearEnd;
-                  lapsed = lapseAtYearEnd || carryForwardAllowed ? surplus : 0;
-
-                  const toEntitlement =
-                    polTo?.annualEntitlement ?? polFrom.annualEntitlement;
-                  nextYearOpening =
-                    toEntitlement !== null
-                      ? toEntitlement + carriedForward
-                      : null;
-                }
-
-                totalDaysCarriedForward += carriedForward;
-                totalDaysLapsed += lapsed;
-
-                return {
-                  leaveTypeId: type?.id ?? 0,
-                  leaveTypeCode: polFrom.code,
-                  leaveTypeName: polFrom.name,
-                  yearlyQuota: polFrom.annualEntitlement,
-                  carryForwardMax: polFrom.carryForwardLimit ?? 0,
-                  closingBalance,
-                  carriedForward,
-                  lapsed,
-                  nextYearOpening,
-                };
-              }),
-          );
-        } else {
-          const empTaken = takenByEmp.get(emp.id) ?? [];
-          const firstYear = emp.joiningDate.getUTCFullYear();
-
-          balances = types
-            .filter((t) => t.active && !isParentalLeave(t.code))
-            .map((type) => {
-              const takenDays = daysByYear(empTaken, type.id);
-              const balFrom = yearBalance(type, takenDays, fromYear, firstYear);
-              const balTo = yearBalance(type, takenDays, toYear, firstYear);
-
-              let closingBalance: number | null = null;
-              let carriedForward = 0;
-              let lapsed = 0;
-              let nextYearOpening: number | null = null;
-
-              if (type.yearlyQuota !== null && type.yearlyQuota !== undefined) {
-                closingBalance = Math.max(
-                  0,
-                  balFrom.entitled !== null
-                    ? balFrom.entitled - balFrom.used
-                    : 0,
-                );
-                carriedForward = balTo.carriedIn;
-                const surplus = Math.max(0, closingBalance - carriedForward);
-                lapsed = surplus;
-                nextYearOpening = balTo.entitled;
-              }
-
-              totalDaysCarriedForward += carriedForward;
-              totalDaysLapsed += lapsed;
-
-              return {
-                leaveTypeId: type.id,
-                leaveTypeCode: type.code,
-                leaveTypeName: type.name,
-                yearlyQuota: type.yearlyQuota,
-                carryForwardMax: type.carryForwardMax,
-                closingBalance,
-                carriedForward,
-                lapsed,
-                nextYearOpening,
-              };
-            });
-        }
-
-        const empCarried = balances.reduce(
-          (sum, b) => sum + b.carriedForward,
-          0,
-        );
-        const empLapsed = balances.reduce((sum, b) => sum + b.lapsed, 0);
-
-        let deptSummary = deptMap.get(emp.department.code);
-        if (!deptSummary) {
-          deptSummary = {
-            departmentCode: emp.department.code,
-            departmentName: emp.department.name,
-            employeeCount: 0,
-            carriedForward: 0,
-            lapsed: 0,
-          };
-          deptMap.set(emp.department.code, deptSummary);
-        }
-        deptSummary.employeeCount++;
-        deptSummary.carriedForward += empCarried;
-        deptSummary.lapsed += empLapsed;
-
-        records.push({
-          employeeId: emp.id,
-          employeeCode: emp.employeeCode,
-          name: `${emp.firstName} ${emp.lastName}`,
-          department: emp.department,
-          joiningDate: emp.joiningDate.toISOString().slice(0, 10),
-          balances,
-        });
-      }
-
-      return {
-        fromYear,
-        toYear,
-        totalEmployees: employees.length,
-        totalDaysCarriedForward,
-        totalDaysLapsed,
-        departmentSummaries: Array.from(deptMap.values()),
-        records,
-      };
+      const { fromYear, toYear, records } = await load(access, query);
+      return summarise(fromYear, toYear, records);
     },
 
     /**
-     * Executes institutional year-end leave rollover and logs audit entry.
+     * Saves the year-end rollover in the balance ledger. People who already
+     * have one for the new year are left out, so one department can go first.
      */
     async executeRollover(
       access: Access,
@@ -296,53 +316,54 @@ export function createLeaveRollover(
         );
       }
 
-      const summary = await this.previewRollover(access, {
+      const { fromYear, toYear, records, rolledOver } = await load(access, {
         year: input.fromYear,
         targetYear: input.toYear,
         departmentId: input.departmentId,
       });
+      const summary = summarise(
+        fromYear,
+        toYear,
+        records.filter((record) => !rolledOver.has(record.employeeId)),
+      );
 
       if (policyService) {
-        const rolloverTag = `[ANNUAL_ROLLOVER_${input.fromYear}_${input.toYear}]`;
-        const adjustmentEntries: Array<{
-          employeeId: string;
-          leaveCode: string;
-          policyYear: string;
-          adjustmentType: 'CARRY_FORWARD_CORRECTION' | 'LAPSE';
-          days: number;
-          reason: string;
-        }> = [];
-
-        for (const record of summary.records) {
-          for (const b of record.balances) {
-            if (b.carriedForward > 0) {
-              adjustmentEntries.push({
-                employeeId: record.employeeId,
-                leaveCode: b.leaveTypeCode,
-                policyYear: String(input.toYear),
-                adjustmentType: 'CARRY_FORWARD_CORRECTION',
-                days: b.carriedForward,
-                reason: `${rolloverTag} Carried forward ${b.carriedForward} days from ${input.fromYear}`,
-              });
-            }
-            if (b.lapsed > 0) {
-              adjustmentEntries.push({
-                employeeId: record.employeeId,
-                leaveCode: b.leaveTypeCode,
-                policyYear: String(input.toYear),
-                adjustmentType: 'LAPSE',
-                days: b.lapsed,
-                reason: `${rolloverTag} Lapsed ${b.lapsed} unused days from ${input.fromYear}`,
-              });
-            }
-          }
+        const rolloverTag = `[ANNUAL_ROLLOVER_${fromYear}_${toYear}]`;
+        const entries = summary.records.flatMap(({ employeeId, balances }) =>
+          balances.flatMap((balance) => {
+            const entry = {
+              employeeId,
+              leaveCode: balance.leaveTypeCode,
+              policyYear: String(toYear),
+            };
+            return [
+              {
+                ...entry,
+                adjustmentType: 'CARRY_FORWARD_CORRECTION' as const,
+                days: balance.carriedForward,
+                reason: `${rolloverTag} Carried forward ${balance.carriedForward} days from ${fromYear}`,
+              },
+              {
+                ...entry,
+                adjustmentType: 'LAPSE' as const,
+                days: balance.lapsed,
+                reason: `${rolloverTag} Lapsed ${balance.lapsed} unused days from ${fromYear}`,
+              },
+            ].filter(({ days }) => days > 0);
+          }),
+        );
+        if (entries.length === 0 && rolledOver.size > 0) {
+          throw new HttpError(
+            409,
+            'ROLLOVER_ALREADY_EXECUTED',
+            `Annual leave rollover from ${fromYear} to ${toYear} has already been executed.`,
+          );
         }
-
         await policyService.executeRolloverLedger(
           access,
-          input.fromYear,
-          input.toYear,
-          adjustmentEntries,
+          fromYear,
+          toYear,
+          entries,
         );
       }
 
@@ -382,28 +403,23 @@ export function createLeaveRollover(
         `Lapsed Days`,
         `Year ${summary.toYear} Opening Balance`,
       ];
-
-      const rows: string[][] = [];
-      for (const rec of summary.records) {
-        for (const b of rec.balances) {
-          rows.push([
-            rec.employeeCode,
-            `"${rec.name.replace(/"/g, '""')}"`,
-            rec.department.code,
-            b.leaveTypeCode,
-            `"${b.leaveTypeName.replace(/"/g, '""')}"`,
-            b.yearlyQuota !== null ? String(b.yearlyQuota) : 'As per policy',
-            b.closingBalance !== null ? String(b.closingBalance) : '—',
-            String(b.carriedForward),
-            String(b.lapsed),
-            b.nextYearOpening !== null
-              ? String(b.nextYearOpening)
-              : 'As per policy',
-          ]);
-        }
-      }
-
-      return [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
+      const rows = summary.records.flatMap((record) =>
+        record.balances.map((balance) => [
+          record.employeeCode,
+          record.name,
+          record.department.code,
+          balance.leaveTypeCode,
+          balance.leaveTypeName,
+          balance.yearlyQuota ?? 'As per policy',
+          balance.closingBalance ?? '—',
+          balance.carriedForward,
+          balance.lapsed,
+          balance.nextYearOpening ?? 'As per policy',
+        ]),
+      );
+      return [headers, ...rows]
+        .map((cells) => cells.map(escapeCsvCell).join(','))
+        .join('\r\n');
     },
   };
 }

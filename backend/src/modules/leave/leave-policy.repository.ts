@@ -208,11 +208,12 @@ export interface LeavePolicyRepository {
     data: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput,
     ip?: string,
   ): Promise<LeaveBalanceAdjustmentRecord>;
-  executeRolloverAdjustments?(
+  /** Returns how many rows it saved. */
+  executeRolloverAdjustments(
     fromYear: number,
     toYear: number,
     entries: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput[],
-  ): Promise<LeaveBalanceAdjustmentRecord[]>;
+  ): Promise<number>;
   findAdjustments(
     where: Prisma.LeaveBalanceAdjustmentWhereInput,
   ): Promise<LeaveBalanceAdjustmentRecord[]>;
@@ -512,66 +513,45 @@ export function createLeavePolicyRepository(
       });
     },
 
-    async executeRolloverAdjustments(
-      fromYear: number,
-      toYear: number,
-      entries: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput[],
-    ) {
-      const rolloverTag = `[ANNUAL_ROLLOVER_${fromYear}_${toYear}]`;
+    async executeRolloverAdjustments(fromYear, toYear, entries) {
+      const alreadyExecuted = () =>
+        new HttpError(
+          409,
+          'ROLLOVER_ALREADY_EXECUTED',
+          `Annual leave rollover from ${fromYear} to ${toYear} has already been executed for some of these employees. Refresh and try again.`,
+        );
+      const employeeIds = [...new Set(entries.map((row) => row.employeeId))];
       try {
         return await prisma.$transaction(
           async (tx) => {
+            // Another run for any of these people waits here, and then finds
+            // the rows this one saved.
+            await tx.$queryRaw`SELECT id FROM employees WHERE id = ANY(${employeeIds}::uuid[]) ORDER BY id FOR UPDATE`;
             const existing = await tx.leaveBalanceAdjustment.findFirst({
               where: {
+                employeeId: { in: employeeIds },
+                policyYear: String(toYear),
                 OR: [
-                  { policyYear: String(toYear), rolloverFromYear: fromYear },
-                  {
-                    policyYear: String(toYear),
-                    reason: { startsWith: rolloverTag },
-                  },
+                  { rolloverFromYear: { not: null } },
+                  { reason: { startsWith: '[ANNUAL_ROLLOVER_' } },
                 ],
               },
+              select: { id: true },
             });
-            if (existing) {
-              throw new HttpError(
-                409,
-                'ROLLOVER_ALREADY_EXECUTED',
-                `Annual leave rollover from ${fromYear} to ${toYear} has already been executed.`,
-              );
-            }
-            const created: LeaveBalanceAdjustmentRecord[] = [];
-            for (const entry of entries) {
-              const row = await tx.leaveBalanceAdjustment.create({
-                data: entry,
-                include: {
-                  employee: {
-                    select: {
-                      id: true,
-                      employeeCode: true,
-                      firstName: true,
-                      lastName: true,
-                    },
-                  },
-                  actorUser: { select: { id: true, email: true } },
-                },
-              });
-              created.push(row as unknown as LeaveBalanceAdjustmentRecord);
-            }
-            return created;
+            if (existing) throw alreadyExecuted();
+            const saved = await tx.leaveBalanceAdjustment.createMany({
+              data: entries,
+            });
+            return saved.count;
           },
-          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+          // Under the 30 seconds a request may take.
+          { maxWait: 5_000, timeout: 20_000 },
         );
-      } catch (err) {
-        if (err instanceof HttpError) throw err;
-        const code = (err as { code?: string })?.code;
-        if (code === 'P2002' || code === 'P2034') {
-          throw new HttpError(
-            409,
-            'ROLLOVER_ALREADY_EXECUTED',
-            `Annual leave rollover from ${fromYear} to ${toYear} has already been executed.`,
-          );
+      } catch (error) {
+        if ((error as { code?: string }).code === 'P2002') {
+          throw alreadyExecuted();
         }
-        throw err;
+        throw error;
       }
     },
 

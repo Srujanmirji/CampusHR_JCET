@@ -63,8 +63,8 @@ Until then, an application or a credit is refused.
 - The leave may run into the next year. All its days count in the year it starts.
 - It never carries forward, and the year-end rollover leaves it out.
 - The reason, certificate number, cover note and decision notes are seen only by the
-  applicant, HR Admin, Super Admin and that request's approvers. Notifications just
-  say "Leave".
+  applicant, HR Admin, Super Admin and that request's approvers. Notifications and the
+  substitution list just say "Leave".
 - CampusHR does not check who is entitled. The approvers do.
 - Use the web app. The current mobile form refuses leave across 31 December and
   always asks for a reason.
@@ -89,6 +89,25 @@ The centralized Leave Policy Engine is the single source of truth for:
 - Balance formula:
   $$\text{Remaining} = \text{Annual Entitlement} + \text{Carried In} + \text{Adjustments} - \text{Approved} - (\text{reservePending} \times \text{Pending})$$
   *(Rejected, cancelled, or withdrawn requests are never deducted).*
+
+- Which policy applies: one for the person's group and department comes first, then
+  their group, then their department, then the general one. The version decides only
+  between policies of the same kind, so editing the general policy never replaces a
+  group's.
+- Balances belong to the year the leave starts in. The web form shows that year's
+  balance, and approvers see the applicant's.
+
+## Year-end rollover
+
+- HR runs it for the whole college or one department. The Principal and HODs can
+  preview it.
+- It writes the days carried forward and lapsed to the balance ledger. Next year's
+  policy sets the limit, or this year's if there is none.
+- Nobody is rolled over twice into the same year. A later run leaves out the people
+  who already have ledger entries, and the result counts only the rest. If nothing is
+  left to do, it is refused.
+- Someone with nothing to carry or lapse gets no ledger entry, so a later run looks at
+  them again.
 
 ## Permissions & RBAC
 
