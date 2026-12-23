@@ -464,22 +464,24 @@ function TicketDetailDrawer({
             {query.data?.subject ?? 'Loading ticket details…'}
           </SheetDescription>
         </SheetHeader>
-        {query.isLoading ? (
-          <div className="mt-4 flex flex-col gap-3">
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-32 w-full" />
-          </div>
-        ) : query.data ? (
-          <TicketDetailBody
-            key={query.data.id}
-            ticket={query.data}
-            canManage={canManage}
-          />
-        ) : (
-          <p role="alert" className="mt-4 text-sm text-destructive">
-            Ticket could not be loaded.
-          </p>
-        )}
+        <div className="px-4 pb-6">
+          {query.isLoading ? (
+            <div className="mt-4 flex flex-col gap-3">
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-32 w-full" />
+            </div>
+          ) : query.data ? (
+            <TicketDetailBody
+              key={query.data.id}
+              ticket={query.data}
+              canManage={canManage}
+            />
+          ) : (
+            <p role="alert" className="mt-4 text-sm text-destructive">
+              Ticket could not be loaded.
+            </p>
+          )}
+        </div>
       </SheetContent>
     </Sheet>
   );

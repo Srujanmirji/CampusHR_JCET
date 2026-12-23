@@ -108,6 +108,9 @@ The centralized Leave Policy Engine is the single source of truth for:
   left to do, it is refused.
 - The preview shows who is already done and counts only the people and days the next
   run will do. The CSV statement lists everyone.
+- It refuses to run while a policy carries days forward but has no maximum, because
+  balances read a blank maximum as no limit. Earned Leave starts that way, so HR must
+  set its maximum under Leave types first.
 - Someone with nothing to carry or lapse gets no ledger entry, so a later run looks at
   them again.
 

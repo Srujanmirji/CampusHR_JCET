@@ -163,7 +163,8 @@ function RequestDetails({
   const matchingBalance = balances.data?.find((b) => b.leaveType.code === code);
 
   const previousRequests = (historyQuery.data ?? []).filter(
-    (r) => r.id !== request.id,
+    (r) =>
+      r.id !== request.id && Number(r.startDate.slice(0, 4)) === balanceYear,
   );
 
   const act = useMutation({
@@ -443,7 +444,7 @@ function RequestDetails({
         >
           <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
             <History className="size-3.5" />
-            Previous Requests This Year
+            Other Requests in {balanceYear}
           </div>
           <ul className="flex flex-col divide-y rounded-xl border bg-card text-xs">
             {previousRequests.slice(0, 3).map((prev) => (

@@ -103,7 +103,7 @@ try {
   await dialog.locator('#leave-type').click();
   assert.equal(await page.getByRole('option', { name: /OLD/ }).count(), 0);
   await page.getByRole('option', { name: /COMP_OFF/ }).click();
-  await dialog.getByText(`Not set up for ${THIS}`).waitFor();
+  await dialog.getByText(`${THIS} balance not ready yet`).waitFor();
   await dialog.locator('#leave-start').fill(`${NEXT}-03-10`);
   await dialog.getByText(`1 of 1 days left in ${NEXT}`).waitFor();
 
@@ -201,6 +201,7 @@ try {
     toYear: NEXT,
     rolledOverIds: ['done'],
     nothingLeft: false,
+    policiesWithoutLimit: [],
     totalEmployees: 1,
     totalDaysCarriedForward: 0,
     totalDaysLapsed: 5,
@@ -274,6 +275,17 @@ try {
   await page
     .getByText('Leave rollover for 1 employees completed successfully!')
     .waitFor();
+
+  // A policy with no maximum: the button is off and HR is told which one.
+  shown = { ...summary, policiesWithoutLimit: [`Earned Leave (EL ${NEXT})`] };
+  await page.getByRole('button', { name: /rollover/i }).click();
+  await page.getByText('Set a maximum carry forward first.').waitFor();
+  assert.ok(await page.getByRole('button', { name: /^Finalize/ }).isDisabled());
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 812 });
+    await page.screenshot({ path: join(evidence, `limit-${width}.png`) });
+  }
+  await page.keyboard.press('Escape');
 
   // Nobody left: the button is off and the page says why.
   shown = {

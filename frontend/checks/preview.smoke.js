@@ -76,7 +76,7 @@ try {
     '88.5%',
   ]);
   assert.equal(await page.locator('.leave-card tbody tr').count(), 5);
-  assert.equal(await page.locator('nav a.sidebar-link').count(), 11);
+  assert.equal(await page.locator('nav a.sidebar-link').count(), 13);
   assert.equal(await page.locator('nav a.sidebar-link-active').count(), 1);
   assert.equal(
     await page.locator('.chart-canvas svg.recharts-surface').count(),
@@ -494,8 +494,9 @@ try {
   await page.getByLabel('Password', { exact: true }).fill(checkPassword);
   await page.getByRole('button', { name: 'Login', exact: true }).click();
   await page.waitForURL('**/dashboard');
+  await page.locator('main h1').first().waitFor();
   const facultyNav = await page.locator('nav a.sidebar-link').allTextContents();
-  assert.equal(facultyNav.length, 6, `Faculty sidebar: ${facultyNav}`);
+  assert.equal(facultyNav.length, 7, `Faculty sidebar: ${facultyNav}`);
   assert.ok(!facultyNav.some((label) => /Reports|Settings/.test(label)));
   await page.goto(`${base}/reports`);
   await page.getByText('You don’t have access to this page').waitFor();

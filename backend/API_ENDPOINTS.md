@@ -369,11 +369,13 @@ applicant, HR Admin, Super Admin and that request's approver roles.
 ### Year-end rollover
 
 - `GET /leave/rollover/preview?year&targetYear&departmentId` (`leave.read`) → `{ fromYear,
-toYear, rolledOverIds, nothingLeft, totalEmployees, totalDaysCarriedForward,
+toYear, rolledOverIds, nothingLeft, policiesWithoutLimit, totalEmployees, totalDaysCarriedForward,
 totalDaysLapsed, departmentSummaries, records }`. `records` lists everyone.
   `rolledOverIds` are the people already rolled over into `toYear`; the totals and
   `departmentSummaries` leave them out, so they show what a run would do.
-  `nothingLeft` is true when a run would be refused with 409. `targetYear` defaults to
+  `nothingLeft` is true when a run would be refused with 409. `policiesWithoutLimit`
+  names policies that carry days forward with no maximum; a run is then refused with 409
+  `CARRY_FORWARD_LIMIT_MISSING`. `targetYear` defaults to
   the next year. HODs get their department; faculty and staff get 403.
 - `GET /leave/rollover/export` takes the same query → `records` as CSV.
 - `POST /leave/rollover/execute` (`leave_type.manage`) `{ fromYear, toYear,

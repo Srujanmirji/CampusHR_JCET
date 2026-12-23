@@ -24,7 +24,7 @@ After deploying:
   - the 2027 policies are complete. The daily job copies nothing into a year that already has any policy;
   - each policy has a leave type, or its used days are not counted;
   - any minimum service value is right, because it is now enforced;
-  - Earned Leave has a carry-forward limit. Without one, balances carry everything forward but the year-end rollover carries nothing;
+  - Earned Leave has a carry-forward maximum. The built-in policies have none, and the year-end rollover refuses to run until HR sets it;
   - no older maternity, paternity or compensatory off type exists under another code.
 - [ ] Check that an academic year exists, or nobody can start an appraisal.
 

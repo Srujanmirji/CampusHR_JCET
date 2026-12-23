@@ -147,8 +147,8 @@ describe('year-end rollover (PostgreSQL)', () => {
           ...carries(30),
         }),
         policy('EL', YEAR, { employeeCategory: 'NON_TEACHING', ...carries(5) }),
-        // No limit written down; nothing lapses; no policy next year.
-        policy('RH', YEAR, { annualEntitlement: 2, ...carries(null) }),
+        // Carries nothing; nothing lapses; no policy next year.
+        policy('RH', YEAR, { annualEntitlement: 2, ...carries(0) }),
         policy('OOD', YEAR, { annualEntitlement: 12, lapseAtYearEnd: false }),
         policy('OOD', NEXT, { annualEntitlement: 12, lapseAtYearEnd: false }),
         policy('SPL_ML', YEAR, { annualEntitlement: null }),
@@ -718,6 +718,37 @@ describe('year-end rollover (PostgreSQL)', () => {
     );
     assert.equal((await rolledRows()).length, 1);
     await undo();
+  });
+
+  test('a policy that carries forward with no maximum stops the run', async () => {
+    const where = {
+      code: 'EL',
+      policyYear: String(NEXT),
+      departmentId: null,
+      carryForwardLimit: 6,
+    };
+    const { id } = await t.prisma.leavePolicy.findFirstOrThrow({ where });
+    const setLimit = (carryForwardLimit: number | null) =>
+      t.prisma.leavePolicy.update({
+        where: { id },
+        data: { carryForwardLimit },
+      });
+    assert.deepEqual((await preview()).policiesWithoutLimit, []);
+    await setLimit(null);
+    try {
+      assert.deepEqual((await preview()).policiesWithoutLimit, [
+        `EL ${NEXT} (EL ${NEXT})`,
+      ]);
+      await assert.rejects(execute(), {
+        status: 409,
+        code: 'CARRY_FORWARD_LIMIT_MISSING',
+      });
+      assert.equal((await rolledRows()).length, 0);
+      // This department has its own policy, with a maximum.
+      assert.deepEqual((await preview(vtu)).policiesWithoutLimit, []);
+    } finally {
+      await setLimit(6);
+    }
   });
 
   test('names in the CSV cannot run as spreadsheet formulas', async () => {

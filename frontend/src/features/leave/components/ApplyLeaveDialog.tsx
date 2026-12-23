@@ -344,7 +344,7 @@ export function ApplyLeaveDialog({
                         ? 'Checking your balance…'
                         : balances.isError
                           ? 'Couldn’t load your balance'
-                          : `Not set up for ${balanceYear}`
+                          : `${balanceYear} balance not ready yet`
                       : isPolicyBased
                         ? 'As per policy'
                         : `${remaining} of ${balance.entitled} days left in ${balanceYear}`}

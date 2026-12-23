@@ -252,6 +252,8 @@ export interface RolloverSummary {
   rolledOverIds: string[];
   /** Everyone with days to carry or lapse is done: a run is refused. */
   nothingLeft: boolean;
+  /** These carry days forward with no maximum: a run is refused. */
+  policiesWithoutLimit: string[];
   totalEmployees: number;
   totalDaysCarriedForward: number;
   totalDaysLapsed: number;

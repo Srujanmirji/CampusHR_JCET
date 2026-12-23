@@ -45,6 +45,11 @@ export interface RolloverSummary {
   rolledOverIds: string[];
   /** Some are done and nobody else has days to write: a run is refused. */
   nothingLeft: boolean;
+  /**
+   * Policies that carry days forward with no maximum. Balances read that as no
+   * limit, so lapsing the days here would contradict them: a run is refused.
+   */
+  policiesWithoutLimit: string[];
   totalEmployees: number;
   totalDaysCarriedForward: number;
   totalDaysLapsed: number;
@@ -148,6 +153,7 @@ function summarise(
   toYear: number,
   records: EmployeeRolloverRecord[],
   rolledOver: Set<string>,
+  policiesWithoutLimit: string[],
 ): RolloverSummary {
   const left = records.filter((record) => !rolledOver.has(record.employeeId));
   const departments = new Map<
@@ -176,6 +182,7 @@ function summarise(
       .map((record) => record.employeeId),
     nothingLeft:
       rolledOver.size > 0 && totalDaysCarriedForward + totalDaysLapsed === 0,
+    policiesWithoutLimit,
     totalEmployees: left.length,
     totalDaysCarriedForward,
     totalDaysLapsed,
@@ -204,6 +211,7 @@ export function createLeaveRollover(
       await repo.allTaken(data.employees.map((employee) => employee.id)),
     );
     const adjustments = groupByEmployee(data.adjustments);
+    const withoutLimit = new Set<string>();
 
     const records = data.employees.map((employee) => {
       const nextPolicies = applicablePolicies(data.policiesTo, employee);
@@ -238,18 +246,28 @@ export function createLeaveRollover(
               (adjustment) => adjustment.leaveCode === counted.code,
             ),
           );
-          return {
-            ...row,
-            ...carryOver(
-              policy,
-              nextPolicies.find((next) => next.code === policy.code),
-              Math.max(0, entitled === null ? 0 : entitled - used),
-            ),
-          };
+          const next = nextPolicies.find((p) => p.code === policy.code);
+          const closing = Math.max(0, entitled === null ? 0 : entitled - used);
+          const rules = next ?? policy;
+          if (
+            rules.carryForwardAllowed &&
+            rules.carryForwardLimit === null &&
+            closing > 0 &&
+            !data.rolledOver.has(employee.id)
+          ) {
+            withoutLimit.add(
+              `${rules.name} (${rules.code} ${rules.policyYear})`,
+            );
+          }
+          return { ...row, ...carryOver(policy, next, closing) };
         });
       return toRecord(employee, balances);
     });
-    return { records, rolledOver: data.rolledOver };
+    return {
+      records,
+      rolledOver: data.rolledOver,
+      policiesWithoutLimit: [...withoutLimit].sort(),
+    };
   }
 
   /** Balances from the leave types' own quotas, when there are no policies. */
@@ -296,13 +314,14 @@ export function createLeaveRollover(
       access.scope === 'department' ? access.departmentId! : query.departmentId;
     const fromYear = query.year;
     const toYear = query.targetYear ?? fromYear + 1;
-    const { records, rolledOver } = policyService
+    const loaded = policyService
       ? await policyRecords(policyService, departmentId, fromYear, toYear)
       : {
           records: await quotaRecords(departmentId, fromYear, toYear),
           rolledOver: new Set<string>(),
+          policiesWithoutLimit: [],
         };
-    return { fromYear, toYear, records, rolledOver };
+    return { fromYear, toYear, ...loaded };
   }
 
   return {
@@ -313,11 +332,15 @@ export function createLeaveRollover(
       access: Access,
       query: RolloverQuery,
     ): Promise<RolloverSummary> {
-      const { fromYear, toYear, records, rolledOver } = await load(
-        access,
-        query,
+      const { fromYear, toYear, records, rolledOver, policiesWithoutLimit } =
+        await load(access, query);
+      return summarise(
+        fromYear,
+        toYear,
+        records,
+        rolledOver,
+        policiesWithoutLimit,
       );
-      return summarise(fromYear, toYear, records, rolledOver);
     },
 
     /**
@@ -336,13 +359,20 @@ export function createLeaveRollover(
         );
       }
 
-      const { fromYear, toYear, records, rolledOver } = await load(access, {
-        year: input.fromYear,
-        targetYear: input.toYear,
-        departmentId: input.departmentId,
-      });
+      const { fromYear, toYear, records, rolledOver, policiesWithoutLimit } =
+        await load(access, {
+          year: input.fromYear,
+          targetYear: input.toYear,
+          departmentId: input.departmentId,
+        });
       const summary = {
-        ...summarise(fromYear, toYear, records, rolledOver),
+        ...summarise(
+          fromYear,
+          toYear,
+          records,
+          rolledOver,
+          policiesWithoutLimit,
+        ),
         records: records.filter((record) => !rolledOver.has(record.employeeId)),
       };
       if (summary.nothingLeft) {
@@ -350,6 +380,14 @@ export function createLeaveRollover(
           409,
           'ROLLOVER_ALREADY_EXECUTED',
           `Annual leave rollover from ${fromYear} to ${toYear} has already been executed.`,
+        );
+      }
+
+      if (policiesWithoutLimit.length > 0) {
+        throw new HttpError(
+          409,
+          'CARRY_FORWARD_LIMIT_MISSING',
+          `Set a maximum carry forward first for: ${policiesWithoutLimit.join(', ')}.`,
         );
       }
 

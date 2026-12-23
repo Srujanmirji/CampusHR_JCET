@@ -126,7 +126,8 @@ export function LeaveRolloverModal({
   const departmentsLeft = (summary?.departmentSummaries ?? [])
     .filter((row) => row.carriedForward + row.lapsed > 0)
     .map((row) => row.departmentCode);
-  const cannotRun = !summary || summary.nothingLeft;
+  const withoutLimit = summary?.policiesWithoutLimit ?? [];
+  const cannotRun = !summary || summary.nothingLeft || withoutLimit.length > 0;
 
   // Filter records
   const filteredRecords = (summary?.records || []).filter((rec) => {
@@ -141,7 +142,7 @@ export function LeaveRolloverModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-950/50">
@@ -152,9 +153,8 @@ export function LeaveRolloverModal({
                 Annual Leave Rollover & Year-End Automation
               </DialogTitle>
               <DialogDescription>
-                Simulate annual carry-forward quotas, apply VTU/JCET caps (e.g.
-                max 15 days for Earned Leave), audit lapsed balances, and
-                initialize the next academic year.
+                Check the days each person carries forward or loses at the end
+                of the year, then save them. A saved rollover cannot be undone.
               </DialogDescription>
             </div>
           </div>
@@ -240,7 +240,7 @@ export function LeaveRolloverModal({
             <span className="text-[11px] text-muted-foreground block font-medium">
               Days Carried Forward
             </span>
-            <span className="text-xl font-bold text-emerald-600 flex items-center gap-1">
+            <span className="text-xl font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
               <TrendingUp className="h-4 w-4" />
               {isLoading ? '...' : (summary?.totalDaysCarriedForward ?? 0)}
             </span>
@@ -270,6 +270,17 @@ export function LeaveRolloverModal({
                 : `This run will do ${summary.totalEmployees}. Still to do: ${departmentsLeft.join(', ')}.`}
             </p>
           )}
+          {withoutLimit.length > 0 && (
+            <p
+              id="rollover-limit"
+              className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm"
+            >
+              <strong>Set a maximum carry forward first.</strong> These carry
+              days forward but have no maximum: {withoutLimit.join(', ')}. Until
+              it is set, those days show here as lapsed. Add it under Leave
+              types, then recalculate.
+            </p>
+          )}
         </div>
 
         {/* Search & Export Controls */}
@@ -277,6 +288,7 @@ export function LeaveRolloverModal({
           <div className="relative min-w-40 flex-1 max-w-xs">
             <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
+              aria-label="Search staff"
               placeholder="Search faculty or code..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -300,7 +312,11 @@ export function LeaveRolloverModal({
                 onClick={() => setConfirmingExecute(true)}
                 disabled={cannotRun}
                 aria-describedby={
-                  summary?.nothingLeft ? 'rollover-progress' : undefined
+                  withoutLimit.length > 0
+                    ? 'rollover-limit'
+                    : summary?.nothingLeft
+                      ? 'rollover-progress'
+                      : undefined
                 }
                 className="h-8 text-xs bg-violet-600 hover:bg-violet-700 text-white"
               >
@@ -409,7 +425,7 @@ export function LeaveRolloverModal({
                           ? `${b.closingBalance} d`
                           : '—'}
                       </td>
-                      <td className="py-2 px-3 text-right font-semibold text-emerald-600">
+                      <td className="py-2 px-3 text-right font-semibold text-emerald-700 dark:text-emerald-400">
                         {b.carriedForward > 0 ? `+${b.carriedForward} d` : '0'}
                       </td>
                       <td className="py-2 px-3 text-right text-rose-600 font-medium">
