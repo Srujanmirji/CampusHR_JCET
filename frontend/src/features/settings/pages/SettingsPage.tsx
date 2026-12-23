@@ -19,7 +19,15 @@ import {
   saveInstitutionSettings,
 } from '../api/settings';
 import { ApiError } from '@/services/api';
-import { Building2, Clock, Bell, Save, Sun, Moon, LoaderCircle } from 'lucide-react';
+import {
+  Building2,
+  Clock,
+  Bell,
+  Save,
+  Sun,
+  Moon,
+  LoaderCircle,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function SettingsPage() {
@@ -80,8 +88,7 @@ export default function SettingsPage() {
       <form onSubmit={handleSaveSettings} className="space-y-6">
         {query.data?.updatedAt && (
           <p className="text-xs text-muted-foreground">
-            Last saved:{' '}
-            {new Date(query.data.updatedAt).toLocaleString('en-IN')}
+            Last saved: {new Date(query.data.updatedAt).toLocaleString('en-IN')}
           </p>
         )}
         {/* Section 0: Apple Appearance Mode */}
@@ -401,7 +408,11 @@ export default function SettingsPage() {
         </Card>
 
         <div className="flex justify-end gap-3 pt-2">
-          <Button type="submit" disabled={saveMutation.isPending} className="gap-2">
+          <Button
+            type="submit"
+            disabled={saveMutation.isPending}
+            className="gap-2"
+          >
             {saveMutation.isPending ? (
               <LoaderCircle className="h-4 w-4 animate-spin" />
             ) : (

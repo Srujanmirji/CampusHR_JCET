@@ -22,11 +22,15 @@ import type {
 } from './leave-policy.repository.js';
 import type { LeaveRepository } from './leave.repository.js';
 
-const invalid = (message: string) => new HttpError(400, 'VALIDATION_ERROR', message);
+const invalid = (message: string) =>
+  new HttpError(400, 'VALIDATION_ERROR', message);
 const forbidden = (message: string) => new HttpError(403, 'FORBIDDEN', message);
-const notFound = (message = 'Resource not found') => new HttpError(404, 'NOT_FOUND', message);
+const notFound = (message = 'Resource not found') =>
+  new HttpError(404, 'NOT_FOUND', message);
 
-export function toPolicySnapshot(policy: LeavePolicyRecord): LeavePolicySnapshot {
+export function toPolicySnapshot(
+  policy: LeavePolicyRecord,
+): LeavePolicySnapshot {
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   return {
     policyId: policy.id,
@@ -89,7 +93,10 @@ export interface ComputedLeaveBalance {
 }
 
 export interface LeavePolicyService {
-  listPolicies(access: Access, query: QueryLeavePolicyInput): Promise<LeavePolicyRecord[]>;
+  listPolicies(
+    access: Access,
+    query: QueryLeavePolicyInput,
+  ): Promise<LeavePolicyRecord[]>;
   getApplicablePolicies(
     access: Access,
     employeeId?: string,
@@ -97,8 +104,15 @@ export interface LeavePolicyService {
     referenceDate?: Date,
   ): Promise<LeavePolicyRecord[]>;
   getPolicyById(access: Access, id: string): Promise<LeavePolicyRecord>;
-  createPolicy(access: Access, input: CreateLeavePolicyInput): Promise<LeavePolicyRecord>;
-  updatePolicy(access: Access, id: string, input: UpdateLeavePolicyInput): Promise<LeavePolicyRecord>;
+  createPolicy(
+    access: Access,
+    input: CreateLeavePolicyInput,
+  ): Promise<LeavePolicyRecord>;
+  updatePolicy(
+    access: Access,
+    id: string,
+    input: UpdateLeavePolicyInput,
+  ): Promise<LeavePolicyRecord>;
   deletePolicy(access: Access, id: string): Promise<LeavePolicyRecord>;
   getEmployee(employeeId: string): Promise<EmployeeWithCategoryRecord>;
   calculateEmployeeBalance(
@@ -113,7 +127,10 @@ export interface LeavePolicyService {
     employeeId: string,
     policyYear?: string,
   ): Promise<ComputedLeaveBalance[]>;
-  createAdjustment(access: Access, input: CreateLeaveBalanceAdjustmentInput): Promise<LeaveBalanceAdjustmentRecord>;
+  createAdjustment(
+    access: Access,
+    input: CreateLeaveBalanceAdjustmentInput,
+  ): Promise<LeaveBalanceAdjustmentRecord>;
   executeRolloverLedger(
     access: Access,
     fromYear: number,
@@ -127,16 +144,27 @@ export interface LeavePolicyService {
       reason: string;
     }>,
   ): Promise<LeaveBalanceAdjustmentRecord[]>;
-  listAdjustments(access: Access, query: QueryLeaveBalanceAdjustmentInput): Promise<LeaveBalanceAdjustmentRecord[]>;
-  getPolicyGroups(access: Access, category?: StaffCategoryType): Promise<Array<{
-    id: string;
-    name: string;
-    description: string | null;
-    employeeCategory: StaffCategoryType;
-    active: boolean;
-  }>>;
+  listAdjustments(
+    access: Access,
+    query: QueryLeaveBalanceAdjustmentInput,
+  ): Promise<LeaveBalanceAdjustmentRecord[]>;
+  getPolicyGroups(
+    access: Access,
+    category?: StaffCategoryType,
+  ): Promise<
+    Array<{
+      id: string;
+      name: string;
+      description: string | null;
+      employeeCategory: StaffCategoryType;
+      active: boolean;
+    }>
+  >;
   getDutyMappings(access: Access): Promise<OnDutyDutyMappingRecord[]>;
-  updateDutyMapping(access: Access, input: UpdateOnDutyDutyMappingInput): Promise<OnDutyDutyMappingRecord>;
+  updateDutyMapping(
+    access: Access,
+    input: UpdateOnDutyDutyMappingInput,
+  ): Promise<OnDutyDutyMappingRecord>;
   resolveDutyLeaveCode(dutyCategory: string): Promise<'ODE' | 'OOD'>;
 }
 
@@ -156,7 +184,9 @@ export function createLeavePolicyService(
 ): LeavePolicyService {
   void calendarService;
 
-  async function resolveEmployee(employeeId?: string | null): Promise<EmployeeWithCategoryRecord> {
+  async function resolveEmployee(
+    employeeId?: string | null,
+  ): Promise<EmployeeWithCategoryRecord> {
     if (!employeeId) throw invalid('Employee ID is required');
     const employee = await policyRepo.findEmployee(employeeId);
     if (!employee) throw notFound('Employee not found');
@@ -165,7 +195,9 @@ export function createLeavePolicyService(
 
   function assertManage(access: Access) {
     if (access.role !== 'Super Admin' && access.role !== 'HR Admin') {
-      throw forbidden('Only HR Administrators and Super Admins can manage leave policies');
+      throw forbidden(
+        'Only HR Administrators and Super Admins can manage leave policies',
+      );
     }
   }
 
@@ -175,7 +207,8 @@ export function createLeavePolicyService(
     async listPolicies(access: Access, query: QueryLeavePolicyInput) {
       const where: Parameters<typeof policyRepo.findPolicies>[0] = {};
       if (query.policyYear) where.policyYear = query.policyYear;
-      if (query.employeeCategory) where.employeeCategory = query.employeeCategory;
+      if (query.employeeCategory)
+        where.employeeCategory = query.employeeCategory;
       if (query.code) where.code = query.code.toUpperCase();
       if (query.active !== undefined) where.active = query.active;
 
@@ -201,10 +234,7 @@ export function createLeavePolicyService(
       const employee = await resolveEmployee(targetId);
 
       // Verify scope
-      if (
-        access.scope === 'own' &&
-        employee.id !== access.employeeId
-      ) {
+      if (access.scope === 'own' && employee.id !== access.employeeId) {
         throw forbidden('You can only view your own applicable leave policies');
       }
       if (
@@ -212,7 +242,9 @@ export function createLeavePolicyService(
         access.departmentId &&
         employee.departmentId !== access.departmentId
       ) {
-        throw forbidden('You cannot view policies for employees of other departments');
+        throw forbidden(
+          'You cannot view policies for employees of other departments',
+        );
       }
 
       const year = policyYear ?? String(new Date().getUTCFullYear());
@@ -232,7 +264,10 @@ export function createLeavePolicyService(
           },
           {
             OR: [
-              { employmentType: employee.employmentType as unknown as Prisma.LeavePolicyWhereInput['employmentType'] },
+              {
+                employmentType:
+                  employee.employmentType as unknown as Prisma.LeavePolicyWhereInput['employmentType'],
+              },
               { employmentType: null },
             ],
           },
@@ -249,7 +284,8 @@ export function createLeavePolicyService(
         ? policies.filter(
             (pol) =>
               pol.effectiveFrom.getTime() <= referenceDate.getTime() &&
-              (!pol.effectiveTo || pol.effectiveTo.getTime() >= referenceDate.getTime()),
+              (!pol.effectiveTo ||
+                pol.effectiveTo.getTime() >= referenceDate.getTime()),
           )
         : policies;
 
@@ -284,10 +320,14 @@ export function createLeavePolicyService(
       const input = createLeavePolicySchema.parse(rawInput);
 
       const newFrom = new Date(`${input.effectiveFrom}T00:00:00Z`);
-      const newTo = input.effectiveTo ? new Date(`${input.effectiveTo}T00:00:00Z`) : null;
+      const newTo = input.effectiveTo
+        ? new Date(`${input.effectiveTo}T00:00:00Z`)
+        : null;
 
       if (newTo && newTo < newFrom) {
-        throw invalid('effectiveTo date cannot be earlier than effectiveFrom date');
+        throw invalid(
+          'effectiveTo date cannot be earlier than effectiveFrom date',
+        );
       }
 
       return policyRepo.writePolicy(async (transaction) => {
@@ -303,7 +343,9 @@ export function createLeavePolicyService(
             (p.policyGroupId ?? null) === (input.policyGroupId ?? null),
         );
         const overlapping = sameScope.find(
-          (p) => p.active && rangesOverlap(newFrom, newTo, p.effectiveFrom, p.effectiveTo),
+          (p) =>
+            p.active &&
+            rangesOverlap(newFrom, newTo, p.effectiveFrom, p.effectiveTo),
         );
         if (overlapping) {
           throw new HttpError(
@@ -313,7 +355,10 @@ export function createLeavePolicyService(
           );
         }
 
-        const maxVersion = sameScope.reduce((max, p) => Math.max(max, p.version ?? 1), 0);
+        const maxVersion = sameScope.reduce(
+          (max, p) => Math.max(max, p.version ?? 1),
+          0,
+        );
         const nextVersion = maxVersion + 1;
 
         return transaction.createPolicy({
@@ -339,12 +384,14 @@ export function createLeavePolicyService(
           maximumConsecutiveDays: input.maximumConsecutiveDays ?? null,
           minimumServiceDays: input.minimumServiceDays ?? null,
           attachmentRequired: input.attachmentRequired ?? false,
-          attachmentRequiredAfterDays: input.attachmentRequiredAfterDays ?? null,
+          attachmentRequiredAfterDays:
+            input.attachmentRequiredAfterDays ?? null,
           reasonRequired: input.reasonRequired ?? true,
           attendanceStatus: input.attendanceStatus ?? 'ON_LEAVE',
           affectsTimetable: input.affectsTimetable ?? true,
           requiresAcademicCoverage: input.requiresAcademicCoverage ?? true,
-          requiresOperationalCoverage: input.requiresOperationalCoverage ?? false,
+          requiresOperationalCoverage:
+            input.requiresOperationalCoverage ?? false,
           reservePendingBalance: input.reservePendingBalance ?? true,
           approvalPolicyKey: input.approvalPolicyKey ?? 'STANDARD',
           calendarPolicyKey: input.calendarPolicyKey ?? 'INSTITUTION_CALENDAR',
@@ -356,7 +403,11 @@ export function createLeavePolicyService(
       });
     },
 
-    async updatePolicy(access: Access, id: string, input: UpdateLeavePolicyInput) {
+    async updatePolicy(
+      access: Access,
+      id: string,
+      input: UpdateLeavePolicyInput,
+    ) {
       assertManage(access);
       return policyRepo.writePolicy(async (transaction) => {
         const existing = await transaction.findPolicyById(id);
@@ -373,12 +424,17 @@ export function createLeavePolicyService(
             : existing.effectiveTo;
 
         if (nextTo && nextTo < nextFrom) {
-          throw invalid('effectiveTo date cannot be earlier than effectiveFrom date');
+          throw invalid(
+            'effectiveTo date cannot be earlier than effectiveFrom date',
+          );
         }
 
         const nextGroupId =
-          input.policyGroupId !== undefined ? input.policyGroupId : existing.policyGroupId;
-        const nextActive = input.active !== undefined ? input.active : existing.active;
+          input.policyGroupId !== undefined
+            ? input.policyGroupId
+            : existing.policyGroupId;
+        const nextActive =
+          input.active !== undefined ? input.active : existing.active;
 
         const siblings = await transaction.findPolicies({
           code: existing.code,
@@ -407,33 +463,57 @@ export function createLeavePolicyService(
         }
 
         const updateData: Parameters<typeof transaction.updatePolicy>[1] = {
-          version: sameScope.reduce(
-            (max, policy) => Math.max(max, policy.version ?? 1),
-            existing.version ?? 1,
-          ) + 1,
+          version:
+            sameScope.reduce(
+              (max, policy) => Math.max(max, policy.version ?? 1),
+              existing.version ?? 1,
+            ) + 1,
         };
         if (input.name !== undefined) updateData.name = input.name;
-        if (input.description !== undefined) updateData.description = input.description;
-        if (input.policyGroupId !== undefined) updateData.policyGroupId = input.policyGroupId;
-        if (input.approvalStatus !== undefined) updateData.approvalStatus = input.approvalStatus;
-        if (input.annualEntitlement !== undefined) updateData.annualEntitlement = input.annualEntitlement;
-        if (input.carryForwardAllowed !== undefined) updateData.carryForwardAllowed = input.carryForwardAllowed;
-        if (input.carryForwardLimit !== undefined) updateData.carryForwardLimit = input.carryForwardLimit;
-        if (input.carryForwardExpiryMonths !== undefined) updateData.carryForwardExpiryMonths = input.carryForwardExpiryMonths;
-        if (input.lapseAtYearEnd !== undefined) updateData.lapseAtYearEnd = input.lapseAtYearEnd;
-        if (input.halfDayAllowed !== undefined) updateData.halfDayAllowed = input.halfDayAllowed;
-        if (input.minimumNoticeDays !== undefined) updateData.minimumNoticeDays = input.minimumNoticeDays;
-        if (input.maximumConsecutiveDays !== undefined) updateData.maximumConsecutiveDays = input.maximumConsecutiveDays;
-        if (input.minimumServiceDays !== undefined) updateData.minimumServiceDays = input.minimumServiceDays;
-        if (input.attachmentRequired !== undefined) updateData.attachmentRequired = input.attachmentRequired;
-        if (input.attachmentRequiredAfterDays !== undefined) updateData.attachmentRequiredAfterDays = input.attachmentRequiredAfterDays;
-        if (input.reasonRequired !== undefined) updateData.reasonRequired = input.reasonRequired;
-        if (input.attendanceStatus !== undefined) updateData.attendanceStatus = input.attendanceStatus;
-        if (input.affectsTimetable !== undefined) updateData.affectsTimetable = input.affectsTimetable;
-        if (input.requiresAcademicCoverage !== undefined) updateData.requiresAcademicCoverage = input.requiresAcademicCoverage;
-        if (input.requiresOperationalCoverage !== undefined) updateData.requiresOperationalCoverage = input.requiresOperationalCoverage;
-        if (input.reservePendingBalance !== undefined) updateData.reservePendingBalance = input.reservePendingBalance;
-        if (input.approvalPolicyKey !== undefined) updateData.approvalPolicyKey = input.approvalPolicyKey;
+        if (input.description !== undefined)
+          updateData.description = input.description;
+        if (input.policyGroupId !== undefined)
+          updateData.policyGroupId = input.policyGroupId;
+        if (input.approvalStatus !== undefined)
+          updateData.approvalStatus = input.approvalStatus;
+        if (input.annualEntitlement !== undefined)
+          updateData.annualEntitlement = input.annualEntitlement;
+        if (input.carryForwardAllowed !== undefined)
+          updateData.carryForwardAllowed = input.carryForwardAllowed;
+        if (input.carryForwardLimit !== undefined)
+          updateData.carryForwardLimit = input.carryForwardLimit;
+        if (input.carryForwardExpiryMonths !== undefined)
+          updateData.carryForwardExpiryMonths = input.carryForwardExpiryMonths;
+        if (input.lapseAtYearEnd !== undefined)
+          updateData.lapseAtYearEnd = input.lapseAtYearEnd;
+        if (input.halfDayAllowed !== undefined)
+          updateData.halfDayAllowed = input.halfDayAllowed;
+        if (input.minimumNoticeDays !== undefined)
+          updateData.minimumNoticeDays = input.minimumNoticeDays;
+        if (input.maximumConsecutiveDays !== undefined)
+          updateData.maximumConsecutiveDays = input.maximumConsecutiveDays;
+        if (input.minimumServiceDays !== undefined)
+          updateData.minimumServiceDays = input.minimumServiceDays;
+        if (input.attachmentRequired !== undefined)
+          updateData.attachmentRequired = input.attachmentRequired;
+        if (input.attachmentRequiredAfterDays !== undefined)
+          updateData.attachmentRequiredAfterDays =
+            input.attachmentRequiredAfterDays;
+        if (input.reasonRequired !== undefined)
+          updateData.reasonRequired = input.reasonRequired;
+        if (input.attendanceStatus !== undefined)
+          updateData.attendanceStatus = input.attendanceStatus;
+        if (input.affectsTimetable !== undefined)
+          updateData.affectsTimetable = input.affectsTimetable;
+        if (input.requiresAcademicCoverage !== undefined)
+          updateData.requiresAcademicCoverage = input.requiresAcademicCoverage;
+        if (input.requiresOperationalCoverage !== undefined)
+          updateData.requiresOperationalCoverage =
+            input.requiresOperationalCoverage;
+        if (input.reservePendingBalance !== undefined)
+          updateData.reservePendingBalance = input.reservePendingBalance;
+        if (input.approvalPolicyKey !== undefined)
+          updateData.approvalPolicyKey = input.approvalPolicyKey;
         if (input.active !== undefined) updateData.active = input.active;
         if (input.effectiveFrom) updateData.effectiveFrom = nextFrom;
         if (input.effectiveTo !== undefined) updateData.effectiveTo = nextTo;
@@ -478,7 +558,9 @@ export function createLeavePolicyService(
         ));
 
       if (!policy) {
-        throw notFound(`No active leave policy found for ${leaveCode} in ${year}`);
+        throw notFound(
+          `No active leave policy found for ${leaveCode} in ${year}`,
+        );
       }
 
       // Fetch taken records for employee
@@ -489,7 +571,9 @@ export function createLeavePolicyService(
       let pending = 0;
       for (const t of taken) {
         const tYear = t.startDate.getUTCFullYear();
-        const matchesType = policy.leaveTypeId ? t.leaveTypeId === policy.leaveTypeId : false;
+        const matchesType = policy.leaveTypeId
+          ? t.leaveTypeId === policy.leaveTypeId
+          : false;
         if (tYear === numYear && matchesType) {
           if (t.status === 'APPROVED') {
             used += t.days;
@@ -510,25 +594,36 @@ export function createLeavePolicyService(
       const rolloverCarryAdj = adjustmentsList.find(
         (adj) =>
           adj.adjustmentType === 'CARRY_FORWARD_CORRECTION' &&
-          (adj.rolloverFromYear !== null || adj.reason.startsWith('[ANNUAL_ROLLOVER_')),
+          (adj.rolloverFromYear !== null ||
+            adj.reason.startsWith('[ANNUAL_ROLLOVER_')),
       );
 
       // Calculate carriedIn from previous years if carryForwardAllowed
       let carriedIn = 0;
       if (rolloverCarryAdj) {
         carriedIn = rolloverCarryAdj.days;
-      } else if (policy.carryForwardAllowed && policy.annualEntitlement !== null) {
+      } else if (
+        policy.carryForwardAllowed &&
+        policy.annualEntitlement !== null
+      ) {
         const joiningYear = employee.joiningDate.getUTCFullYear();
         const maxCarry = policy.carryForwardLimit;
         for (let y = joiningYear; y < numYear; y++) {
           let prevUsed = 0;
           for (const t of taken) {
-            if (t.startDate.getUTCFullYear() === y && t.status === 'APPROVED' && t.leaveTypeId === policy.leaveTypeId) {
+            if (
+              t.startDate.getUTCFullYear() === y &&
+              t.status === 'APPROVED' &&
+              t.leaveTypeId === policy.leaveTypeId
+            ) {
               prevUsed += t.days;
             }
           }
           const left = policy.annualEntitlement + carriedIn - prevUsed;
-          carriedIn = maxCarry !== null ? Math.min(maxCarry, Math.max(0, left)) : Math.max(0, left);
+          carriedIn =
+            maxCarry !== null
+              ? Math.min(maxCarry, Math.max(0, left))
+              : Math.max(0, left);
         }
       }
 
@@ -543,9 +638,15 @@ export function createLeavePolicyService(
           // Rollover LAPSE is an audit record of the prior year's uncarried surplus.
           continue;
         }
-        if (adj.adjustmentType === 'CREDIT' || adj.adjustmentType === 'OPENING_CORRECTION') {
+        if (
+          adj.adjustmentType === 'CREDIT' ||
+          adj.adjustmentType === 'OPENING_CORRECTION'
+        ) {
           adjustments += adj.days;
-        } else if (adj.adjustmentType === 'DEBIT' || adj.adjustmentType === 'LAPSE') {
+        } else if (
+          adj.adjustmentType === 'DEBIT' ||
+          adj.adjustmentType === 'LAPSE'
+        ) {
           adjustments -= adj.days;
         } else if (adj.adjustmentType === 'CARRY_FORWARD_CORRECTION') {
           adjustments += adj.days;
@@ -588,7 +689,11 @@ export function createLeavePolicyService(
       employeeId: string,
       policyYear?: string,
     ): Promise<ComputedLeaveBalance[]> {
-      const applicablePolicies = await this.getApplicablePolicies(access, employeeId, policyYear);
+      const applicablePolicies = await this.getApplicablePolicies(
+        access,
+        employeeId,
+        policyYear,
+      );
       const results: ComputedLeaveBalance[] = [];
       for (const policy of applicablePolicies) {
         const balance = await this.calculateEmployeeBalance(
@@ -602,7 +707,10 @@ export function createLeavePolicyService(
       return results;
     },
 
-    async createAdjustment(access: Access, input: CreateLeaveBalanceAdjustmentInput) {
+    async createAdjustment(
+      access: Access,
+      input: CreateLeaveBalanceAdjustmentInput,
+    ) {
       assertManage(access);
       const employee = await resolveEmployee(input.employeeId);
 
@@ -659,7 +767,8 @@ export function createLeavePolicyService(
         });
         const alreadyExecuted = existingAdjustments.some(
           (adj) =>
-            adj.rolloverFromYear === fromYear || adj.reason.startsWith(rolloverTag),
+            adj.rolloverFromYear === fromYear ||
+            adj.reason.startsWith(rolloverTag),
         );
         if (alreadyExecuted) {
           throw new HttpError(
@@ -669,7 +778,8 @@ export function createLeavePolicyService(
           );
         }
 
-        const prepared: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput[] = [];
+        const prepared: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput[] =
+          [];
         for (const item of entries) {
           const employee = await resolveEmployee(item.employeeId);
           const policy = await policyRepo.findPolicyByCodeAndContext(
@@ -694,7 +804,11 @@ export function createLeavePolicyService(
         }
 
         if (policyRepo.executeRolloverAdjustments) {
-          return await policyRepo.executeRolloverAdjustments(fromYear, toYear, prepared);
+          return await policyRepo.executeRolloverAdjustments(
+            fromYear,
+            toYear,
+            prepared,
+          );
         }
 
         const results: LeaveBalanceAdjustmentRecord[] = [];
@@ -707,7 +821,10 @@ export function createLeavePolicyService(
       }
     },
 
-    async listAdjustments(access: Access, query: QueryLeaveBalanceAdjustmentInput) {
+    async listAdjustments(
+      access: Access,
+      query: QueryLeaveBalanceAdjustmentInput,
+    ) {
       const where: Parameters<typeof policyRepo.findAdjustments>[0] = {};
       if (query.employeeId) where.employeeId = query.employeeId;
       if (query.policyYear) where.policyYear = query.policyYear;
@@ -730,20 +847,25 @@ export function createLeavePolicyService(
       const mappings = await policyRepo.findDutyMappings();
       if (mappings.length === 0) {
         // Return default duty mappings
-        return Object.entries(DEFAULT_DUTY_MAPPINGS).map(([dutyCategory, targetLeaveCode]) => ({
-          id: dutyCategory,
-          dutyCategory,
-          targetLeaveCode,
-          title: dutyCategory.replaceAll('_', ' '),
-          description: null,
-          active: true,
-          updatedAt: new Date(),
-        }));
+        return Object.entries(DEFAULT_DUTY_MAPPINGS).map(
+          ([dutyCategory, targetLeaveCode]) => ({
+            id: dutyCategory,
+            dutyCategory,
+            targetLeaveCode,
+            title: dutyCategory.replaceAll('_', ' '),
+            description: null,
+            active: true,
+            updatedAt: new Date(),
+          }),
+        );
       }
       return mappings;
     },
 
-    async updateDutyMapping(access: Access, input: UpdateOnDutyDutyMappingInput) {
+    async updateDutyMapping(
+      access: Access,
+      input: UpdateOnDutyDutyMappingInput,
+    ) {
       assertManage(access);
       return policyRepo.upsertDutyMapping({
         dutyCategory: input.dutyCategory,

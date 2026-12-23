@@ -16,7 +16,8 @@ let inExpoGo: boolean;
 try {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { isRunningInExpoGo } = require('expo');
-  inExpoGo = typeof isRunningInExpoGo === 'function' ? isRunningInExpoGo() : false;
+  inExpoGo =
+    typeof isRunningInExpoGo === 'function' ? isRunningInExpoGo() : false;
 } catch {
   inExpoGo = false;
 }

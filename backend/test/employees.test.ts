@@ -62,7 +62,10 @@ test('input is normalised and own updates are contact-only', () => {
     true,
   );
   assert.equal(ownUpdateSchema.safeParse({ firstName: 'X' }).success, false);
-  assert.equal(ownUpdateSchema.safeParse({ biometricPin: '104' }).success, false);
+  assert.equal(
+    ownUpdateSchema.safeParse({ biometricPin: '104' }).success,
+    false,
+  );
 });
 
 test('biometricPin is validated, normalized, and checked for conflicts', async () => {

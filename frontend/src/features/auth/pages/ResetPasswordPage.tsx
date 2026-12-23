@@ -1,7 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { passwordIsValid, passwordProblem } from '@campushr/password-policy';
-import { ArrowLeft, CheckCircle2, LoaderCircle, Mail, ShieldCheck } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  LoaderCircle,
+  Mail,
+  ShieldCheck,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -35,7 +41,9 @@ export default function ResetPasswordPage() {
       .catch(() => {
         if (active) {
           setEnabled(false);
-          setError('Could not check email reset availability. Please try again.');
+          setError(
+            'Could not check email reset availability. Please try again.',
+          );
         }
       });
     return () => {

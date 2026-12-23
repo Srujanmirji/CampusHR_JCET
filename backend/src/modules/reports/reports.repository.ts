@@ -417,9 +417,7 @@ export function createReportsRepository(
               by: ['employeeId', 'status'],
               where: {
                 employeeId: { in: employeeIds },
-                ...(Object.keys(dateFilter).length
-                  ? { date: dateFilter }
-                  : {}),
+                ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
               },
               _count: { _all: true },
             })

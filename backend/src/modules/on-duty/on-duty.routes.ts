@@ -13,10 +13,7 @@ import type { OnDutyService } from './on-duty.service.js';
 
 const access = (res: Response) => res.locals.access as Access;
 
-export function createOnDutyRouter(
-  auth: AuthService,
-  service: OnDutyService,
-) {
+export function createOnDutyRouter(auth: AuthService, service: OnDutyService) {
   const canRead = requirePermission(auth, 'on_duty.read');
   const canApply = requirePermission(auth, 'on_duty.apply');
   const canApprove = requirePermission(auth, 'on_duty.approve');

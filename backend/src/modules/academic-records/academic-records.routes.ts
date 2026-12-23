@@ -35,14 +35,18 @@ export function createAcademicRecordsRouter(
       );
       res.status(201).json({ data: created });
     })
-    .delete('/:employeeId/qualifications/:id', ...canManage, async (req, res) => {
-      await service.removeQualification(
-        access(res),
-        employeeId(req),
-        parse(uuid, req.params.id),
-      );
-      res.status(204).end();
-    })
+    .delete(
+      '/:employeeId/qualifications/:id',
+      ...canManage,
+      async (req, res) => {
+        await service.removeQualification(
+          access(res),
+          employeeId(req),
+          parse(uuid, req.params.id),
+        );
+        res.status(204).end();
+      },
+    )
     .post('/:employeeId/publications', ...canManage, async (req, res) => {
       const input = parse(publicationSchema, req.body);
       const created = await service.addPublication(

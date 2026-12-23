@@ -54,7 +54,11 @@ export function createNotificationService(
       await repo.create(unique, notification);
     }
 
-    if (prefs.emailAlerts && emailService?.isConfigured() && repo.emailsOfUsers) {
+    if (
+      prefs.emailAlerts &&
+      emailService?.isConfigured() &&
+      repo.emailsOfUsers
+    ) {
       try {
         const users = await repo.emailsOfUsers(unique);
         for (const user of users) {

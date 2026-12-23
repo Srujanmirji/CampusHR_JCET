@@ -162,10 +162,7 @@ export default function EmployeesPage() {
         action={
           can('employee.create') ? (
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                onClick={() => setBulkImportOpen(true)}
-              >
+              <Button variant="outline" onClick={() => setBulkImportOpen(true)}>
                 <Upload />
                 Bulk Import CSV
               </Button>

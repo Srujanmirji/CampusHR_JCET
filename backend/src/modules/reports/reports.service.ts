@@ -15,7 +15,9 @@ function formatUtcDate(date: Date): string {
 }
 
 function shiftUtcDate(isoDate: string, deltaDays: number): string {
-  return formatUtcDate(new Date(Date.parse(`${isoDate}T00:00:00.000Z`) + deltaDays * DAY_MS));
+  return formatUtcDate(
+    new Date(Date.parse(`${isoDate}T00:00:00.000Z`) + deltaDays * DAY_MS),
+  );
 }
 
 function resolveBoundedAttendanceRange(

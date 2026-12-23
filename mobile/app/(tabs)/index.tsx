@@ -30,11 +30,7 @@ import { getDatedDuties, mergeDatedDuties } from '../../lib/schedule-api';
 import { HodHome } from '../../components/home/HodHome';
 import { PrincipalHome } from '../../components/home/PrincipalHome';
 import { StaffHome } from '../../components/home/StaffHome';
-import {
-  isExecutiveRole,
-  isHod,
-  isNonTeachingStaff,
-} from '../../lib/roles';
+import { isExecutiveRole, isHod, isNonTeachingStaff } from '../../lib/roles';
 import { WebPageHeader } from '../../components/shared/WebPageHeader';
 import { WebMetricCard } from '../../components/shared/WebMetricCard';
 import { theme } from '../../lib/theme';

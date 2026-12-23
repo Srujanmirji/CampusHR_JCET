@@ -117,9 +117,7 @@ export function createSubstitutionService(
       repo.periodStarts(),
     ]);
     const aff = await affected(leave, classes, periodStarts);
-    const visible = aff.filter(({ entry }) =>
-      inScope(access, entry),
-    );
+    const visible = aff.filter(({ entry }) => inScope(access, entry));
     if (visible.length === 0) throw notFound();
     return { leave, visible };
   }
@@ -200,7 +198,8 @@ export function createSubstitutionService(
         reason = 'On approved Official On-Duty on this date.';
       } else if (busy) {
         eligible = false;
-        reason = 'Already has a class or substitution scheduled during this period.';
+        reason =
+          'Already has a class or substitution scheduled during this period.';
       } else if (overloaded) {
         eligible = false;
         reason = `Would teach ${hoursAfter} hours that week, over the ${maxHours}-hour maximum.`;
@@ -274,7 +273,8 @@ export function createSubstitutionService(
           const covered = visible.filter(({ entry, date }) =>
             coverage.some(
               (item) =>
-                item.timetableEntryId === entry.id && isoDate(item.date) === date,
+                item.timetableEntryId === entry.id &&
+                isoDate(item.date) === date,
             ),
           ).length;
           return { leave: toLeaveDto(leave), classes: visible.length, covered };

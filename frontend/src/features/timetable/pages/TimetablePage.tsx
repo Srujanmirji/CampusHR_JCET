@@ -177,16 +177,22 @@ export default function TimetablePage() {
               Academic Calendar:
             </span>
             <span className="text-foreground">
-              {calendarOverview.data.currentAcademicYear?.name ?? ''} — {calendarOverview.data.currentSemester.name}
+              {calendarOverview.data.currentAcademicYear?.name ?? ''} —{' '}
+              {calendarOverview.data.currentSemester.name}
             </span>
           </div>
           <div className="flex items-center gap-4 text-muted-foreground">
             <span>
-              <strong>{calendarOverview.data.semesterWorkingDays}</strong> Working Days
+              <strong>{calendarOverview.data.semesterWorkingDays}</strong>{' '}
+              Working Days
             </span>
             {calendarOverview.data.upcomingHolidays.length > 0 && (
               <span>
-                Upcoming: <strong>{calendarOverview.data.upcomingHolidays[0].title}</strong> ({calendarOverview.data.upcomingHolidays[0].date})
+                Upcoming:{' '}
+                <strong>
+                  {calendarOverview.data.upcomingHolidays[0].title}
+                </strong>{' '}
+                ({calendarOverview.data.upcomingHolidays[0].date})
               </span>
             )}
           </div>

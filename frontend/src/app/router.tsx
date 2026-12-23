@@ -30,11 +30,15 @@ export const router = createBrowserRouter([
         children: [
           {
             path: '/dashboard',
-            lazy: page(() => import('@/features/dashboard/pages/DashboardPage')),
+            lazy: page(
+              () => import('@/features/dashboard/pages/DashboardPage'),
+            ),
           },
           {
             path: '/employees',
-            lazy: page(() => import('@/features/employees/pages/EmployeesPage')),
+            lazy: page(
+              () => import('@/features/employees/pages/EmployeesPage'),
+            ),
           },
           {
             path: '/departments',
@@ -65,7 +69,9 @@ export const router = createBrowserRouter([
           },
           {
             path: '/timetable',
-            lazy: page(() => import('@/features/timetable/pages/TimetablePage')),
+            lazy: page(
+              () => import('@/features/timetable/pages/TimetablePage'),
+            ),
           },
           {
             path: '/workload',
@@ -83,7 +89,9 @@ export const router = createBrowserRouter([
           },
           {
             path: '/circulars',
-            lazy: page(() => import('@/features/circulars/pages/CircularsPage')),
+            lazy: page(
+              () => import('@/features/circulars/pages/CircularsPage'),
+            ),
           },
           {
             path: '/work-assignments',

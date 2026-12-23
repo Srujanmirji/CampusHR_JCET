@@ -159,7 +159,9 @@ const circularSelect = {
   updatedAt: true,
 } as const;
 
-export function createCircularRepository(prisma: PrismaClient): CircularRepository {
+export function createCircularRepository(
+  prisma: PrismaClient,
+): CircularRepository {
   return {
     async findCircularById(id, currentUserId) {
       const circular = await prisma.circular.findUnique({
@@ -210,7 +212,9 @@ export function createCircularRepository(prisma: PrismaClient): CircularReposito
 
       // Audience scoping: if not admin, only show matching audience
       if (filters.userScope && !filters.userScope.isAdmin) {
-        const audienceConditions: Prisma.CircularWhereInput[] = [{ targetAudience: 'ALL' }];
+        const audienceConditions: Prisma.CircularWhereInput[] = [
+          { targetAudience: 'ALL' },
+        ];
 
         if (filters.userScope.isTeaching) {
           audienceConditions.push({ targetAudience: 'TEACHING_ONLY' });

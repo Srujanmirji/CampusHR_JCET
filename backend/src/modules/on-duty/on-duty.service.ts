@@ -21,7 +21,10 @@ import type {
   OnDutyRepository,
 } from './on-duty.repository.js';
 
-export function calculateWorkingDays(startDateStr: string, endDateStr: string): {
+export function calculateWorkingDays(
+  startDateStr: string,
+  endDateStr: string,
+): {
   totalDays: number;
   dates: Date[];
 } {
@@ -29,7 +32,11 @@ export function calculateWorkingDays(startDateStr: string, endDateStr: string): 
   const end = new Date(`${endDateStr}T00:00:00Z`);
 
   if (start > end) {
-    throw new HttpError(400, 'VALIDATION_ERROR', 'Start date cannot be after end date.');
+    throw new HttpError(
+      400,
+      'VALIDATION_ERROR',
+      'Start date cannot be after end date.',
+    );
   }
 
   const dates: Date[] = [];
@@ -47,7 +54,10 @@ export function calculateWorkingDays(startDateStr: string, endDateStr: string): 
 }
 
 export interface OnDutyService {
-  list(access: Access, rawQuery: QueryOnDutyInput): Promise<{
+  list(
+    access: Access,
+    rawQuery: QueryOnDutyInput,
+  ): Promise<{
     data: OnDutyRecord[];
     metrics: OnDutyMetrics;
     meta: {
@@ -58,8 +68,16 @@ export interface OnDutyService {
   }>;
   getById(access: Access, id: string): Promise<OnDutyRecord>;
   apply(access: Access, rawInput: CreateOnDutyInput): Promise<OnDutyRecord>;
-  review(access: Access, id: string, rawInput: ReviewOnDutyInput): Promise<OnDutyRecord>;
-  uploadCertificate(access: Access, id: string, rawInput: UploadCertificateInput): Promise<OnDutyRecord>;
+  review(
+    access: Access,
+    id: string,
+    rawInput: ReviewOnDutyInput,
+  ): Promise<OnDutyRecord>;
+  uploadCertificate(
+    access: Access,
+    id: string,
+    rawInput: UploadCertificateInput,
+  ): Promise<OnDutyRecord>;
   cancel(access: Access, id: string): Promise<OnDutyRecord>;
 }
 
@@ -107,7 +125,9 @@ export function createOnDutyService(
         ),
       })),
     );
-    const dates = checks.filter((item) => item.working).map((item) => item.date);
+    const dates = checks
+      .filter((item) => item.working)
+      .map((item) => item.date);
     return { totalDays: dates.length, dates };
   }
   async function transition(
@@ -115,9 +135,18 @@ export function createOnDutyService(
     data: Parameters<OnDutyRepository['transition']>[2],
     attendance?: Parameters<OnDutyRepository['transition']>[3],
   ) {
-    const updated = await repo.transition(request.id, request.status, data, attendance);
+    const updated = await repo.transition(
+      request.id,
+      request.status,
+      data,
+      attendance,
+    );
     if (!updated) {
-      throw new HttpError(409, 'CONFLICT', 'This On-Duty request has changed. Refresh and try again.');
+      throw new HttpError(
+        409,
+        'CONFLICT',
+        'This On-Duty request has changed. Refresh and try again.',
+      );
     }
     return updated;
   }
@@ -131,21 +160,33 @@ export function createOnDutyService(
     // If user explicitly asks for "my-requests"
     if (view === 'my-requests') {
       if (!access.employeeId) {
-        throw new HttpError(403, 'FORBIDDEN', 'No employee record linked to account.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'No employee record linked to account.',
+        );
       }
       return { employeeId: access.employeeId };
     }
 
     if (access.scope === 'own') {
       if (!access.employeeId) {
-        throw new HttpError(403, 'FORBIDDEN', 'No employee record linked to account.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'No employee record linked to account.',
+        );
       }
       return { employeeId: access.employeeId };
     }
 
     if (access.scope === 'department') {
       if (access.departmentId === null) {
-        throw new HttpError(403, 'FORBIDDEN', 'No department linked to user account.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'No department linked to user account.',
+        );
       }
       return {
         employee: { departmentId: access.departmentId },
@@ -159,7 +200,11 @@ export function createOnDutyService(
       return where;
     }
 
-    throw new HttpError(403, 'FORBIDDEN', 'Insufficient permissions for On-Duty.');
+    throw new HttpError(
+      403,
+      'FORBIDDEN',
+      'Insufficient permissions for On-Duty.',
+    );
   }
 
   return {
@@ -212,14 +257,22 @@ export function createOnDutyService(
       }
 
       if (access.scope === 'own' && request.employeeId !== access.employeeId) {
-        throw new HttpError(403, 'FORBIDDEN', 'Cannot view other staff requests.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'Cannot view other staff requests.',
+        );
       }
 
       if (
         access.scope === 'department' &&
         request.employee.departmentId !== access.departmentId
       ) {
-        throw new HttpError(403, 'FORBIDDEN', 'Request belongs to another department.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'Request belongs to another department.',
+        );
       }
 
       return request;
@@ -227,7 +280,11 @@ export function createOnDutyService(
 
     async apply(access, rawInput) {
       if (!access.employeeId) {
-        throw new HttpError(403, 'FORBIDDEN', 'No employee record linked to account.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'No employee record linked to account.',
+        );
       }
 
       const input = createOnDutySchema.parse(rawInput);
@@ -246,12 +303,19 @@ export function createOnDutyService(
         },
       );
       if (totalDays === 0) {
-        throw new HttpError(400, 'VALIDATION_ERROR', 'The selected dates fall only on non-working days.');
+        throw new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'The selected dates fall only on non-working days.',
+        );
       }
 
       // A request with no HOD above it (the HOD's own, or a department
       // without one) goes straight to the Principal instead of waiting forever.
-      const needsHod = await repo.hasHodReviewer(employee.departmentId, employee.id);
+      const needsHod = await repo.hasHodReviewer(
+        employee.departmentId,
+        employee.id,
+      );
       const created = await repo.create({
         employee: { connect: { id: access.employeeId } },
         category: input.category,
@@ -268,17 +332,19 @@ export function createOnDutyService(
 
       // Notify leadership of application
       if (notifier) {
-        notifier.notifyRole(
-          needsHod ? 'HOD' : 'Principal',
-          needsHod ? employee.departmentId : null,
-          {
-            kind: 'on_duty_applied',
-            title: 'New On-Duty Application',
-            body: `${employee.firstName} ${employee.lastName} applied for On-Duty: ${input.title} (${totalDays} ${totalDays === 1 ? 'day' : 'days'}).`,
-            link: `/on-duty?request=${created.id}`,
-          },
-          access.employeeId,
-        ).catch(() => {});
+        notifier
+          .notifyRole(
+            needsHod ? 'HOD' : 'Principal',
+            needsHod ? employee.departmentId : null,
+            {
+              kind: 'on_duty_applied',
+              title: 'New On-Duty Application',
+              body: `${employee.firstName} ${employee.lastName} applied for On-Duty: ${input.title} (${totalDays} ${totalDays === 1 ? 'day' : 'days'}).`,
+              link: `/on-duty?request=${created.id}`,
+            },
+            access.employeeId,
+          )
+          .catch(() => {});
       }
 
       return created;
@@ -295,22 +361,38 @@ export function createOnDutyService(
       const isExecutive = access.scope === 'all';
 
       if (!isHod && !isExecutive) {
-        throw new HttpError(403, 'FORBIDDEN', 'Only HOD and Principal can review On-Duty requests.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'Only HOD and Principal can review On-Duty requests.',
+        );
       }
 
       if (isHod && request.employee.departmentId !== access.departmentId) {
-        throw new HttpError(403, 'FORBIDDEN', 'Cannot review requests from another department.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'Cannot review requests from another department.',
+        );
       }
 
       if (request.status !== 'PENDING' && request.status !== 'RECOMMENDED') {
-        throw new HttpError(409, 'CONFLICT', `Request has already been ${request.status.toLowerCase()}.`);
+        throw new HttpError(
+          409,
+          'CONFLICT',
+          `Request has already been ${request.status.toLowerCase()}.`,
+        );
       }
 
       // HOD action
       if (isHod) {
         if (input.decision === 'RECOMMEND') {
           if (request.status !== 'PENDING') {
-            throw new HttpError(409, 'CONFLICT', 'The department has already recommended this On-Duty request.');
+            throw new HttpError(
+              409,
+              'CONFLICT',
+              'The department has already recommended this On-Duty request.',
+            );
           }
           const updated = await transition(request, {
             status: 'RECOMMENDED',
@@ -320,12 +402,14 @@ export function createOnDutyService(
           });
 
           if (notifier) {
-            notifier.notifyRole('Principal', null, {
-              kind: 'on_duty_recommended',
-              title: 'On-Duty Recommended by HOD',
-              body: `HOD recommended On-Duty for ${request.employee.firstName} ${request.employee.lastName} (${request.title}) for approval.`,
-              link: `/on-duty?request=${id}`,
-            }).catch(() => {});
+            notifier
+              .notifyRole('Principal', null, {
+                kind: 'on_duty_recommended',
+                title: 'On-Duty Recommended by HOD',
+                body: `HOD recommended On-Duty for ${request.employee.firstName} ${request.employee.lastName} (${request.title}) for approval.`,
+                link: `/on-duty?request=${id}`,
+              })
+              .catch(() => {});
           }
 
           return updated;
@@ -340,18 +424,24 @@ export function createOnDutyService(
           });
 
           if (notifier) {
-            notifier.notifyEmployee(request.employeeId, {
-              kind: 'on_duty_rejected',
-              title: 'On-Duty Request Rejected',
-              body: `Your On-Duty request for "${request.title}" was not recommended by HOD. Reason: ${input.note || 'None specified'}.`,
-              link: `/on-duty?request=${id}`,
-            }).catch(() => {});
+            notifier
+              .notifyEmployee(request.employeeId, {
+                kind: 'on_duty_rejected',
+                title: 'On-Duty Request Rejected',
+                body: `Your On-Duty request for "${request.title}" was not recommended by HOD. Reason: ${input.note || 'None specified'}.`,
+                link: `/on-duty?request=${id}`,
+              })
+              .catch(() => {});
           }
 
           return updated;
         }
 
-        throw new HttpError(400, 'VALIDATION_ERROR', 'HOD can only recommend or reject.');
+        throw new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'HOD can only recommend or reject.',
+        );
       }
 
       // Executive / Principal action (scope === 'all'): only after the HOD step.
@@ -382,12 +472,14 @@ export function createOnDutyService(
         );
 
         if (notifier) {
-          notifier.notifyEmployee(request.employeeId, {
-            kind: 'on_duty_approved',
-            title: 'On-Duty Approved & Attendance Credited!',
-            body: `Your On-Duty request for "${request.title}" (${request.totalDays} ${request.totalDays === 1 ? 'day' : 'days'}) has been approved. Attendance has been credited.`,
-            link: `/on-duty?request=${id}`,
-          }).catch(() => {});
+          notifier
+            .notifyEmployee(request.employeeId, {
+              kind: 'on_duty_approved',
+              title: 'On-Duty Approved & Attendance Credited!',
+              body: `Your On-Duty request for "${request.title}" (${request.totalDays} ${request.totalDays === 1 ? 'day' : 'days'}) has been approved. Attendance has been credited.`,
+              link: `/on-duty?request=${id}`,
+            })
+            .catch(() => {});
         }
 
         return updated;
@@ -402,12 +494,14 @@ export function createOnDutyService(
         });
 
         if (notifier) {
-          notifier.notifyEmployee(request.employeeId, {
-            kind: 'on_duty_rejected',
-            title: 'On-Duty Request Rejected',
-            body: `Your On-Duty request for "${request.title}" was rejected by Principal. Reason: ${input.note || 'None specified'}.`,
-            link: `/on-duty?request=${id}`,
-          }).catch(() => {});
+          notifier
+            .notifyEmployee(request.employeeId, {
+              kind: 'on_duty_rejected',
+              title: 'On-Duty Request Rejected',
+              body: `Your On-Duty request for "${request.title}" was rejected by Principal. Reason: ${input.note || 'None specified'}.`,
+              link: `/on-duty?request=${id}`,
+            })
+            .catch(() => {});
         }
 
         return updated;
@@ -424,7 +518,11 @@ export function createOnDutyService(
       }
 
       if (access.scope === 'own' && request.employeeId !== access.employeeId) {
-        throw new HttpError(403, 'FORBIDDEN', 'Cannot update another staff request.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'Cannot update another staff request.',
+        );
       }
 
       const updated = await repo.update(id, {
@@ -441,13 +539,21 @@ export function createOnDutyService(
       }
 
       if (request.employeeId !== access.employeeId && access.scope !== 'all') {
-        throw new HttpError(403, 'FORBIDDEN', 'Cannot cancel another staff request.');
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'Cannot cancel another staff request.',
+        );
       }
 
       if (request.status === 'CANCELLED') return request;
 
       if (request.status !== 'PENDING' && request.status !== 'RECOMMENDED') {
-        throw new HttpError(409, 'CONFLICT', `${request.status === 'APPROVED' ? 'Approved' : 'Rejected'} On-Duty requests cannot be cancelled.`);
+        throw new HttpError(
+          409,
+          'CONFLICT',
+          `${request.status === 'APPROVED' ? 'Approved' : 'Rejected'} On-Duty requests cannot be cancelled.`,
+        );
       }
 
       return transition(request, { status: 'CANCELLED' });

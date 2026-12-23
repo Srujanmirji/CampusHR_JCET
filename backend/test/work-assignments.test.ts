@@ -21,7 +21,10 @@ function createMemoryWorkAssignmentRepository(): {
   notifier: Notifier;
 } {
   const assignments: WorkAssignmentRecord[] = [];
-  const notificationsSent: Array<{ employeeId: string; note: CapturedNotification }> = [];
+  const notificationsSent: Array<{
+    employeeId: string;
+    note: CapturedNotification;
+  }> = [];
 
   const employees = [
     {
@@ -246,8 +249,7 @@ test('HOD can assign work to own department but is forbidden from other departme
 });
 
 test('faculty can progress and submit work, and assigner can review and approve', async () => {
-  const { repo, notifier } =
-    createMemoryWorkAssignmentRepository();
+  const { repo, notifier } = createMemoryWorkAssignmentRepository();
   const service = createWorkAssignmentService(repo, notifier);
 
   const [task] = await service.createAssignments(principalAccess, {

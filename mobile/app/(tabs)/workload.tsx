@@ -117,7 +117,7 @@ export default function Workload() {
 
   const selectedFaculty =
     allRows.find((r) => r.faculty.id === selectedFacultyId) ??
-    (isTablet ? filteredRows[0] ?? null : null);
+    (isTablet ? (filteredRows[0] ?? null) : null);
 
   const renderDetailCard = (item: WorkloadItem) => {
     const info = classifyWorkload(item);
@@ -132,8 +132,7 @@ export default function Workload() {
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.detailName}>{item.faculty.name}</Text>
             <Text style={styles.secondaryText}>
-              {item.faculty.designation.name} ·{' '}
-              {item.faculty.department.name}
+              {item.faculty.designation.name} · {item.faculty.department.name}
             </Text>
             <Text style={styles.captionText}>{item.faculty.employeeCode}</Text>
           </View>
@@ -333,9 +332,7 @@ export default function Workload() {
                         style={{
                           fontSize: 14,
                           color:
-                            r.status === 'OVERLOADED'
-                              ? '#DC2626'
-                              : '#0F172A',
+                            r.status === 'OVERLOADED' ? '#DC2626' : '#0F172A',
                           fontWeight: '600',
                           fontVariant: ['tabular-nums'],
                         }}

@@ -45,8 +45,6 @@
       }
     },
     "owner": "pranavangadi",
-    "platforms": [
-      "android"
-    ]
+    "platforms": ["android"]
   }
 }

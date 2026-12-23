@@ -252,16 +252,23 @@ export function createApp(
   app.use('/api/v1/designations', createDesignationRouter(auth, departments));
 
   const academicCalendarRepo = createAcademicCalendarRepository(prisma);
-  const academicCalendarService = createAcademicCalendarService(academicCalendarRepo);
+  const academicCalendarService =
+    createAcademicCalendarService(academicCalendarRepo);
   const leaveRepo = createLeaveRepository(prisma);
   const leavePolicyRepo = createLeavePolicyRepository(prisma);
-  const leavePolicyService = createLeavePolicyService(leavePolicyRepo, leaveRepo, academicCalendarService);
-  const leaveService = createLeaveService(leaveRepo, notifications.notifier, academicCalendarService, leavePolicyService);
-
-  app.use(
-    '/api/v1/leave',
-    createLeaveRouter(auth, leaveService),
+  const leavePolicyService = createLeavePolicyService(
+    leavePolicyRepo,
+    leaveRepo,
+    academicCalendarService,
   );
+  const leaveService = createLeaveService(
+    leaveRepo,
+    notifications.notifier,
+    academicCalendarService,
+    leavePolicyService,
+  );
+
+  app.use('/api/v1/leave', createLeaveRouter(auth, leaveService));
   app.use(
     '/api/v1/leave-policies',
     createLeavePolicyRouter(auth, leavePolicyService),
@@ -323,10 +330,7 @@ export function createApp(
   );
   app.use(
     '/api/v1/users',
-    createUserRouter(
-      auth,
-      createUserService(createUserRepository(prisma)),
-    ),
+    createUserRouter(auth, createUserService(createUserRepository(prisma))),
   );
   app.use(
     '/api/v1/workload',

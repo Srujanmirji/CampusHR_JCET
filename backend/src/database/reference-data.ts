@@ -109,13 +109,55 @@ export async function seedReferenceData(prisma: PrismaClient) {
 
   // JCET 7 Leave Categories
   const LEAVE_TYPES = [
-    { code: 'CL', name: 'Casual Leave', yearlyQuota: 12, allowHalfDay: true, carryForwardMax: 0 },
-    { code: 'EL', name: 'Earned Leave', yearlyQuota: 10, allowHalfDay: false, carryForwardMax: 15 },
-    { code: 'SPL_ML', name: 'Special / Medical Leave', yearlyQuota: null, allowHalfDay: false, carryForwardMax: 0 },
-    { code: 'OOD', name: 'On Official Duty', yearlyQuota: 12, allowHalfDay: true, carryForwardMax: 0 },
-    { code: 'ODE', name: 'Official / Examination Duty', yearlyQuota: 12, allowHalfDay: true, carryForwardMax: 0 },
-    { code: 'RH', name: 'Restricted Holiday', yearlyQuota: null, allowHalfDay: false, carryForwardMax: 0 },
-    { code: 'VL', name: 'Vacation Leave', yearlyQuota: null, allowHalfDay: false, carryForwardMax: 0 },
+    {
+      code: 'CL',
+      name: 'Casual Leave',
+      yearlyQuota: 12,
+      allowHalfDay: true,
+      carryForwardMax: 0,
+    },
+    {
+      code: 'EL',
+      name: 'Earned Leave',
+      yearlyQuota: 10,
+      allowHalfDay: false,
+      carryForwardMax: 15,
+    },
+    {
+      code: 'SPL_ML',
+      name: 'Special / Medical Leave',
+      yearlyQuota: null,
+      allowHalfDay: false,
+      carryForwardMax: 0,
+    },
+    {
+      code: 'OOD',
+      name: 'On Official Duty',
+      yearlyQuota: 12,
+      allowHalfDay: true,
+      carryForwardMax: 0,
+    },
+    {
+      code: 'ODE',
+      name: 'Official / Examination Duty',
+      yearlyQuota: 12,
+      allowHalfDay: true,
+      carryForwardMax: 0,
+    },
+    {
+      code: 'RH',
+      name: 'Restricted Holiday',
+      yearlyQuota: null,
+      allowHalfDay: false,
+      carryForwardMax: 0,
+    },
+    {
+      code: 'VL',
+      name: 'Vacation Leave',
+      yearlyQuota: null,
+      allowHalfDay: false,
+      carryForwardMax: 0,
+    },
   ] as const;
 
   const createdLeaveTypes = new Map<string, number>();
@@ -145,13 +187,15 @@ export async function seedReferenceData(prisma: PrismaClient) {
   const facultyGroup = await prisma.employeePolicyGroup.upsert({
     where: { name: 'Teaching Faculty - Standard' },
     update: {
-      description: 'Standard academic workforce policy group for Teaching Faculty at JCET.',
+      description:
+        'Standard academic workforce policy group for Teaching Faculty at JCET.',
       employeeCategory: 'TEACHING',
       active: true,
     },
     create: {
       name: 'Teaching Faculty - Standard',
-      description: 'Standard academic workforce policy group for Teaching Faculty at JCET.',
+      description:
+        'Standard academic workforce policy group for Teaching Faculty at JCET.',
       employeeCategory: 'TEACHING',
       active: true,
     },
@@ -160,13 +204,15 @@ export async function seedReferenceData(prisma: PrismaClient) {
   const staffGroup = await prisma.employeePolicyGroup.upsert({
     where: { name: 'Non-Teaching Staff - Operational & Support' },
     update: {
-      description: 'Standard operational workforce policy group for Non-Teaching Staff at JCET.',
+      description:
+        'Standard operational workforce policy group for Non-Teaching Staff at JCET.',
       employeeCategory: 'NON_TEACHING',
       active: true,
     },
     create: {
       name: 'Non-Teaching Staff - Operational & Support',
-      description: 'Standard operational workforce policy group for Non-Teaching Staff at JCET.',
+      description:
+        'Standard operational workforce policy group for Non-Teaching Staff at JCET.',
       employeeCategory: 'NON_TEACHING',
       active: true,
     },
@@ -178,7 +224,8 @@ export async function seedReferenceData(prisma: PrismaClient) {
     include: { designation: { select: { category: true } } },
   });
   for (const emp of allEmps) {
-    const groupId = emp.designation.category === 'TEACHING' ? facultyGroup.id : staffGroup.id;
+    const groupId =
+      emp.designation.category === 'TEACHING' ? facultyGroup.id : staffGroup.id;
     await prisma.employee.update({
       where: { id: emp.id },
       data: { policyGroupId: groupId },
@@ -190,7 +237,8 @@ export async function seedReferenceData(prisma: PrismaClient) {
     {
       code: 'CL',
       name: 'Casual Leave (Teaching Faculty)',
-      description: 'Casual Leave for teaching faculty: 12 days baseline. Half-day and break rules subject to institutional confirmation.',
+      description:
+        'Casual Leave for teaching faculty: 12 days baseline. Half-day and break rules subject to institutional confirmation.',
       policyYear: '2026',
       employeeCategory: 'TEACHING' as const,
       annualEntitlement: 12,
@@ -213,7 +261,8 @@ export async function seedReferenceData(prisma: PrismaClient) {
     {
       code: 'CL',
       name: 'Casual Leave (Non-Teaching Staff)',
-      description: 'Casual Leave for non-teaching staff: 12 days baseline. Half-day rules subject to institutional confirmation.',
+      description:
+        'Casual Leave for non-teaching staff: 12 days baseline. Half-day rules subject to institutional confirmation.',
       policyYear: '2026',
       employeeCategory: 'NON_TEACHING' as const,
       annualEntitlement: 12,
@@ -238,7 +287,8 @@ export async function seedReferenceData(prisma: PrismaClient) {
     {
       code: 'EL',
       name: 'Earned Leave (Teaching Faculty)',
-      description: 'Earned Leave for teaching faculty: 10 days baseline. Carry forward cap awaiting institutional approval.',
+      description:
+        'Earned Leave for teaching faculty: 10 days baseline. Carry forward cap awaiting institutional approval.',
       policyYear: '2026',
       employeeCategory: 'TEACHING' as const,
       annualEntitlement: 10,
@@ -261,7 +311,8 @@ export async function seedReferenceData(prisma: PrismaClient) {
     {
       code: 'EL',
       name: 'Earned Leave (Non-Teaching Staff)',
-      description: 'Earned Leave for non-teaching staff: 10 days baseline. Carry forward cap awaiting institutional approval.',
+      description:
+        'Earned Leave for non-teaching staff: 10 days baseline. Carry forward cap awaiting institutional approval.',
       policyYear: '2026',
       employeeCategory: 'NON_TEACHING' as const,
       annualEntitlement: 10,
@@ -286,7 +337,8 @@ export async function seedReferenceData(prisma: PrismaClient) {
     {
       code: 'SPL_ML',
       name: 'Special / Medical Leave (Teaching Faculty)',
-      description: 'Special Leave / Medical Leave for faculty. Medical certificate requirement subject to institutional confirmation.',
+      description:
+        'Special Leave / Medical Leave for faculty. Medical certificate requirement subject to institutional confirmation.',
       policyYear: '2026',
       employeeCategory: 'TEACHING' as const,
       annualEntitlement: null,
@@ -310,7 +362,8 @@ export async function seedReferenceData(prisma: PrismaClient) {
     {
       code: 'SPL_ML',
       name: 'Special / Medical Leave (Non-Teaching Staff)',
-      description: 'Special Leave / Medical Leave for non-teaching staff. Medical certificate requirement subject to institutional confirmation.',
+      description:
+        'Special Leave / Medical Leave for non-teaching staff. Medical certificate requirement subject to institutional confirmation.',
       policyYear: '2026',
       employeeCategory: 'NON_TEACHING' as const,
       annualEntitlement: null,
@@ -336,7 +389,8 @@ export async function seedReferenceData(prisma: PrismaClient) {
     {
       code: 'OOD',
       name: 'On Official Duty',
-      description: 'Official institutional and university assignments (VTU work, meetings, conferences). Attendance marked Official Duty.',
+      description:
+        'Official institutional and university assignments (VTU work, meetings, conferences). Attendance marked Official Duty.',
       policyYear: '2026',
       employeeCategory: 'TEACHING' as const,
       annualEntitlement: 12,
@@ -361,7 +415,8 @@ export async function seedReferenceData(prisma: PrismaClient) {
     {
       code: 'ODE',
       name: 'Official / Examination Duty',
-      description: 'Official University Examination and Valuation duty (VTU valuation, invigilation squad). Attendance marked Official Duty.',
+      description:
+        'Official University Examination and Valuation duty (VTU valuation, invigilation squad). Attendance marked Official Duty.',
       policyYear: '2026',
       employeeCategory: 'TEACHING' as const,
       annualEntitlement: 12,
@@ -386,7 +441,8 @@ export async function seedReferenceData(prisma: PrismaClient) {
     {
       code: 'RH',
       name: 'Restricted Holiday (Teaching Faculty)',
-      description: 'Restricted Holiday chosen from approved Academic Calendar Restricted Holiday Master.',
+      description:
+        'Restricted Holiday chosen from approved Academic Calendar Restricted Holiday Master.',
       policyYear: '2026',
       employeeCategory: 'TEACHING' as const,
       annualEntitlement: null,
@@ -409,7 +465,8 @@ export async function seedReferenceData(prisma: PrismaClient) {
     {
       code: 'RH',
       name: 'Restricted Holiday (Non-Teaching Staff)',
-      description: 'Restricted Holiday chosen from approved Academic Calendar Restricted Holiday Master.',
+      description:
+        'Restricted Holiday chosen from approved Academic Calendar Restricted Holiday Master.',
       policyYear: '2026',
       employeeCategory: 'NON_TEACHING' as const,
       annualEntitlement: null,
@@ -434,7 +491,8 @@ export async function seedReferenceData(prisma: PrismaClient) {
     {
       code: 'VL',
       name: 'Vacation Leave (Teaching Faculty)',
-      description: 'Vacation leave taken during declared summer/winter vacation periods for eligible faculty.',
+      description:
+        'Vacation leave taken during declared summer/winter vacation periods for eligible faculty.',
       policyYear: '2026',
       employeeCategory: 'TEACHING' as const,
       annualEntitlement: null,
@@ -457,7 +515,8 @@ export async function seedReferenceData(prisma: PrismaClient) {
     {
       code: 'VL',
       name: 'Vacation Leave (Non-Teaching Staff)',
-      description: 'Vacation leave is not applicable to non-teaching operational staff by default.',
+      description:
+        'Vacation leave is not applicable to non-teaching operational staff by default.',
       policyYear: '2026',
       employeeCategory: 'NON_TEACHING' as const,
       annualEntitlement: null,
@@ -546,13 +605,15 @@ export async function seedReferenceData(prisma: PrismaClient) {
       dutyCategory: 'CONFERENCE_SEMINAR',
       targetLeaveCode: 'OOD',
       title: 'Conference / Seminar',
-      description: 'National / International Academic Conference presentation or attendance.',
+      description:
+        'National / International Academic Conference presentation or attendance.',
     },
     {
       dutyCategory: 'FDP_WORKSHOP',
       targetLeaveCode: 'OOD',
       title: 'FDP / Workshop',
-      description: 'Faculty Development Program, training program, or technical workshop.',
+      description:
+        'Faculty Development Program, training program, or technical workshop.',
     },
     {
       dutyCategory: 'BOS_BOE_MEETING',
@@ -564,7 +625,8 @@ export async function seedReferenceData(prisma: PrismaClient) {
       dutyCategory: 'OFFICIAL_COLLEGE_DUTY',
       targetLeaveCode: 'OOD',
       title: 'Official College Duty',
-      description: 'Institutional administrative duty, admission work, or institutional representation.',
+      description:
+        'Institutional administrative duty, admission work, or institutional representation.',
     },
   ];
 

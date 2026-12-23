@@ -72,7 +72,12 @@ export function createAccreditationRouter(
         designation: { select: { name: true, category: true } },
         qualifications: {
           orderBy: { year: 'desc' },
-          select: { degree: true, specialization: true, institution: true, year: true },
+          select: {
+            degree: true,
+            specialization: true,
+            institution: true,
+            year: true,
+          },
         },
         publications: {
           select: { type: true, year: true },

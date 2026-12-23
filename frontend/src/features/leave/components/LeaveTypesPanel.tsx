@@ -64,8 +64,12 @@ type SubView = 'policies' | 'adjustments' | 'duty-mappings';
 
 export function LeaveTypesPanel() {
   const [subView, setSubView] = useState<SubView>('policies');
-  const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'TEACHING' | 'NON_TEACHING'>('ALL');
-  const [editingPolicy, setEditingPolicy] = useState<LeavePolicyDto | 'new' | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<
+    'ALL' | 'TEACHING' | 'NON_TEACHING'
+  >('ALL');
+  const [editingPolicy, setEditingPolicy] = useState<
+    LeavePolicyDto | 'new' | null
+  >(null);
   const [newAdjustmentOpen, setNewAdjustmentOpen] = useState(false);
 
   const policiesQuery = useQuery({
@@ -116,7 +120,10 @@ export function LeaveTypesPanel() {
         </div>
 
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b pb-3">
-          <Tabs value={subView} onValueChange={(val) => setSubView(val as SubView)}>
+          <Tabs
+            value={subView}
+            onValueChange={(val) => setSubView(val as SubView)}
+          >
             <TabsList>
               <TabsTrigger value="policies" className="gap-1.5">
                 <Scale className="size-3.5" />
@@ -135,18 +142,26 @@ export function LeaveTypesPanel() {
 
           {subView === 'policies' && (
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground font-medium">Workforce:</span>
+              <span className="text-xs text-muted-foreground font-medium">
+                Workforce:
+              </span>
               <Select
                 value={categoryFilter}
-                onValueChange={(val) => setCategoryFilter(val as 'ALL' | 'TEACHING' | 'NON_TEACHING')}
+                onValueChange={(val) =>
+                  setCategoryFilter(val as 'ALL' | 'TEACHING' | 'NON_TEACHING')
+                }
               >
                 <SelectTrigger className="h-8 w-44 text-xs">
                   <SelectValue placeholder="All Categories" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">All Staff Categories</SelectItem>
-                  <SelectItem value="TEACHING">Teaching Faculty Only</SelectItem>
-                  <SelectItem value="NON_TEACHING">Non-Teaching Staff Only</SelectItem>
+                  <SelectItem value="TEACHING">
+                    Teaching Faculty Only
+                  </SelectItem>
+                  <SelectItem value="NON_TEACHING">
+                    Non-Teaching Staff Only
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -163,7 +178,13 @@ export function LeaveTypesPanel() {
                 <span className="font-semibold block text-amber-950 dark:text-amber-200">
                   Institutional Policy Baseline (JCET Hubballi)
                 </span>
-                The entitlements and settings below reflect initial operational baselines. Unconfirmed rules (including carry-forward caps, medical certificate thresholds, break combinations, and staff vacation eligibility) remain labeled as <strong>Awaiting Approval</strong> or <strong>Not Configured</strong> until formally approved by JCET administration.
+                The entitlements and settings below reflect initial operational
+                baselines. Unconfirmed rules (including carry-forward caps,
+                medical certificate thresholds, break combinations, and staff
+                vacation eligibility) remain labeled as{' '}
+                <strong>Awaiting Approval</strong> or{' '}
+                <strong>Not Configured</strong> until formally approved by JCET
+                administration.
               </div>
             </div>
 
@@ -193,16 +214,22 @@ export function LeaveTypesPanel() {
                   </TableCaption>
                   <TableHeader>
                     <TableRow>
-                      <TableHead scope="col" className="pl-6">Code & Policy</TableHead>
+                      <TableHead scope="col" className="pl-6">
+                        Code & Policy
+                      </TableHead>
                       <TableHead scope="col">Workforce</TableHead>
-                      <TableHead scope="col" className="text-right">Entitlement</TableHead>
+                      <TableHead scope="col" className="text-right">
+                        Entitlement
+                      </TableHead>
                       <TableHead scope="col">Carry Forward</TableHead>
                       <TableHead scope="col">Half-Day</TableHead>
                       <TableHead scope="col">Notice / Max</TableHead>
                       <TableHead scope="col">Coverage Type</TableHead>
                       <TableHead scope="col">Attendance</TableHead>
                       <TableHead scope="col">Status</TableHead>
-                      <TableHead scope="col" className="pr-6 text-right">Action</TableHead>
+                      <TableHead scope="col" className="pr-6 text-right">
+                        Action
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -240,7 +267,11 @@ export function LeaveTypesPanel() {
                                   : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
                               }`}
                             >
-                              {isTeaching ? <BookOpen className="size-3" /> : <Briefcase className="size-3" />}
+                              {isTeaching ? (
+                                <BookOpen className="size-3" />
+                              ) : (
+                                <Briefcase className="size-3" />
+                              )}
                               {isTeaching ? 'Teaching Faculty' : 'Non-Teaching'}
                             </span>
                           </TableCell>
@@ -257,7 +288,8 @@ export function LeaveTypesPanel() {
 
                           <TableCell className="text-xs">
                             {pol.carryForwardAllowed ? (
-                              pol.carryForwardLimit !== null && pol.carryForwardLimit !== undefined ? (
+                              pol.carryForwardLimit !== null &&
+                              pol.carryForwardLimit !== undefined ? (
                                 <span className="text-emerald-700 dark:text-emerald-400 font-medium">
                                   Capped at {pol.carryForwardLimit}d
                                 </span>
@@ -267,7 +299,9 @@ export function LeaveTypesPanel() {
                                 </span>
                               )
                             ) : (
-                              <span className="text-muted-foreground">Lapses at year-end</span>
+                              <span className="text-muted-foreground">
+                                Lapses at year-end
+                              </span>
                             )}
                           </TableCell>
 
@@ -277,7 +311,9 @@ export function LeaveTypesPanel() {
 
                           <TableCell className="text-xs text-muted-foreground">
                             {pol.minimumNoticeDays}d notice
-                            {pol.maximumConsecutiveDays ? ` · max ${pol.maximumConsecutiveDays}d` : ''}
+                            {pol.maximumConsecutiveDays
+                              ? ` · max ${pol.maximumConsecutiveDays}d`
+                              : ''}
                           </TableCell>
 
                           <TableCell className="text-xs">
@@ -298,10 +334,15 @@ export function LeaveTypesPanel() {
                                 <ShieldCheck className="size-3" />
                                 Official Duty
                               </span>
-                            ) : pol.attendanceStatus === 'RESTRICTED_HOLIDAY' ? (
-                              <span className="text-amber-600 dark:text-amber-400">Restricted Holiday</span>
+                            ) : pol.attendanceStatus ===
+                              'RESTRICTED_HOLIDAY' ? (
+                              <span className="text-amber-600 dark:text-amber-400">
+                                Restricted Holiday
+                              </span>
                             ) : pol.attendanceStatus === 'VACATION_LEAVE' ? (
-                              <span className="text-sky-600 dark:text-sky-400">Vacation Leave</span>
+                              <span className="text-sky-600 dark:text-sky-400">
+                                Vacation Leave
+                              </span>
                             ) : (
                               <span className="text-foreground">On Leave</span>
                             )}
@@ -377,9 +418,13 @@ export function LeaveTypesPanel() {
                   {adjustmentsQuery.data.map((adj) => (
                     <TableRow key={adj.id}>
                       <TableCell className="font-medium">
-                        {adj.employee ? `${adj.employee.firstName} ${adj.employee.lastName} (${adj.employee.employeeCode})` : adj.employeeId}
+                        {adj.employee
+                          ? `${adj.employee.firstName} ${adj.employee.lastName} (${adj.employee.employeeCode})`
+                          : adj.employeeId}
                       </TableCell>
-                      <TableCell className="font-mono uppercase font-semibold">{adj.leaveCode}</TableCell>
+                      <TableCell className="font-mono uppercase font-semibold">
+                        {adj.leaveCode}
+                      </TableCell>
                       <TableCell>{adj.policyYear}</TableCell>
                       <TableCell>
                         <span
@@ -395,9 +440,13 @@ export function LeaveTypesPanel() {
                         </span>
                       </TableCell>
                       <TableCell className="text-right tabular-nums font-semibold">
-                        {adj.adjustmentType === 'DEBIT' ? `-${adj.days}` : `+${adj.days}`}
+                        {adj.adjustmentType === 'DEBIT'
+                          ? `-${adj.days}`
+                          : `+${adj.days}`}
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{adj.reason}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {adj.reason}
+                      </TableCell>
                       <TableCell className="text-right text-xs text-muted-foreground">
                         {new Date(adj.createdAt).toLocaleDateString()}
                       </TableCell>
@@ -439,7 +488,9 @@ export function LeaveTypesPanel() {
                     <TableRow key={map.id}>
                       <TableCell className="font-medium text-foreground">
                         {map.title}
-                        <span className="block text-xs font-mono text-muted-foreground">{map.dutyCategory}</span>
+                        <span className="block text-xs font-mono text-muted-foreground">
+                          {map.dutyCategory}
+                        </span>
                       </TableCell>
                       <TableCell>
                         <span
@@ -449,11 +500,14 @@ export function LeaveTypesPanel() {
                               : 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300'
                           }`}
                         >
-                          {map.targetLeaveCode === 'ODE' ? 'ODE (Examination Duty)' : 'OOD (Official Duty)'}
+                          {map.targetLeaveCode === 'ODE'
+                            ? 'ODE (Examination Duty)'
+                            : 'OOD (Official Duty)'}
                         </span>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        {map.description ?? 'Official institutional duty assignment'}
+                        {map.description ??
+                          'Official institutional duty assignment'}
                       </TableCell>
                       <TableCell>
                         <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
@@ -484,9 +538,7 @@ export function LeaveTypesPanel() {
       )}
 
       {newAdjustmentOpen && (
-        <NewAdjustmentDialog
-          onClose={() => setNewAdjustmentOpen(false)}
-        />
+        <NewAdjustmentDialog onClose={() => setNewAdjustmentOpen(false)} />
       )}
     </Card>
   );
@@ -511,25 +563,42 @@ function EditPolicyDialog({
   const [category, setCategory] = useState<'TEACHING' | 'NON_TEACHING'>(
     policy?.employeeCategory ?? 'TEACHING',
   );
-  const [policyGroupId, setPolicyGroupId] = useState(policy?.policyGroupId ?? 'ALL');
-  const [approvalStatus, setApprovalStatus] = useState<'DRAFT' | 'AWAITING_APPROVAL' | 'APPROVED'>(
-    policy?.approvalStatus ?? 'AWAITING_APPROVAL',
+  const [policyGroupId, setPolicyGroupId] = useState(
+    policy?.policyGroupId ?? 'ALL',
   );
+  const [approvalStatus, setApprovalStatus] = useState<
+    'DRAFT' | 'AWAITING_APPROVAL' | 'APPROVED'
+  >(policy?.approvalStatus ?? 'AWAITING_APPROVAL');
   const [asPerPolicy, setAsPerPolicy] = useState(
     policy ? policy.annualEntitlement === null : false,
   );
-  const [entitlement, setEntitlement] = useState(policy?.annualEntitlement?.toString() ?? '12');
-  const [carryForwardAllowed, setCarryForwardAllowed] = useState(policy?.carryForwardAllowed ?? false);
+  const [entitlement, setEntitlement] = useState(
+    policy?.annualEntitlement?.toString() ?? '12',
+  );
+  const [carryForwardAllowed, setCarryForwardAllowed] = useState(
+    policy?.carryForwardAllowed ?? false,
+  );
   const [carryForwardLimit, setCarryForwardLimit] = useState(
-    policy?.carryForwardLimit !== null && policy?.carryForwardLimit !== undefined
+    policy?.carryForwardLimit !== null &&
+      policy?.carryForwardLimit !== undefined
       ? policy.carryForwardLimit.toString()
       : '',
   );
-  const [halfDayAllowed, setHalfDayAllowed] = useState(policy?.halfDayAllowed ?? false);
-  const [minimumNoticeDays, setMinimumNoticeDays] = useState(policy?.minimumNoticeDays?.toString() ?? '1');
-  const [maximumConsecutiveDays, setMaximumConsecutiveDays] = useState(policy?.maximumConsecutiveDays?.toString() ?? '15');
-  const [attendanceStatus, setAttendanceStatus] = useState(policy?.attendanceStatus ?? 'ON_LEAVE');
-  const [affectsTimetable, setAffectsTimetable] = useState(policy?.affectsTimetable ?? (category === 'TEACHING'));
+  const [halfDayAllowed, setHalfDayAllowed] = useState(
+    policy?.halfDayAllowed ?? false,
+  );
+  const [minimumNoticeDays, setMinimumNoticeDays] = useState(
+    policy?.minimumNoticeDays?.toString() ?? '1',
+  );
+  const [maximumConsecutiveDays, setMaximumConsecutiveDays] = useState(
+    policy?.maximumConsecutiveDays?.toString() ?? '15',
+  );
+  const [attendanceStatus, setAttendanceStatus] = useState(
+    policy?.attendanceStatus ?? 'ON_LEAVE',
+  );
+  const [affectsTimetable, setAffectsTimetable] = useState(
+    policy?.affectsTimetable ?? category === 'TEACHING',
+  );
   const [active, setActive] = useState(policy?.active ?? true);
   const [problem, setProblem] = useState('');
 
@@ -541,15 +610,21 @@ function EditPolicyDialog({
         description: description.trim() || null,
         policyYear,
         employeeCategory: category,
-        policyGroupId: policyGroupId && policyGroupId !== 'ALL' ? policyGroupId : null,
+        policyGroupId:
+          policyGroupId && policyGroupId !== 'ALL' ? policyGroupId : null,
         approvalStatus,
         annualEntitlement: asPerPolicy ? null : Number(entitlement),
         carryForwardAllowed,
-        carryForwardLimit: carryForwardAllowed && carryForwardLimit.trim() ? Number(carryForwardLimit) : null,
+        carryForwardLimit:
+          carryForwardAllowed && carryForwardLimit.trim()
+            ? Number(carryForwardLimit)
+            : null,
         lapseAtYearEnd: !carryForwardAllowed,
         halfDayAllowed,
         minimumNoticeDays: Number(minimumNoticeDays),
-        maximumConsecutiveDays: maximumConsecutiveDays ? Number(maximumConsecutiveDays) : null,
+        maximumConsecutiveDays: maximumConsecutiveDays
+          ? Number(maximumConsecutiveDays)
+          : null,
         attendanceStatus,
         affectsTimetable: category === 'TEACHING' ? affectsTimetable : false,
         requiresAcademicCoverage: category === 'TEACHING',
@@ -566,7 +641,9 @@ function EditPolicyDialog({
       onClose();
     },
     onError: (error) => {
-      setProblem(error instanceof ApiError ? error.message : 'Failed to save policy');
+      setProblem(
+        error instanceof ApiError ? error.message : 'Failed to save policy',
+      );
     },
   });
 
@@ -589,7 +666,8 @@ function EditPolicyDialog({
             {policy ? `Configure ${policy.name}` : 'New Leave Policy'}
           </DialogTitle>
           <DialogDescription>
-            Configure leave entitlements, category eligibility, carry-forward, and coverage requirements.
+            Configure leave entitlements, category eligibility, carry-forward,
+            and coverage requirements.
           </DialogDescription>
         </DialogHeader>
 
@@ -631,7 +709,9 @@ function EditPolicyDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="TEACHING">Teaching Faculty</SelectItem>
-                  <SelectItem value="NON_TEACHING">Non-Teaching Staff</SelectItem>
+                  <SelectItem value="NON_TEACHING">
+                    Non-Teaching Staff
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </Field>
@@ -655,27 +735,39 @@ function EditPolicyDialog({
                   <SelectValue placeholder="All Groups" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">All Groups ({category === 'TEACHING' ? 'Faculty' : 'Staff'})</SelectItem>
+                  <SelectItem value="ALL">
+                    All Groups ({category === 'TEACHING' ? 'Faculty' : 'Staff'})
+                  </SelectItem>
                   {(policyGroupsQuery.data ?? [])
                     .filter((g) => g.employeeCategory === category)
                     .map((g) => (
-                      <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>
+                      <SelectItem key={g.id} value={g.id}>
+                        {g.name}
+                      </SelectItem>
                     ))}
                 </SelectContent>
               </Select>
             </Field>
 
             <Field>
-              <FieldLabel htmlFor="pol-approval-status">Institutional Approval</FieldLabel>
+              <FieldLabel htmlFor="pol-approval-status">
+                Institutional Approval
+              </FieldLabel>
               <Select
                 value={approvalStatus}
-                onValueChange={(val) => setApprovalStatus(val as 'DRAFT' | 'AWAITING_APPROVAL' | 'APPROVED')}
+                onValueChange={(val) =>
+                  setApprovalStatus(
+                    val as 'DRAFT' | 'AWAITING_APPROVAL' | 'APPROVED',
+                  )
+                }
               >
                 <SelectTrigger id="pol-approval-status">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="AWAITING_APPROVAL">Awaiting Approval</SelectItem>
+                  <SelectItem value="AWAITING_APPROVAL">
+                    Awaiting Approval
+                  </SelectItem>
                   <SelectItem value="APPROVED">Approved by JCET</SelectItem>
                   <SelectItem value="DRAFT">Draft Policy</SelectItem>
                 </SelectContent>
@@ -685,22 +777,33 @@ function EditPolicyDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <Field>
-              <FieldLabel htmlFor="pol-attendance">Attendance Status Treatment</FieldLabel>
-              <Select value={attendanceStatus} onValueChange={setAttendanceStatus}>
+              <FieldLabel htmlFor="pol-attendance">
+                Attendance Status Treatment
+              </FieldLabel>
+              <Select
+                value={attendanceStatus}
+                onValueChange={setAttendanceStatus}
+              >
                 <SelectTrigger id="pol-attendance">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ON_LEAVE">On Leave</SelectItem>
-                  <SelectItem value="ON_DUTY">Official Duty (Never Absent)</SelectItem>
-                  <SelectItem value="RESTRICTED_HOLIDAY">Restricted Holiday</SelectItem>
+                  <SelectItem value="ON_DUTY">
+                    Official Duty (Never Absent)
+                  </SelectItem>
+                  <SelectItem value="RESTRICTED_HOLIDAY">
+                    Restricted Holiday
+                  </SelectItem>
                   <SelectItem value="VACATION_LEAVE">Vacation Leave</SelectItem>
                 </SelectContent>
               </Select>
             </Field>
 
             <Field>
-              <FieldLabel htmlFor="pol-notice">Advance Notice (Days)</FieldLabel>
+              <FieldLabel htmlFor="pol-notice">
+                Advance Notice (Days)
+              </FieldLabel>
               <Input
                 id="pol-notice"
                 inputMode="numeric"
@@ -724,18 +827,24 @@ function EditPolicyDialog({
           {/* Entitlement Quota */}
           <div className="rounded-xl border bg-muted/30 p-3 flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-foreground">Annual Entitlement</span>
+              <span className="font-semibold text-foreground">
+                Annual Entitlement
+              </span>
               <label className="flex items-center gap-2 cursor-pointer font-medium text-foreground">
                 <Checkbox
                   checked={asPerPolicy}
-                  onCheckedChange={(checked) => setAsPerPolicy(checked === true)}
+                  onCheckedChange={(checked) =>
+                    setAsPerPolicy(checked === true)
+                  }
                 />
                 As per policy (no fixed quota)
               </label>
             </div>
             {!asPerPolicy && (
               <Field>
-                <FieldLabel htmlFor="pol-quota">Days per calendar year</FieldLabel>
+                <FieldLabel htmlFor="pol-quota">
+                  Days per calendar year
+                </FieldLabel>
                 <Input
                   id="pol-quota"
                   inputMode="decimal"
@@ -751,7 +860,9 @@ function EditPolicyDialog({
             <label className="flex items-center gap-2 cursor-pointer font-semibold text-foreground">
               <Checkbox
                 checked={carryForwardAllowed}
-                onCheckedChange={(checked) => setCarryForwardAllowed(checked === true)}
+                onCheckedChange={(checked) =>
+                  setCarryForwardAllowed(checked === true)
+                }
               />
               Allow Carry Forward to Next Year
             </label>
@@ -785,7 +896,9 @@ function EditPolicyDialog({
             <label className="flex items-center gap-2 cursor-pointer font-medium">
               <Checkbox
                 checked={halfDayAllowed}
-                onCheckedChange={(checked) => setHalfDayAllowed(checked === true)}
+                onCheckedChange={(checked) =>
+                  setHalfDayAllowed(checked === true)
+                }
               />
               Allow Half-Day Applications
             </label>
@@ -794,7 +907,9 @@ function EditPolicyDialog({
               <label className="flex items-center gap-2 cursor-pointer font-medium">
                 <Checkbox
                   checked={affectsTimetable}
-                  onCheckedChange={(checked) => setAffectsTimetable(checked === true)}
+                  onCheckedChange={(checked) =>
+                    setAffectsTimetable(checked === true)
+                  }
                 />
                 Affects Teaching Timetable (Triggers Smart Substitution)
               </label>
@@ -816,7 +931,9 @@ function EditPolicyDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={save.isPending}>
-              {save.isPending && <LoaderCircle className="size-3.5 animate-spin mr-1.5" />}
+              {save.isPending && (
+                <LoaderCircle className="size-3.5 animate-spin mr-1.5" />
+              )}
               Save Policy
             </Button>
           </DialogFooter>
@@ -826,16 +943,14 @@ function EditPolicyDialog({
   );
 }
 
-function NewAdjustmentDialog({
-  onClose,
-}: {
-  onClose: () => void;
-}) {
+function NewAdjustmentDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const [employeeId, setEmployeeId] = useState('');
   const [leaveCode, setLeaveCode] = useState('CL');
   const [policyYear, setPolicyYear] = useState('2026');
-  const [adjustmentType, setAdjustmentType] = useState<'CREDIT' | 'DEBIT' | 'OPENING_CORRECTION'>('CREDIT');
+  const [adjustmentType, setAdjustmentType] = useState<
+    'CREDIT' | 'DEBIT' | 'OPENING_CORRECTION'
+  >('CREDIT');
   const [days, setDays] = useState('1');
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState('');
@@ -858,7 +973,9 @@ function NewAdjustmentDialog({
       onClose();
     },
     onError: (err) => {
-      setProblem(err instanceof ApiError ? err.message : 'Failed to record adjustment');
+      setProblem(
+        err instanceof ApiError ? err.message : 'Failed to record adjustment',
+      );
     },
   });
 
@@ -889,7 +1006,8 @@ function NewAdjustmentDialog({
             Record Balance Adjustment
           </DialogTitle>
           <DialogDescription>
-            Audited manual adjustment to credit, debit, or correct an employee's leave balance.
+            Audited manual adjustment to credit, debit, or correct an employee's
+            leave balance.
           </DialogDescription>
         </DialogHeader>
 
@@ -934,14 +1052,23 @@ function NewAdjustmentDialog({
           <div className="grid grid-cols-2 gap-3">
             <Field>
               <FieldLabel htmlFor="adj-type">Adjustment Type</FieldLabel>
-              <Select value={adjustmentType} onValueChange={(v) => setAdjustmentType(v as 'CREDIT' | 'DEBIT' | 'OPENING_CORRECTION')}>
+              <Select
+                value={adjustmentType}
+                onValueChange={(v) =>
+                  setAdjustmentType(
+                    v as 'CREDIT' | 'DEBIT' | 'OPENING_CORRECTION',
+                  )
+                }
+              >
                 <SelectTrigger id="adj-type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="CREDIT">CREDIT (+)</SelectItem>
                   <SelectItem value="DEBIT">DEBIT (-)</SelectItem>
-                  <SelectItem value="OPENING_CORRECTION">OPENING CORRECTION</SelectItem>
+                  <SelectItem value="OPENING_CORRECTION">
+                    OPENING CORRECTION
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </Field>
@@ -975,7 +1102,9 @@ function NewAdjustmentDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={save.isPending}>
-              {save.isPending && <LoaderCircle className="size-3.5 animate-spin mr-1.5" />}
+              {save.isPending && (
+                <LoaderCircle className="size-3.5 animate-spin mr-1.5" />
+              )}
               Save Adjustment
             </Button>
           </DialogFooter>

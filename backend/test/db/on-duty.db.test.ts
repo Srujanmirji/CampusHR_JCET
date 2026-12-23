@@ -39,19 +39,31 @@ before(async () => {
   });
   faculty = {
     scope: 'own',
-    userId: (await app.prisma.user.findUniqueOrThrow({ where: { employeeId: teacher.id } })).id,
+    userId: (
+      await app.prisma.user.findUniqueOrThrow({
+        where: { employeeId: teacher.id },
+      })
+    ).id,
     employeeId: teacher.id,
     departmentId: cseId,
   };
   hod = {
     scope: 'department',
-    userId: (await app.prisma.user.findUniqueOrThrow({ where: { employeeId: deptHead.id } })).id,
+    userId: (
+      await app.prisma.user.findUniqueOrThrow({
+        where: { employeeId: deptHead.id },
+      })
+    ).id,
     employeeId: deptHead.id,
     departmentId: cseId,
   };
   principal = {
     scope: 'all',
-    userId: (await app.prisma.user.findUniqueOrThrow({ where: { employeeId: reviewer.id } })).id,
+    userId: (
+      await app.prisma.user.findUniqueOrThrow({
+        where: { employeeId: reviewer.id },
+      })
+    ).id,
     employeeId: reviewer.id,
     departmentId: null,
   };
@@ -74,7 +86,9 @@ const application = {
 test('a failed attendance upsert rolls back approval and preceding credits', async () => {
   const service = createOnDutyService(repository);
   const created = await service.apply(faculty, application);
-  const request = await service.review(hod, created.id, { decision: 'RECOMMEND' });
+  const request = await service.review(hod, created.id, {
+    decision: 'RECOMMEND',
+  });
   const simulatedFailure = createOnDutyService({
     ...repository,
     transition(id, status, update, attendance) {
@@ -99,10 +113,15 @@ test('a failed attendance upsert rolls back approval and preceding credits', asy
   assert.equal((await repository.findById(request.id))?.status, 'RECOMMENDED');
   assert.deepEqual(await attendance(), []);
 
-  const approved = await service.review(principal, request.id, { decision: 'APPROVE' });
+  const approved = await service.review(principal, request.id, {
+    decision: 'APPROVE',
+  });
   assert.equal(approved.status, 'APPROVED');
   assert.deepEqual(
-    (await attendance()).map(({ date, status }) => [date.toISOString().slice(0, 10), status]),
+    (await attendance()).map(({ date, status }) => [
+      date.toISOString().slice(0, 10),
+      status,
+    ]),
     ['2026-11-16', '2026-11-17', '2026-11-18'].map((date) => [date, 'ON_DUTY']),
   );
 });
@@ -118,11 +137,16 @@ test('review and cancellation compete for one persisted decision', async () => {
     service.review(principal, request.id, { decision: 'APPROVE' }),
     service.cancel(faculty, request.id),
   ]);
-  assert.equal(decisions.filter((decision) => decision.status === 'fulfilled').length, 1);
+  assert.equal(
+    decisions.filter((decision) => decision.status === 'fulfilled').length,
+    1,
+  );
   const failure = decisions.find((decision) => decision.status === 'rejected');
   assert.equal(failure?.reason.code, 'CONFLICT', String(failure?.reason));
   const persisted = await repository.findById(request.id);
-  assert.ok(persisted?.status === 'APPROVED' || persisted?.status === 'CANCELLED');
+  assert.ok(
+    persisted?.status === 'APPROVED' || persisted?.status === 'CANCELLED',
+  );
   const credited = await app.prisma.attendance.count({
     where: { employeeId: request.employeeId, date: request.startDate },
   });

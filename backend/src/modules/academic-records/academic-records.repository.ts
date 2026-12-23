@@ -14,13 +14,21 @@ export interface Publication extends PublicationInput {
 }
 
 export interface AcademicRecordsRepository {
-  findEmployee(id: string): Promise<{ id: string; departmentId: number } | null>;
+  findEmployee(
+    id: string,
+  ): Promise<{ id: string; departmentId: number } | null>;
   list(employeeId: string): Promise<{
     qualifications: Qualification[];
     publications: Publication[];
   }>;
-  addQualification(employeeId: string, input: QualificationInput): Promise<Qualification>;
-  addPublication(employeeId: string, input: PublicationInput): Promise<Publication>;
+  addQualification(
+    employeeId: string,
+    input: QualificationInput,
+  ): Promise<Qualification>;
+  addPublication(
+    employeeId: string,
+    input: PublicationInput,
+  ): Promise<Publication>;
   /** False when no such record belongs to this employee. */
   removeQualification(employeeId: string, id: string): Promise<boolean>;
   removePublication(employeeId: string, id: string): Promise<boolean>;

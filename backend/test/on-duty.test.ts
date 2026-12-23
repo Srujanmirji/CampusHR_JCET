@@ -36,13 +36,22 @@ function createMemoryOnDutyRepository(
 ): {
   repo: OnDutyRepository;
   requests: OnDutyRecord[];
-  creditedAttendance: Array<{ employeeId: string; date: Date; dutyTitle: string }>;
+  creditedAttendance: Array<{
+    employeeId: string;
+    date: Date;
+    dutyTitle: string;
+  }>;
   notifications: Array<{ target: string; note: CapturedNotification }>;
   notifier: Notifier;
 } {
   const requests: OnDutyRecord[] = [];
-  const creditedAttendance: Array<{ employeeId: string; date: Date; dutyTitle: string }> = [];
-  const notifications: Array<{ target: string; note: CapturedNotification }> = [];
+  const creditedAttendance: Array<{
+    employeeId: string;
+    date: Date;
+    dutyTitle: string;
+  }> = [];
+  const notifications: Array<{ target: string; note: CapturedNotification }> =
+    [];
 
   const employees = [
     {
@@ -51,8 +60,16 @@ function createMemoryOnDutyRepository(
       firstName: 'Amit',
       lastName: 'Patil',
       departmentId: 1,
-      department: { id: 1, code: 'CSE', name: 'Computer Science and Engineering' },
-      designation: { id: 1, name: 'Assistant Professor', category: 'TEACHING' as const },
+      department: {
+        id: 1,
+        code: 'CSE',
+        name: 'Computer Science and Engineering',
+      },
+      designation: {
+        id: 1,
+        name: 'Assistant Professor',
+        category: 'TEACHING' as const,
+      },
     },
     {
       id: FACULTY_ECE_ID,
@@ -60,8 +77,16 @@ function createMemoryOnDutyRepository(
       firstName: 'Neha',
       lastName: 'Kamat',
       departmentId: 2,
-      department: { id: 2, code: 'ECE', name: 'Electronics and Communication Engineering' },
-      designation: { id: 1, name: 'Associate Professor', category: 'TEACHING' as const },
+      department: {
+        id: 2,
+        code: 'ECE',
+        name: 'Electronics and Communication Engineering',
+      },
+      designation: {
+        id: 1,
+        name: 'Associate Professor',
+        category: 'TEACHING' as const,
+      },
     },
   ];
 
@@ -78,7 +103,8 @@ function createMemoryOnDutyRepository(
     async list(rawWhere, { skip, take }) {
       const where = rawWhere as ScopeFilter;
       let filtered = [...requests];
-      const deptId = where.employee?.departmentId ?? where.AND?.[0]?.employee?.departmentId;
+      const deptId =
+        where.employee?.departmentId ?? where.AND?.[0]?.employee?.departmentId;
       if (deptId) {
         filtered = filtered.filter((r) => r.employee.departmentId === deptId);
       }
@@ -159,7 +185,7 @@ function createMemoryOnDutyRepository(
       const current = requests[idx]!;
       const updated: OnDutyRecord = {
         ...current,
-        ...data as Partial<OnDutyRecord>,
+        ...(data as Partial<OnDutyRecord>),
         updatedAt: new Date(),
       };
       requests[idx] = updated;
@@ -173,14 +199,18 @@ function createMemoryOnDutyRepository(
       const updated = await repo.update(id, data);
       if (attendance) {
         const { employeeId, dates, dutyTitle } = attendance;
-        creditedAttendance.push(...dates.map((date) => ({ employeeId, date, dutyTitle })));
+        creditedAttendance.push(
+          ...dates.map((date) => ({ employeeId, date, dutyTitle })),
+        );
       }
       return updated;
     },
 
     async hasHodReviewer(departmentId, applicantEmployeeId) {
       return HODS.some(
-        (h) => h.departmentId === departmentId && h.employeeId !== applicantEmployeeId,
+        (h) =>
+          h.departmentId === departmentId &&
+          h.employeeId !== applicantEmployeeId,
       );
     },
 
@@ -196,7 +226,6 @@ function createMemoryOnDutyRepository(
           }
         : null;
     },
-
   };
 
   return { repo, requests, creditedAttendance, notifications, notifier };
@@ -258,7 +287,10 @@ test('faculty can apply for On-Duty and HOD can recommend it', async () => {
   });
 
   assert.equal(recommended.status, 'RECOMMENDED');
-  assert.equal(recommended.hodNote, 'Syllabus covered. Recommended for university valuation duty.');
+  assert.equal(
+    recommended.hodNote,
+    'Syllabus covered. Recommended for university valuation duty.',
+  );
 
   // Notification sent to Principal
   assert(notifications.some((n) => n.target === 'role:Principal'));
@@ -301,7 +333,8 @@ test('HOD is forbidden from reviewing On-Duty from another department', async ()
 });
 
 test('Principal approval updates status to APPROVED and credits attendance records', async () => {
-  const { repo, creditedAttendance, notifications, notifier } = createMemoryOnDutyRepository();
+  const { repo, creditedAttendance, notifications, notifier } =
+    createMemoryOnDutyRepository();
   const service = createOnDutyService(repo, notifier);
 
   const facultyAccess: Access = {
@@ -417,8 +450,15 @@ test('a department can reject its recommendation without notifying twice about a
   await assert.rejects(service.review(hod, id, { decision: 'RECOMMEND' }), {
     code: 'CONFLICT',
   });
-  assert.equal(notifications.filter(({ note }) => note.kind === 'on_duty_recommended').length, 1);
-  assert.equal((await service.review(hod, id, { decision: 'REJECT' })).status, 'REJECTED');
+  assert.equal(
+    notifications.filter(({ note }) => note.kind === 'on_duty_recommended')
+      .length,
+    1,
+  );
+  assert.equal(
+    (await service.review(hod, id, { decision: 'REJECT' })).status,
+    'REJECTED',
+  );
 });
 
 test('concurrent final decisions have a single winning transition', async () => {
@@ -434,12 +474,19 @@ test('concurrent final decisions have a single winning transition', async () => 
     }),
   ]);
 
-  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
+  assert.equal(
+    results.filter((result) => result.status === 'fulfilled').length,
+    1,
+  );
   const failed = results.find((result) => result.status === 'rejected');
   assert.equal(failed?.reason.code, 'CONFLICT');
   const final = await repo.findById(id);
   assert.equal(creditedAttendance.length, final?.status === 'APPROVED' ? 3 : 0);
-  assert.equal(notifications.filter((notice) => notice.target.startsWith('employee:')).length, 1);
+  assert.equal(
+    notifications.filter((notice) => notice.target.startsWith('employee:'))
+      .length,
+    1,
+  );
 });
 
 test('an attendance write failure leaves the application retryable', async () => {
@@ -459,7 +506,9 @@ test('an attendance write failure leaves the application retryable', async () =>
   assert(!notifications.some(({ note }) => note.kind === 'on_duty_approved'));
 
   failAttendance = false;
-  const approved = await service.review(principalAccess, id, { decision: 'APPROVE' });
+  const approved = await service.review(principalAccess, id, {
+    decision: 'APPROVE',
+  });
   assert.equal(approved.status, 'APPROVED');
 });
 
@@ -480,7 +529,11 @@ test('the Principal cannot approve or reject before the HOD recommends', async (
 test('a request with no HOD above it goes straight to the Principal', async () => {
   const { repo, notifications, notifier } = createMemoryOnDutyRepository();
   const service = createOnDutyService(repo, notifier);
-  const eceFaculty: Access = { ...facultyAccess, employeeId: FACULTY_ECE_ID, departmentId: 2 };
+  const eceFaculty: Access = {
+    ...facultyAccess,
+    employeeId: FACULTY_ECE_ID,
+    departmentId: 2,
+  };
 
   const created = await service.apply(eceFaculty, application);
 
@@ -490,6 +543,8 @@ test('a request with no HOD above it goes straight to the Principal', async () =
     notifications.map(({ target }) => target),
     ['role:Principal'],
   );
-  const approved = await service.review(principalAccess, created.id, { decision: 'APPROVE' });
+  const approved = await service.review(principalAccess, created.id, {
+    decision: 'APPROVE',
+  });
   assert.equal(approved.status, 'APPROVED');
 });

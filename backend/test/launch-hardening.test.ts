@@ -274,9 +274,21 @@ test('settings GET overlays live workload thresholds & academic year, PATCH sync
     designation: {
       async findMany() {
         return [
-          { id: 1, name: 'Assistant Professor', workload: { minHours: 14, maxHours: 19 } },
-          { id: 2, name: 'Associate Professor', workload: { minHours: 12, maxHours: 15 } },
-          { id: 3, name: 'Professor', workload: { minHours: 10, maxHours: 13 } },
+          {
+            id: 1,
+            name: 'Assistant Professor',
+            workload: { minHours: 14, maxHours: 19 },
+          },
+          {
+            id: 2,
+            name: 'Associate Professor',
+            workload: { minHours: 12, maxHours: 15 },
+          },
+          {
+            id: 3,
+            name: 'Professor',
+            workload: { minHours: 10, maxHours: 13 },
+          },
         ];
       },
     },

@@ -1,12 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  LoaderCircle,
-  MessageSquare,
-  Plus,
-  Search,
-  Send,
-} from 'lucide-react';
+import { LoaderCircle, MessageSquare, Plus, Search, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { MetricCard } from '@/components/shared/MetricCard';
@@ -95,9 +89,7 @@ export default function HelpdeskPage() {
     queryFn: () =>
       listHelpdeskTickets({
         status:
-          statusFilter !== 'ALL'
-            ? (statusFilter as HelpdeskStatus)
-            : undefined,
+          statusFilter !== 'ALL' ? (statusFilter as HelpdeskStatus) : undefined,
         category:
           categoryFilter !== 'ALL'
             ? (categoryFilter as HelpdeskCategory)
@@ -563,7 +555,8 @@ function TicketDetailBody({
       <div className="rounded-lg border bg-muted/20 p-4 text-sm">
         <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
           <span>
-            Raised by <strong className="text-foreground">{ticket.createdBy.name}</strong>
+            Raised by{' '}
+            <strong className="text-foreground">{ticket.createdBy.name}</strong>
           </span>
           <span>{formatDateTime(ticket.createdAt)}</span>
         </div>
@@ -631,7 +624,9 @@ function TicketDetailBody({
             </Field>
           </div>
           <Field>
-            <FieldLabel htmlFor="hd-resolution-note">Resolution Note</FieldLabel>
+            <FieldLabel htmlFor="hd-resolution-note">
+              Resolution Note
+            </FieldLabel>
             <Textarea
               id="hd-resolution-note"
               rows={2}
@@ -714,7 +709,9 @@ function TicketDetailBody({
                 <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
                   <Checkbox
                     checked={isInternal}
-                    onCheckedChange={(checked) => setIsInternal(Boolean(checked))}
+                    onCheckedChange={(checked) =>
+                      setIsInternal(Boolean(checked))
+                    }
                   />
                   Internal HR note (hidden from requester)
                 </label>

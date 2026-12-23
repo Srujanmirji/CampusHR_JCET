@@ -59,7 +59,9 @@ export const queryWorkSchema = z.object({
   status: workStatusSchema.optional(),
   priority: workPrioritySchema.optional(),
   category: workCategorySchema.optional(),
-  view: z.enum(['assigned-to-me', 'assigned-by-me', 'all']).default('assigned-to-me'),
+  view: z
+    .enum(['assigned-to-me', 'assigned-by-me', 'all'])
+    .default('assigned-to-me'),
   search: z.string().trim().optional(),
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(100).default(20),

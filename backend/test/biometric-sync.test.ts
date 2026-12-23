@@ -247,15 +247,35 @@ test('attendance days and lateness follow campus time (IST), not UTC', async () 
     deviceId: 'JCET-BIO-IST',
     punches: [
       // 09:10 IST is within the 09:00 + 15 minute grace: PRESENT, on 4 Nov.
-      { employeeCode: 'JCET-CSE-001', timestamp: '2026-11-04T09:10:00.000+05:30', punchType: 'AUTO' },
-      { employeeCode: 'JCET-CSE-001', timestamp: '2026-11-04T17:00:00.000+05:30', punchType: 'AUTO' },
+      {
+        employeeCode: 'JCET-CSE-001',
+        timestamp: '2026-11-04T09:10:00.000+05:30',
+        punchType: 'AUTO',
+      },
+      {
+        employeeCode: 'JCET-CSE-001',
+        timestamp: '2026-11-04T17:00:00.000+05:30',
+        punchType: 'AUTO',
+      },
       // 00:30 IST on 6 Nov is still 5 Nov in UTC; it belongs to 6 Nov.
-      { employeeCode: 'JCET-CSE-001', timestamp: '2026-11-06T00:30:00.000+05:30', punchType: 'AUTO' },
+      {
+        employeeCode: 'JCET-CSE-001',
+        timestamp: '2026-11-06T00:30:00.000+05:30',
+        punchType: 'AUTO',
+      },
     ],
   });
 
-  const nov4 = await repo.findByEmployeeAndDate('emp-1', new Date(Date.UTC(2026, 10, 4)));
+  const nov4 = await repo.findByEmployeeAndDate(
+    'emp-1',
+    new Date(Date.UTC(2026, 10, 4)),
+  );
   assert.equal(nov4?.status, 'PRESENT');
-  assert.equal(await repo.findByEmployeeAndDate('emp-1', new Date(Date.UTC(2026, 10, 5))), null);
-  assert.ok(await repo.findByEmployeeAndDate('emp-1', new Date(Date.UTC(2026, 10, 6))));
+  assert.equal(
+    await repo.findByEmployeeAndDate('emp-1', new Date(Date.UTC(2026, 10, 5))),
+    null,
+  );
+  assert.ok(
+    await repo.findByEmployeeAndDate('emp-1', new Date(Date.UTC(2026, 10, 6))),
+  );
 });

@@ -258,7 +258,10 @@ export default function AccreditationPage() {
                         <td className="px-4 py-3">
                           <span>{row.highestQualification}</span>
                           {row.isPhd && (
-                            <Badge variant="outline" className="ml-2 text-[11px]">
+                            <Badge
+                              variant="outline"
+                              className="ml-2 text-[11px]"
+                            >
                               PhD
                             </Badge>
                           )}

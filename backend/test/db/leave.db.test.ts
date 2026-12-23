@@ -67,9 +67,14 @@ describe('leave (PostgreSQL)', () => {
 
   test('HR sets up leave types; others cannot', async () => {
     // Institutional leave types are pre-seeded by reference data
-    const initialTypes = (await t.request('GET', '/leave/types', asha.token)).data;
-    const seededCL = initialTypes.find((x: { code: string }) => x.code === 'CL');
-    const seededEL = initialTypes.find((x: { code: string }) => x.code === 'EL');
+    const initialTypes = (await t.request('GET', '/leave/types', asha.token))
+      .data;
+    const seededCL = initialTypes.find(
+      (x: { code: string }) => x.code === 'CL',
+    );
+    const seededEL = initialTypes.find(
+      (x: { code: string }) => x.code === 'EL',
+    );
     assert.ok(seededCL, 'CL must be seeded');
     assert.ok(seededEL, 'EL must be seeded');
     types.CL = seededCL.id;
@@ -120,7 +125,11 @@ describe('leave (PostgreSQL)', () => {
 
     // Ensure notice days do not block fixed calendar test dates
     const clPolicies = (
-      await t.request('GET', '/leave-policies?code=CL&policyYear=2026', hr.token)
+      await t.request(
+        'GET',
+        '/leave-policies?code=CL&policyYear=2026',
+        hr.token,
+      )
     ).data;
     for (const pol of clPolicies) {
       await t.request('PATCH', `/leave-policies/${pol.id}`, hr.token, {
@@ -138,7 +147,10 @@ describe('leave (PostgreSQL)', () => {
     assert.equal(created.data.days, 2, 'Sunday 8 November is not counted');
     assert.equal(created.data.pendingRole, 'HOD');
     assert.deepEqual(created.data.approverRoles, ['HOD', 'HR Admin']);
-    assert.ok(created.data.policySnapshot, 'stores immutable policy snapshot at application time');
+    assert.ok(
+      created.data.policySnapshot,
+      'stores immutable policy snapshot at application time',
+    );
     assert.equal(created.data.policyVersion, 2);
     ashaRequest = created.data.id;
 
@@ -176,11 +188,22 @@ describe('leave (PostgreSQL)', () => {
 
     // Relax consecutive days cap to test balance ceiling
     const facultyClPolicy = (
-      await t.request('GET', '/leave-policies?code=CL&policyYear=2026', hr.token)
-    ).data.find((p: { employeeCategory: string }) => p.employeeCategory === 'TEACHING');
-    await t.request('PATCH', `/leave-policies/${facultyClPolicy.id}`, hr.token, {
-      maximumConsecutiveDays: 15,
-    });
+      await t.request(
+        'GET',
+        '/leave-policies?code=CL&policyYear=2026',
+        hr.token,
+      )
+    ).data.find(
+      (p: { employeeCategory: string }) => p.employeeCategory === 'TEACHING',
+    );
+    await t.request(
+      'PATCH',
+      `/leave-policies/${facultyClPolicy.id}`,
+      hr.token,
+      {
+        maximumConsecutiveDays: 15,
+      },
+    );
 
     const overBalance = await apply(asha, {
       startDate: '2026-11-16',
@@ -201,16 +224,32 @@ describe('leave (PostgreSQL)', () => {
       startDate: '2026-11-16',
       endDate: '2026-11-28',
     });
-    assert.equal(unreserved.status, 201, 'pending leave does not reserve this policy balance');
     assert.equal(
-      (await t.request('PATCH', `/leave/requests/${unreserved.data.id}/cancel`, asha.token))
-        .status,
+      unreserved.status,
+      201,
+      'pending leave does not reserve this policy balance',
+    );
+    assert.equal(
+      (
+        await t.request(
+          'PATCH',
+          `/leave/requests/${unreserved.data.id}/cancel`,
+          asha.token,
+        )
+      ).status,
       200,
     );
     assert.equal(
-      (await t.request('PATCH', `/leave-policies/${facultyClPolicy.id}`, hr.token, {
-        reservePendingBalance: true,
-      })).status,
+      (
+        await t.request(
+          'PATCH',
+          `/leave-policies/${facultyClPolicy.id}`,
+          hr.token,
+          {
+            reservePendingBalance: true,
+          },
+        )
+      ).status,
       200,
     );
     assert.equal(
@@ -395,13 +434,22 @@ describe('leave (PostgreSQL)', () => {
   test('unused earned leave carries into the next year, capped', async () => {
     // Configurable policy engine: HR sets carry forward limit to 5 on the active 2026 EL policy
     const elPolicies = (
-      await t.request('GET', '/leave-policies?code=EL&policyYear=2026', hr.token)
+      await t.request(
+        'GET',
+        '/leave-policies?code=EL&policyYear=2026',
+        hr.token,
+      )
     ).data;
     assert.ok(elPolicies.length > 0, 'EL policy must exist');
     for (const pol of elPolicies) {
-      const patchRes = await t.request('PATCH', `/leave-policies/${pol.id}`, hr.token, {
-        carryForwardLimit: 5,
-      });
+      const patchRes = await t.request(
+        'PATCH',
+        `/leave-policies/${pol.id}`,
+        hr.token,
+        {
+          carryForwardLimit: 5,
+        },
+      );
       assert.equal(patchRes.status, 200);
       assert.equal(patchRes.data.carryForwardLimit, 5);
       assert.equal(patchRes.data.carryForwardAllowed, true);

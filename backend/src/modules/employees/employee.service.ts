@@ -97,7 +97,8 @@ export function createEmployeeService(repo: EmployeeRepository) {
         'ALREADY_EXISTS',
         conflict.email === input.email
           ? 'Another employee already uses this email.'
-          : conflict.biometricPin && conflict.biometricPin === input.biometricPin
+          : conflict.biometricPin &&
+              conflict.biometricPin === input.biometricPin
             ? 'Another employee already uses this biometric PIN.'
             : 'This employee ID is already taken.',
       );

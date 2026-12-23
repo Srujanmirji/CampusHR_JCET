@@ -44,11 +44,18 @@ export interface CalendarOverview {
   restrictedHolidaysCount: number;
 }
 
-export function getEmployeeCategoryFromRole(role?: string): 'TEACHING' | 'NON_TEACHING' | undefined {
+export function getEmployeeCategoryFromRole(
+  role?: string,
+): 'TEACHING' | 'NON_TEACHING' | undefined {
   if (!role) return undefined;
   const normalized = role.toLowerCase().replace(/[-_\s]/g, '');
   if (normalized.includes('nonteaching')) return 'NON_TEACHING';
-  if (normalized.includes('faculty') || normalized.includes('hod') || normalized.includes('teaching')) return 'TEACHING';
+  if (
+    normalized.includes('faculty') ||
+    normalized.includes('hod') ||
+    normalized.includes('teaching')
+  )
+    return 'TEACHING';
   return undefined;
 }
 
@@ -75,38 +82,89 @@ export interface AcademicCalendarService {
   listAcademicYears(access: Access): Promise<AcademicYearRecord[]>;
   getAcademicYearById(access: Access, id: string): Promise<AcademicYearRecord>;
   getCurrentAcademicYear(): Promise<AcademicYearRecord | null>;
-  createAcademicYear(access: Access, rawInput: CreateAcademicYearInput): Promise<AcademicYearRecord>;
-  updateAcademicYear(access: Access, id: string, rawInput: UpdateAcademicYearInput): Promise<AcademicYearRecord>;
-  setCurrentAcademicYear(access: Access, id: string): Promise<AcademicYearRecord>;
+  createAcademicYear(
+    access: Access,
+    rawInput: CreateAcademicYearInput,
+  ): Promise<AcademicYearRecord>;
+  updateAcademicYear(
+    access: Access,
+    id: string,
+    rawInput: UpdateAcademicYearInput,
+  ): Promise<AcademicYearRecord>;
+  setCurrentAcademicYear(
+    access: Access,
+    id: string,
+  ): Promise<AcademicYearRecord>;
 
   // Semesters
-  listSemesters(access: Access, academicYearId?: string): Promise<SemesterRecord[]>;
+  listSemesters(
+    access: Access,
+    academicYearId?: string,
+  ): Promise<SemesterRecord[]>;
   getSemesterById(access: Access, id: string): Promise<SemesterRecord>;
   getCurrentSemester(): Promise<SemesterRecord | null>;
-  createSemester(access: Access, rawInput: CreateSemesterInput): Promise<SemesterRecord>;
-  updateSemester(access: Access, id: string, rawInput: UpdateSemesterInput): Promise<SemesterRecord>;
+  createSemester(
+    access: Access,
+    rawInput: CreateSemesterInput,
+  ): Promise<SemesterRecord>;
+  updateSemester(
+    access: Access,
+    id: string,
+    rawInput: UpdateSemesterInput,
+  ): Promise<SemesterRecord>;
   setCurrentSemester(access: Access, id: string): Promise<SemesterRecord>;
 
   // Calendar Days
-  listCalendarDays(access: Access, rawQuery: QueryCalendarInput): Promise<{
+  listCalendarDays(
+    access: Access,
+    rawQuery: QueryCalendarInput,
+  ): Promise<{
     data: CalendarDayRecord[];
     meta: { page: number; pageSize: number; total: number };
   }>;
   getCalendarDayById(access: Access, id: string): Promise<CalendarDayRecord>;
-  createCalendarDay(access: Access, rawInput: CreateCalendarDayInput): Promise<CalendarDayRecord>;
-  createCalendarRange(access: Access, rawInput: CreateCalendarRangeInput): Promise<{ count: number }>;
-  updateCalendarDay(access: Access, id: string, rawInput: UpdateCalendarDayInput): Promise<CalendarDayRecord>;
+  createCalendarDay(
+    access: Access,
+    rawInput: CreateCalendarDayInput,
+  ): Promise<CalendarDayRecord>;
+  createCalendarRange(
+    access: Access,
+    rawInput: CreateCalendarRangeInput,
+  ): Promise<{ count: number }>;
+  updateCalendarDay(
+    access: Access,
+    id: string,
+    rawInput: UpdateCalendarDayInput,
+  ): Promise<CalendarDayRecord>;
   deleteCalendarDay(access: Access, id: string): Promise<CalendarDayRecord>;
 
   // Holidays
-  listHolidays(access: Access, academicYearId?: string): Promise<CalendarDayRecord[]>;
-  listRestrictedHolidays(access: Access, annualYear?: string): Promise<RestrictedHolidayRecord[]>;
-  createRestrictedHoliday(access: Access, rawInput: CreateRestrictedHolidayInput): Promise<RestrictedHolidayRecord>;
-  updateRestrictedHoliday(access: Access, id: string, rawInput: UpdateRestrictedHolidayInput): Promise<RestrictedHolidayRecord>;
+  listHolidays(
+    access: Access,
+    academicYearId?: string,
+  ): Promise<CalendarDayRecord[]>;
+  listRestrictedHolidays(
+    access: Access,
+    annualYear?: string,
+  ): Promise<RestrictedHolidayRecord[]>;
+  createRestrictedHoliday(
+    access: Access,
+    rawInput: CreateRestrictedHolidayInput,
+  ): Promise<RestrictedHolidayRecord>;
+  updateRestrictedHoliday(
+    access: Access,
+    id: string,
+    rawInput: UpdateRestrictedHolidayInput,
+  ): Promise<RestrictedHolidayRecord>;
 
   // Weekly Working Pattern
-  getWeeklyWorkingPatterns(access?: Access): Promise<WeeklyWorkingPatternRecord[]>;
-  updateWeeklyWorkingPatterns(access: Access, rawInput: UpdateWeeklyPatternInput): Promise<WeeklyWorkingPatternRecord[]>;
+  getWeeklyWorkingPatterns(
+    access?: Access,
+  ): Promise<WeeklyWorkingPatternRecord[]>;
+  updateWeeklyWorkingPatterns(
+    access: Access,
+    rawInput: UpdateWeeklyPatternInput,
+  ): Promise<WeeklyWorkingPatternRecord[]>;
 
   // Overview
   getOverview(access: Access): Promise<CalendarOverview>;
@@ -136,7 +194,15 @@ export interface AcademicCalendarService {
   ): Promise<RestrictedHolidayRecord[]>;
 }
 
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAY_NAMES = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
 
 function normalizeDate(d: Date | string): { dateObj: Date; dateStr: string } {
   if (typeof d === 'string') {
@@ -151,18 +217,55 @@ export function createAcademicCalendarService(
   repository: AcademicCalendarRepository,
 ): AcademicCalendarService {
   // Ensure default weekly working patterns if none exist
-  async function ensureDefaultWorkingPatterns(): Promise<WeeklyWorkingPatternRecord[]> {
+  async function ensureDefaultWorkingPatterns(): Promise<
+    WeeklyWorkingPatternRecord[]
+  > {
     const existing = await repository.getWeeklyWorkingPatterns();
     if (existing.length === 7) return existing;
 
     const defaults = [
-      { dayOfWeek: 0, dayName: 'Sunday', isWorkingDay: false, description: 'Institutional Weekly Off' },
-      { dayOfWeek: 1, dayName: 'Monday', isWorkingDay: true, description: 'Standard Working Day' },
-      { dayOfWeek: 2, dayName: 'Tuesday', isWorkingDay: true, description: 'Standard Working Day' },
-      { dayOfWeek: 3, dayName: 'Wednesday', isWorkingDay: true, description: 'Standard Working Day' },
-      { dayOfWeek: 4, dayName: 'Thursday', isWorkingDay: true, description: 'Standard Working Day' },
-      { dayOfWeek: 5, dayName: 'Friday', isWorkingDay: true, description: 'Standard Working Day' },
-      { dayOfWeek: 6, dayName: 'Saturday', isWorkingDay: true, description: 'Standard Working Day' },
+      {
+        dayOfWeek: 0,
+        dayName: 'Sunday',
+        isWorkingDay: false,
+        description: 'Institutional Weekly Off',
+      },
+      {
+        dayOfWeek: 1,
+        dayName: 'Monday',
+        isWorkingDay: true,
+        description: 'Standard Working Day',
+      },
+      {
+        dayOfWeek: 2,
+        dayName: 'Tuesday',
+        isWorkingDay: true,
+        description: 'Standard Working Day',
+      },
+      {
+        dayOfWeek: 3,
+        dayName: 'Wednesday',
+        isWorkingDay: true,
+        description: 'Standard Working Day',
+      },
+      {
+        dayOfWeek: 4,
+        dayName: 'Thursday',
+        isWorkingDay: true,
+        description: 'Standard Working Day',
+      },
+      {
+        dayOfWeek: 5,
+        dayName: 'Friday',
+        isWorkingDay: true,
+        description: 'Standard Working Day',
+      },
+      {
+        dayOfWeek: 6,
+        dayName: 'Saturday',
+        isWorkingDay: true,
+        description: 'Standard Working Day',
+      },
     ];
 
     const results: WeeklyWorkingPatternRecord[] = [];
@@ -182,7 +285,8 @@ export function createAcademicCalendarService(
     async getAcademicYearById(access, id) {
       void access;
       const year = await repository.findAcademicYearById(id);
-      if (!year) throw new HttpError(404, 'NOT_FOUND', 'Academic year not found.');
+      if (!year)
+        throw new HttpError(404, 'NOT_FOUND', 'Academic year not found.');
       return year;
     },
 
@@ -191,12 +295,15 @@ export function createAcademicCalendarService(
     },
 
     async createAcademicYear(access, rawInput) {
-      
       const input = createAcademicYearSchema.parse(rawInput);
 
       const existing = await repository.findAcademicYearByName(input.name);
       if (existing) {
-        throw new HttpError(409, 'CONFLICT', `Academic year "${input.name}" already exists.`);
+        throw new HttpError(
+          409,
+          'CONFLICT',
+          `Academic year "${input.name}" already exists.`,
+        );
       }
 
       const start = new Date(`${input.startDate}T00:00:00.000Z`);
@@ -204,7 +311,9 @@ export function createAcademicCalendarService(
 
       // Verify no invalid overlapping ranges with existing academic years
       const allYears = await repository.findAcademicYears();
-      const overlap = allYears.find((y) => start <= y.endDate && end >= y.startDate);
+      const overlap = allYears.find(
+        (y) => start <= y.endDate && end >= y.startDate,
+      );
       if (overlap) {
         throw new HttpError(
           400,
@@ -223,29 +332,47 @@ export function createAcademicCalendarService(
     },
 
     async updateAcademicYear(access, id, rawInput) {
-      
       const input = updateAcademicYearSchema.parse(rawInput);
 
       const existing = await repository.findAcademicYearById(id);
-      if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Academic year not found.');
+      if (!existing)
+        throw new HttpError(404, 'NOT_FOUND', 'Academic year not found.');
 
       if (input.name && input.name !== existing.name) {
-        const nameConflict = await repository.findAcademicYearByName(input.name);
+        const nameConflict = await repository.findAcademicYearByName(
+          input.name,
+        );
         if (nameConflict) {
-          throw new HttpError(409, 'CONFLICT', `Academic year "${input.name}" already exists.`);
+          throw new HttpError(
+            409,
+            'CONFLICT',
+            `Academic year "${input.name}" already exists.`,
+          );
         }
       }
 
-      const start = input.startDate !== undefined ? new Date(`${input.startDate}T00:00:00.000Z`) : existing.startDate;
-      const end = input.endDate !== undefined ? new Date(`${input.endDate}T00:00:00.000Z`) : existing.endDate;
+      const start =
+        input.startDate !== undefined
+          ? new Date(`${input.startDate}T00:00:00.000Z`)
+          : existing.startDate;
+      const end =
+        input.endDate !== undefined
+          ? new Date(`${input.endDate}T00:00:00.000Z`)
+          : existing.endDate;
 
       if (start > end) {
-        throw new HttpError(400, 'VALIDATION_ERROR', 'Start date cannot be after end date.');
+        throw new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'Start date cannot be after end date.',
+        );
       }
 
       if (input.startDate !== undefined || input.endDate !== undefined) {
         const allYears = await repository.findAcademicYears();
-        const overlap = allYears.find((y) => y.id !== id && start <= y.endDate && end >= y.startDate);
+        const overlap = allYears.find(
+          (y) => y.id !== id && start <= y.endDate && end >= y.startDate,
+        );
         if (overlap) {
           throw new HttpError(
             400,
@@ -270,9 +397,9 @@ export function createAcademicCalendarService(
     },
 
     async setCurrentAcademicYear(access, id) {
-      
       const existing = await repository.findAcademicYearById(id);
-      if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Academic year not found.');
+      if (!existing)
+        throw new HttpError(404, 'NOT_FOUND', 'Academic year not found.');
       return repository.setCurrentAcademicYear(id);
     },
 
@@ -293,11 +420,15 @@ export function createAcademicCalendarService(
     },
 
     async createSemester(access, rawInput) {
-      
       const input = createSemesterSchema.parse(rawInput);
 
       const year = await repository.findAcademicYearById(input.academicYearId);
-      if (!year) throw new HttpError(404, 'NOT_FOUND', 'Associated Academic Year not found.');
+      if (!year)
+        throw new HttpError(
+          404,
+          'NOT_FOUND',
+          'Associated Academic Year not found.',
+        );
 
       const semStart = new Date(`${input.startDate}T00:00:00.000Z`);
       const semEnd = new Date(`${input.endDate}T00:00:00.000Z`);
@@ -313,33 +444,79 @@ export function createAcademicCalendarService(
 
       // Teaching dates validation
       if (input.teachingStartDate && input.teachingEndDate) {
-        if (new Date(input.teachingStartDate) > new Date(input.teachingEndDate)) {
-          throw new HttpError(400, 'VALIDATION_ERROR', 'Teaching start date cannot be after teaching end date.');
+        if (
+          new Date(input.teachingStartDate) > new Date(input.teachingEndDate)
+        ) {
+          throw new HttpError(
+            400,
+            'VALIDATION_ERROR',
+            'Teaching start date cannot be after teaching end date.',
+          );
         }
       }
-      if (input.teachingStartDate && (new Date(input.teachingStartDate) < semStart || new Date(input.teachingStartDate) > semEnd)) {
-        throw new HttpError(400, 'VALIDATION_ERROR', 'Teaching start date must fall within semester dates.');
+      if (
+        input.teachingStartDate &&
+        (new Date(input.teachingStartDate) < semStart ||
+          new Date(input.teachingStartDate) > semEnd)
+      ) {
+        throw new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'Teaching start date must fall within semester dates.',
+        );
       }
-      if (input.teachingEndDate && (new Date(input.teachingEndDate) < semStart || new Date(input.teachingEndDate) > semEnd)) {
-        throw new HttpError(400, 'VALIDATION_ERROR', 'Teaching end date must fall within semester dates.');
+      if (
+        input.teachingEndDate &&
+        (new Date(input.teachingEndDate) < semStart ||
+          new Date(input.teachingEndDate) > semEnd)
+      ) {
+        throw new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'Teaching end date must fall within semester dates.',
+        );
       }
 
       // Exam dates validation
       if (input.examStartDate && input.examEndDate) {
         if (new Date(input.examStartDate) > new Date(input.examEndDate)) {
-          throw new HttpError(400, 'VALIDATION_ERROR', 'Exam start date cannot be after exam end date.');
+          throw new HttpError(
+            400,
+            'VALIDATION_ERROR',
+            'Exam start date cannot be after exam end date.',
+          );
         }
       }
-      if (input.examStartDate && (new Date(input.examStartDate) < semStart || new Date(input.examStartDate) > semEnd)) {
-        throw new HttpError(400, 'VALIDATION_ERROR', 'Exam start date must fall within semester dates.');
+      if (
+        input.examStartDate &&
+        (new Date(input.examStartDate) < semStart ||
+          new Date(input.examStartDate) > semEnd)
+      ) {
+        throw new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'Exam start date must fall within semester dates.',
+        );
       }
-      if (input.examEndDate && (new Date(input.examEndDate) < semStart || new Date(input.examEndDate) > semEnd)) {
-        throw new HttpError(400, 'VALIDATION_ERROR', 'Exam end date must fall within semester dates.');
+      if (
+        input.examEndDate &&
+        (new Date(input.examEndDate) < semStart ||
+          new Date(input.examEndDate) > semEnd)
+      ) {
+        throw new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'Exam end date must fall within semester dates.',
+        );
       }
 
       // Prevent overlapping semester ranges within the same academic year
-      const existingSemesters = await repository.findSemesters(input.academicYearId);
-      const semOverlap = existingSemesters.find((s) => semStart <= s.endDate && semEnd >= s.startDate);
+      const existingSemesters = await repository.findSemesters(
+        input.academicYearId,
+      );
+      const semOverlap = existingSemesters.find(
+        (s) => semStart <= s.endDate && semEnd >= s.startDate,
+      );
       if (semOverlap) {
         throw new HttpError(
           400,
@@ -372,22 +549,36 @@ export function createAcademicCalendarService(
     },
 
     async updateSemester(access, id, rawInput) {
-      
       const input = updateSemesterSchema.parse(rawInput);
 
       const existing = await repository.findSemesterById(id);
-      if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Semester not found.');
+      if (!existing)
+        throw new HttpError(404, 'NOT_FOUND', 'Semester not found.');
 
-      const semStart = input.startDate !== undefined ? new Date(`${input.startDate}T00:00:00.000Z`) : existing.startDate;
-      const semEnd = input.endDate !== undefined ? new Date(`${input.endDate}T00:00:00.000Z`) : existing.endDate;
+      const semStart =
+        input.startDate !== undefined
+          ? new Date(`${input.startDate}T00:00:00.000Z`)
+          : existing.startDate;
+      const semEnd =
+        input.endDate !== undefined
+          ? new Date(`${input.endDate}T00:00:00.000Z`)
+          : existing.endDate;
 
       if (semStart > semEnd) {
-        throw new HttpError(400, 'VALIDATION_ERROR', 'Start date cannot be after end date.');
+        throw new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'Start date cannot be after end date.',
+        );
       }
 
       if (input.startDate !== undefined || input.endDate !== undefined) {
-        const existingSemesters = await repository.findSemesters(existing.academicYearId);
-        const semOverlap = existingSemesters.find((s) => s.id !== id && semStart <= s.endDate && semEnd >= s.startDate);
+        const existingSemesters = await repository.findSemesters(
+          existing.academicYearId,
+        );
+        const semOverlap = existingSemesters.find(
+          (s) => s.id !== id && semStart <= s.endDate && semEnd >= s.startDate,
+        );
         if (semOverlap) {
           throw new HttpError(
             400,
@@ -433,9 +624,9 @@ export function createAcademicCalendarService(
     },
 
     async setCurrentSemester(access, id) {
-      
       const existing = await repository.findSemesterById(id);
-      if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Semester not found.');
+      if (!existing)
+        throw new HttpError(404, 'NOT_FOUND', 'Semester not found.');
       return repository.setCurrentSemester(id);
     },
 
@@ -450,7 +641,10 @@ export function createAcademicCalendarService(
       if (access.scope === 'department') {
         // Enforce department access
         if (query.departmentId !== undefined && query.departmentId !== null) {
-          if (access.departmentId === null || query.departmentId !== access.departmentId) {
+          if (
+            access.departmentId === null ||
+            query.departmentId !== access.departmentId
+          ) {
             throw new HttpError(
               403,
               'FORBIDDEN',
@@ -458,7 +652,8 @@ export function createAcademicCalendarService(
             );
           }
         }
-        effectiveDepartmentId = access.departmentId !== null ? access.departmentId : null;
+        effectiveDepartmentId =
+          access.departmentId !== null ? access.departmentId : null;
 
         // Enforce employee category access
         if (userCategory === 'NON_TEACHING') {
@@ -492,7 +687,8 @@ export function createAcademicCalendarService(
         startDate = new Date(Date.UTC(y, m - 1, 1));
         endDate = new Date(Date.UTC(y, m, 0));
       } else {
-        if (query.startDate) startDate = new Date(`${query.startDate}T00:00:00.000Z`);
+        if (query.startDate)
+          startDate = new Date(`${query.startDate}T00:00:00.000Z`);
         if (query.endDate) endDate = new Date(`${query.endDate}T00:00:00.000Z`);
       }
 
@@ -521,10 +717,14 @@ export function createAcademicCalendarService(
 
     async getCalendarDayById(access, id) {
       const day = await repository.findCalendarDayById(id);
-      if (!day) throw new HttpError(404, 'NOT_FOUND', 'Calendar day entry not found.');
+      if (!day)
+        throw new HttpError(404, 'NOT_FOUND', 'Calendar day entry not found.');
 
       if (access.scope === 'department') {
-        if (day.departmentId !== null && day.departmentId !== access.departmentId) {
+        if (
+          day.departmentId !== null &&
+          day.departmentId !== access.departmentId
+        ) {
           throw new HttpError(
             403,
             'FORBIDDEN',
@@ -532,14 +732,20 @@ export function createAcademicCalendarService(
           );
         }
         const userCategory = getEmployeeCategoryFromRole(access.role);
-        if (userCategory === 'NON_TEACHING' && day.appliesToEmployeeType === 'TEACHING') {
+        if (
+          userCategory === 'NON_TEACHING' &&
+          day.appliesToEmployeeType === 'TEACHING'
+        ) {
           throw new HttpError(
             403,
             'FORBIDDEN',
             'You do not have permission to view teaching-only calendar records.',
           );
         }
-        if (userCategory === 'TEACHING' && day.appliesToEmployeeType === 'NON_TEACHING') {
+        if (
+          userCategory === 'TEACHING' &&
+          day.appliesToEmployeeType === 'NON_TEACHING'
+        ) {
           throw new HttpError(
             403,
             'FORBIDDEN',
@@ -552,7 +758,6 @@ export function createAcademicCalendarService(
     },
 
     async createCalendarDay(access, rawInput) {
-      
       const input = createCalendarDaySchema.parse(rawInput);
 
       const targetDate = new Date(`${input.date}T00:00:00.000Z`);
@@ -563,7 +768,10 @@ export function createAcademicCalendarService(
         appliesToEmployeeType: input.appliesToEmployeeType ?? null,
       });
 
-      if (existingDay && (existingDay.departmentId ?? null) === (input.departmentId ?? null)) {
+      if (
+        existingDay &&
+        (existingDay.departmentId ?? null) === (input.departmentId ?? null)
+      ) {
         throw new HttpError(
           409,
           'CONFLICT',
@@ -585,21 +793,30 @@ export function createAcademicCalendarService(
         isWorkingDay = false;
       }
 
-      const academicYear = await repository.findAcademicYearById(input.academicYearId);
-      if (!academicYear) throw new HttpError(404, 'NOT_FOUND', 'Academic year not found.');
+      const academicYear = await repository.findAcademicYearById(
+        input.academicYearId,
+      );
+      if (!academicYear)
+        throw new HttpError(404, 'NOT_FOUND', 'Academic year not found.');
 
       const dayRecord = await repository.createCalendarDay({
         date: targetDate,
         academicYear: { connect: { id: input.academicYearId } },
-        semester: input.semesterId ? { connect: { id: input.semesterId } } : undefined,
+        semester: input.semesterId
+          ? { connect: { id: input.semesterId } }
+          : undefined,
         dayType: input.dayType,
         title: input.title ?? null,
         description: input.description ?? null,
         isWorkingDay,
-        department: input.departmentId ? { connect: { id: input.departmentId } } : undefined,
+        department: input.departmentId
+          ? { connect: { id: input.departmentId } }
+          : undefined,
         appliesToEmployeeType: input.appliesToEmployeeType ?? 'ALL',
         source: input.source ?? 'MANUAL',
-        createdBy: access.userId ? { connect: { id: access.userId } } : undefined,
+        createdBy: access.userId
+          ? { connect: { id: access.userId } }
+          : undefined,
       });
 
       // Domain Rule 4: Restricted Holiday Master link
@@ -615,15 +832,19 @@ export function createAcademicCalendarService(
         });
       }
 
-      return repository.findCalendarDayById(dayRecord.id) as Promise<CalendarDayRecord>;
+      return repository.findCalendarDayById(
+        dayRecord.id,
+      ) as Promise<CalendarDayRecord>;
     },
 
     async createCalendarRange(access, rawInput) {
-      
       const input = createCalendarRangeSchema.parse(rawInput);
 
-      const academicYear = await repository.findAcademicYearById(input.academicYearId);
-      if (!academicYear) throw new HttpError(404, 'NOT_FOUND', 'Academic year not found.');
+      const academicYear = await repository.findAcademicYearById(
+        input.academicYearId,
+      );
+      if (!academicYear)
+        throw new HttpError(404, 'NOT_FOUND', 'Academic year not found.');
 
       const start = new Date(`${input.startDate}T00:00:00.000Z`);
       const end = new Date(`${input.endDate}T00:00:00.000Z`);
@@ -631,7 +852,10 @@ export function createAcademicCalendarService(
       let isWorkingDay = input.isWorkingDay;
       if (input.dayType === 'SPECIAL_WORKING_DAY') {
         isWorkingDay = true;
-      } else if (input.dayType === 'PUBLIC_HOLIDAY' || input.dayType === 'WEEKLY_OFF') {
+      } else if (
+        input.dayType === 'PUBLIC_HOLIDAY' ||
+        input.dayType === 'WEEKLY_OFF'
+      ) {
         isWorkingDay = false;
       }
 
@@ -661,14 +885,17 @@ export function createAcademicCalendarService(
     },
 
     async updateCalendarDay(access, id, rawInput) {
-      
       const input = updateCalendarDaySchema.parse(rawInput);
 
       const existing = await repository.findCalendarDayById(id);
-      if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Calendar day entry not found.');
+      if (!existing)
+        throw new HttpError(404, 'NOT_FOUND', 'Calendar day entry not found.');
 
       const dayType = input.dayType ?? existing.dayType;
-      let isWorkingDay = input.isWorkingDay !== undefined ? input.isWorkingDay : existing.isWorkingDay;
+      let isWorkingDay =
+        input.isWorkingDay !== undefined
+          ? input.isWorkingDay
+          : existing.isWorkingDay;
 
       if (dayType === 'SPECIAL_WORKING_DAY') {
         isWorkingDay = true;
@@ -682,12 +909,17 @@ export function createAcademicCalendarService(
       };
 
       if (input.title !== undefined) updateData.title = input.title;
-      if (input.description !== undefined) updateData.description = input.description;
+      if (input.description !== undefined)
+        updateData.description = input.description;
       if (input.semesterId !== undefined) {
-        updateData.semester = input.semesterId ? { connect: { id: input.semesterId } } : { disconnect: true };
+        updateData.semester = input.semesterId
+          ? { connect: { id: input.semesterId } }
+          : { disconnect: true };
       }
       if (input.departmentId !== undefined) {
-        updateData.department = input.departmentId ? { connect: { id: input.departmentId } } : { disconnect: true };
+        updateData.department = input.departmentId
+          ? { connect: { id: input.departmentId } }
+          : { disconnect: true };
       }
       if (input.appliesToEmployeeType !== undefined) {
         updateData.appliesToEmployeeType = input.appliesToEmployeeType;
@@ -697,9 +929,9 @@ export function createAcademicCalendarService(
     },
 
     async deleteCalendarDay(access, id) {
-      
       const existing = await repository.findCalendarDayById(id);
-      if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Calendar day entry not found.');
+      if (!existing)
+        throw new HttpError(404, 'NOT_FOUND', 'Calendar day entry not found.');
 
       // If linked to restricted holiday, delete the RH record as well
       if (existing.restrictedHoliday) {
@@ -736,12 +968,17 @@ export function createAcademicCalendarService(
     },
 
     async listRestrictedHolidays(access, annualYear) {
-      const empType = access.scope === 'department' ? getEmployeeCategoryFromRole(access.role) : undefined;
-      return this.getRestrictedHolidays(annualYear, empType ? { employeeType: empType } : undefined);
+      const empType =
+        access.scope === 'department'
+          ? getEmployeeCategoryFromRole(access.role)
+          : undefined;
+      return this.getRestrictedHolidays(
+        annualYear,
+        empType ? { employeeType: empType } : undefined,
+      );
     },
 
     async createRestrictedHoliday(access, rawInput) {
-      
       const input = createRestrictedHolidaySchema.parse(rawInput);
       const targetDate = new Date(`${input.date}T00:00:00.000Z`);
 
@@ -752,23 +989,29 @@ export function createAcademicCalendarService(
         eligibleEmployeeTypes: input.eligibleEmployeeTypes ?? 'ALL',
         description: input.description ?? null,
         active: input.active,
-        calendarDay: input.calendarDayId ? { connect: { id: input.calendarDayId } } : undefined,
+        calendarDay: input.calendarDayId
+          ? { connect: { id: input.calendarDayId } }
+          : undefined,
       });
     },
 
     async updateRestrictedHoliday(access, id, rawInput) {
-      
       const input = updateRestrictedHolidaySchema.parse(rawInput);
 
       const existing = await repository.findRestrictedHolidayById(id);
-      if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Restricted holiday not found.');
+      if (!existing)
+        throw new HttpError(404, 'NOT_FOUND', 'Restricted holiday not found.');
 
       const updateData: Prisma.RestrictedHolidayUpdateInput = {};
       if (input.name !== undefined) updateData.name = input.name;
-      if (input.date !== undefined) updateData.date = new Date(`${input.date}T00:00:00.000Z`);
-      if (input.annualYear !== undefined) updateData.annualYear = input.annualYear;
-      if (input.eligibleEmployeeTypes !== undefined) updateData.eligibleEmployeeTypes = input.eligibleEmployeeTypes;
-      if (input.description !== undefined) updateData.description = input.description;
+      if (input.date !== undefined)
+        updateData.date = new Date(`${input.date}T00:00:00.000Z`);
+      if (input.annualYear !== undefined)
+        updateData.annualYear = input.annualYear;
+      if (input.eligibleEmployeeTypes !== undefined)
+        updateData.eligibleEmployeeTypes = input.eligibleEmployeeTypes;
+      if (input.description !== undefined)
+        updateData.description = input.description;
       if (input.active !== undefined) updateData.active = input.active;
 
       return repository.updateRestrictedHoliday(id, updateData);
@@ -779,16 +1022,18 @@ export function createAcademicCalendarService(
     },
 
     async updateWeeklyWorkingPatterns(access, rawInput) {
-      
       const input = updateWeeklyPatternSchema.parse(rawInput);
 
       const updated: WeeklyWorkingPatternRecord[] = [];
       for (const pattern of input.patterns) {
-        const row = await repository.upsertWeeklyWorkingPattern(pattern.dayOfWeek, {
-          dayName: pattern.dayName,
-          isWorkingDay: pattern.isWorkingDay,
-          description: pattern.description,
-        });
+        const row = await repository.upsertWeeklyWorkingPattern(
+          pattern.dayOfWeek,
+          {
+            dayName: pattern.dayName,
+            isWorkingDay: pattern.isWorkingDay,
+            description: pattern.description,
+          },
+        );
         updated.push(row);
       }
       return updated;
@@ -801,8 +1046,16 @@ export function createAcademicCalendarService(
       const today = new Date();
       today.setUTCHours(0, 0, 0, 0);
 
-      const deptId = access.scope === 'department' ? (access.departmentId !== null ? access.departmentId : null) : undefined;
-      const empType = access.scope === 'department' ? getEmployeeCategoryFromRole(access.role) : undefined;
+      const deptId =
+        access.scope === 'department'
+          ? access.departmentId !== null
+            ? access.departmentId
+            : null
+          : undefined;
+      const empType =
+        access.scope === 'department'
+          ? getEmployeeCategoryFromRole(access.role)
+          : undefined;
 
       let semesterWorkingDays = 0;
       if (currentSemester) {
@@ -822,7 +1075,11 @@ export function createAcademicCalendarService(
       });
 
       const upcomingHolidays = days
-        .filter((d) => d.dayType === 'PUBLIC_HOLIDAY' || d.dayType === 'RESTRICTED_HOLIDAY')
+        .filter(
+          (d) =>
+            d.dayType === 'PUBLIC_HOLIDAY' ||
+            d.dayType === 'RESTRICTED_HOLIDAY',
+        )
         .slice(0, 5);
 
       const upcomingAcademicEvents = days
@@ -855,7 +1112,10 @@ export function createAcademicCalendarService(
     // ==========================================
 
     async isWorkingDay(dateInput, context) {
-      const classification = await this.getDayClassification(dateInput, context);
+      const classification = await this.getDayClassification(
+        dateInput,
+        context,
+      );
       return classification.isWorkingDay;
     },
 
@@ -969,17 +1229,25 @@ export function createAcademicCalendarService(
       const { dateObj: end } = normalizeDate(endDateInput);
 
       if (start > end) {
-        throw new HttpError(400, 'VALIDATION_ERROR', 'Start date cannot be after end date.');
+        throw new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'Start date cannot be after end date.',
+        );
       }
 
       let count = 0;
       const current = new Date(start);
 
       // Pre-fetch all calendar days in range for high performance
-      const explicitDays = await repository.findCalendarDaysByDateRange(start, end, {
-        departmentId: context?.departmentId,
-        appliesToEmployeeType: context?.employeeType,
-      });
+      const explicitDays = await repository.findCalendarDaysByDateRange(
+        start,
+        end,
+        {
+          departmentId: context?.departmentId,
+          appliesToEmployeeType: context?.employeeType,
+        },
+      );
 
       const dayMap = new Map<string, CalendarDayRecord>();
       for (const d of explicitDays) {
@@ -987,12 +1255,16 @@ export function createAcademicCalendarService(
           context?.employeeType &&
           d.appliesToEmployeeType &&
           d.appliesToEmployeeType !== 'ALL' &&
-          d.appliesToEmployeeType.toUpperCase() !== context.employeeType.toUpperCase()
+          d.appliesToEmployeeType.toUpperCase() !==
+            context.employeeType.toUpperCase()
         ) {
           continue;
         }
         const key = d.date.toISOString().split('T')[0]!;
-        if (!dayMap.has(key) || (context?.departmentId && d.departmentId === context.departmentId)) {
+        if (
+          !dayMap.has(key) ||
+          (context?.departmentId && d.departmentId === context.departmentId)
+        ) {
           dayMap.set(key, d);
         }
       }
@@ -1011,13 +1283,16 @@ export function createAcademicCalendarService(
         if (explicit) {
           if (explicit.dayType === 'SPECIAL_WORKING_DAY') {
             count++;
-          } else if (explicit.dayType === 'PUBLIC_HOLIDAY' || explicit.dayType === 'WEEKLY_OFF') {
+          } else if (
+            explicit.dayType === 'PUBLIC_HOLIDAY' ||
+            explicit.dayType === 'WEEKLY_OFF'
+          ) {
             // non-working
           } else if (explicit.isWorkingDay) {
             count++;
           }
         } else {
-          const isWorking = patternMap.get(dayOfWeek) ?? (dayOfWeek !== 0);
+          const isWorking = patternMap.get(dayOfWeek) ?? dayOfWeek !== 0;
           if (isWorking) {
             count++;
           }
@@ -1034,11 +1309,21 @@ export function createAcademicCalendarService(
       const { dateObj: end } = normalizeDate(endDateInput);
 
       if (start > end) {
-        throw new HttpError(400, 'VALIDATION_ERROR', 'Start date cannot be after end date.');
+        throw new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'Start date cannot be after end date.',
+        );
       }
 
-      const totalDays = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-      const workingDays = await this.getWorkingDaysBetween(startDateInput, endDateInput, context);
+      const totalDays =
+        Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) +
+        1;
+      const workingDays = await this.getWorkingDaysBetween(
+        startDateInput,
+        endDateInput,
+        context,
+      );
       return totalDays - workingDays;
     },
 
@@ -1049,8 +1334,11 @@ export function createAcademicCalendarService(
       if (!context?.employeeType) return allRh;
 
       return allRh.filter((rh) => {
-        if (!rh.eligibleEmployeeTypes || rh.eligibleEmployeeTypes === 'ALL') return true;
-        const eligible = rh.eligibleEmployeeTypes.split(',').map((s) => s.trim().toUpperCase());
+        if (!rh.eligibleEmployeeTypes || rh.eligibleEmployeeTypes === 'ALL')
+          return true;
+        const eligible = rh.eligibleEmployeeTypes
+          .split(',')
+          .map((s) => s.trim().toUpperCase());
         return eligible.includes(context.employeeType!.toUpperCase());
       });
     },

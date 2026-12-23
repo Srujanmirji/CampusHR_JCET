@@ -16,7 +16,12 @@ export type CalendarDayType = z.infer<typeof CalendarDayTypeEnum>;
 export const SemesterTypeEnum = z.enum(['ODD', 'EVEN']);
 export type SemesterType = z.infer<typeof SemesterTypeEnum>;
 
-export const AcademicYearStatusEnum = z.enum(['ACTIVE', 'UPCOMING', 'COMPLETED', 'ARCHIVED']);
+export const AcademicYearStatusEnum = z.enum([
+  'ACTIVE',
+  'UPCOMING',
+  'COMPLETED',
+  'ARCHIVED',
+]);
 export type AcademicYearStatus = z.infer<typeof AcademicYearStatusEnum>;
 
 const isoDateString = z
@@ -31,13 +36,10 @@ export const createAcademicYearSchema = z
     isCurrent: z.boolean().optional().default(false),
     status: AcademicYearStatusEnum.optional().default('ACTIVE'),
   })
-  .refine(
-    (data) => new Date(data.startDate) <= new Date(data.endDate),
-    {
-      message: 'Start date cannot be after end date',
-      path: ['endDate'],
-    },
-  );
+  .refine((data) => new Date(data.startDate) <= new Date(data.endDate), {
+    message: 'Start date cannot be after end date',
+    path: ['endDate'],
+  });
 export type CreateAcademicYearInput = z.input<typeof createAcademicYearSchema>;
 
 export const updateAcademicYearSchema = z
@@ -65,7 +67,10 @@ export type UpdateAcademicYearInput = z.input<typeof updateAcademicYearSchema>;
 export const createSemesterSchema = z
   .object({
     academicYearId: z.string().uuid('Invalid academic year ID'),
-    name: z.string().trim().min(1, 'Name is required (e.g. Odd Semester 2026–27)'),
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Name is required (e.g. Odd Semester 2026–27)'),
     type: SemesterTypeEnum.default('ODD'),
     startDate: isoDateString,
     endDate: isoDateString,
@@ -76,13 +81,10 @@ export const createSemesterSchema = z
     isCurrent: z.boolean().optional().default(false),
     status: z.string().optional().default('ACTIVE'),
   })
-  .refine(
-    (data) => new Date(data.startDate) <= new Date(data.endDate),
-    {
-      message: 'Start date cannot be after end date',
-      path: ['endDate'],
-    },
-  );
+  .refine((data) => new Date(data.startDate) <= new Date(data.endDate), {
+    message: 'Start date cannot be after end date',
+    path: ['endDate'],
+  });
 export type CreateSemesterInput = z.input<typeof createSemesterSchema>;
 
 export const updateSemesterSchema = z
@@ -121,7 +123,11 @@ export const createCalendarDaySchema = z.object({
   description: z.string().trim().optional().nullable(),
   isWorkingDay: z.boolean(),
   departmentId: z.number().int().positive().optional().nullable(),
-  appliesToEmployeeType: z.enum(['ALL', 'TEACHING', 'NON_TEACHING']).optional().nullable().default('ALL'),
+  appliesToEmployeeType: z
+    .enum(['ALL', 'TEACHING', 'NON_TEACHING'])
+    .optional()
+    .nullable()
+    .default('ALL'),
   source: z.string().optional().default('MANUAL'),
 });
 export type CreateCalendarDayInput = z.input<typeof createCalendarDaySchema>;
@@ -137,17 +143,20 @@ export const createCalendarRangeSchema = z
     description: z.string().trim().optional().nullable(),
     isWorkingDay: z.boolean(),
     departmentId: z.number().int().positive().optional().nullable(),
-    appliesToEmployeeType: z.enum(['ALL', 'TEACHING', 'NON_TEACHING']).optional().nullable().default('ALL'),
+    appliesToEmployeeType: z
+      .enum(['ALL', 'TEACHING', 'NON_TEACHING'])
+      .optional()
+      .nullable()
+      .default('ALL'),
     source: z.string().optional().default('MANUAL'),
   })
-  .refine(
-    (data) => new Date(data.startDate) <= new Date(data.endDate),
-    {
-      message: 'Start date cannot be after end date',
-      path: ['endDate'],
-    },
-  );
-export type CreateCalendarRangeInput = z.input<typeof createCalendarRangeSchema>;
+  .refine((data) => new Date(data.startDate) <= new Date(data.endDate), {
+    message: 'Start date cannot be after end date',
+    path: ['endDate'],
+  });
+export type CreateCalendarRangeInput = z.input<
+  typeof createCalendarRangeSchema
+>;
 
 export const updateCalendarDaySchema = z.object({
   dayType: CalendarDayTypeEnum.optional(),
@@ -156,7 +165,10 @@ export const updateCalendarDaySchema = z.object({
   isWorkingDay: z.boolean().optional(),
   semesterId: z.string().uuid().optional().nullable(),
   departmentId: z.number().int().positive().optional().nullable(),
-  appliesToEmployeeType: z.enum(['ALL', 'TEACHING', 'NON_TEACHING']).optional().nullable(),
+  appliesToEmployeeType: z
+    .enum(['ALL', 'TEACHING', 'NON_TEACHING'])
+    .optional()
+    .nullable(),
 });
 export type UpdateCalendarDayInput = z.input<typeof updateCalendarDaySchema>;
 
@@ -185,12 +197,17 @@ export const createRestrictedHolidaySchema = z.object({
   name: z.string().trim().min(1, 'Holiday name is required'),
   date: isoDateString,
   calendarDayId: z.string().uuid().optional().nullable(),
-  annualYear: z.string().trim().min(1, 'Annual year is required (e.g. 2026–27)'),
+  annualYear: z
+    .string()
+    .trim()
+    .min(1, 'Annual year is required (e.g. 2026–27)'),
   eligibleEmployeeTypes: z.string().optional().default('ALL'),
   description: z.string().trim().optional().nullable(),
   active: z.boolean().optional().default(true),
 });
-export type CreateRestrictedHolidayInput = z.input<typeof createRestrictedHolidaySchema>;
+export type CreateRestrictedHolidayInput = z.input<
+  typeof createRestrictedHolidaySchema
+>;
 
 export const updateRestrictedHolidaySchema = z.object({
   name: z.string().trim().min(1).optional(),
@@ -200,7 +217,9 @@ export const updateRestrictedHolidaySchema = z.object({
   description: z.string().trim().optional().nullable(),
   active: z.boolean().optional(),
 });
-export type UpdateRestrictedHolidayInput = z.input<typeof updateRestrictedHolidaySchema>;
+export type UpdateRestrictedHolidayInput = z.input<
+  typeof updateRestrictedHolidaySchema
+>;
 
 export const weeklyPatternDaySchema = z.object({
   dayOfWeek: z.number().int().min(0).max(6),
@@ -212,4 +231,6 @@ export const weeklyPatternDaySchema = z.object({
 export const updateWeeklyPatternSchema = z.object({
   patterns: z.array(weeklyPatternDaySchema).min(7).max(7),
 });
-export type UpdateWeeklyPatternInput = z.input<typeof updateWeeklyPatternSchema>;
+export type UpdateWeeklyPatternInput = z.input<
+  typeof updateWeeklyPatternSchema
+>;

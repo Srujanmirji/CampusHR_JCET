@@ -47,7 +47,8 @@ export const createCircularSchema = z
       return true;
     },
     {
-      message: 'targetDepartmentId is required when targetAudience is DEPARTMENT',
+      message:
+        'targetDepartmentId is required when targetAudience is DEPARTMENT',
       path: ['targetDepartmentId'],
     },
   );

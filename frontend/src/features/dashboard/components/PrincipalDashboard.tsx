@@ -452,9 +452,8 @@ export function PrincipalDashboard() {
                       All Executive Approvals Up to Date
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      No pending institutional leave or on-duty requests currently
-                      awaiting
-                      Principal review.
+                      No pending institutional leave or on-duty requests
+                      currently awaiting Principal review.
                     </p>
                   </div>
                 )}

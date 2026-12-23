@@ -188,12 +188,14 @@ export function createExamDutyService(
       });
 
       if (notifier) {
-        await notifier.notifyEmployee(input.facultyId, {
-          kind: 'exam.duty.assigned',
-          title: 'Exam Invigilation Duty Assigned',
-          body: `You have been assigned ${role} duty on ${input.date} (${sessionTime}). Reporting time: ${reportingTime}.`,
-          link: '/exam-duty',
-        }).catch(() => {});
+        await notifier
+          .notifyEmployee(input.facultyId, {
+            kind: 'exam.duty.assigned',
+            title: 'Exam Invigilation Duty Assigned',
+            body: `You have been assigned ${role} duty on ${input.date} (${sessionTime}). Reporting time: ${reportingTime}.`,
+            link: '/exam-duty',
+          })
+          .catch(() => {});
       }
 
       return duty;
@@ -285,12 +287,14 @@ export function createExamDutyService(
         allotted.push(duty);
 
         if (notifier) {
-          notifier.notifyEmployee(candidate.id, {
-            kind: 'exam.duty.assigned',
-            title: 'Exam Invigilation Duty Assigned',
-            body: `You are allotted exam duty on ${input.date} (${sessionTime}). Reporting: ${reportingTime}.`,
-            link: '/exam-duty',
-          }).catch(() => {});
+          notifier
+            .notifyEmployee(candidate.id, {
+              kind: 'exam.duty.assigned',
+              title: 'Exam Invigilation Duty Assigned',
+              body: `You are allotted exam duty on ${input.date} (${sessionTime}). Reporting: ${reportingTime}.`,
+              link: '/exam-duty',
+            })
+            .catch(() => {});
         }
       }
 
@@ -358,12 +362,14 @@ export function createExamDutyService(
       });
 
       if (notifier) {
-        notifier.notifyEmployee(input.swapWithFacultyId, {
-          kind: 'exam.duty.swap_request',
-          title: 'Exam Duty Swap Request',
-          body: `A colleague requested an exam duty swap with you on ${dutyDate.toISOString().slice(0, 10)}.`,
-          link: '/exam-duty',
-        }).catch(() => {});
+        notifier
+          .notifyEmployee(input.swapWithFacultyId, {
+            kind: 'exam.duty.swap_request',
+            title: 'Exam Duty Swap Request',
+            body: `A colleague requested an exam duty swap with you on ${dutyDate.toISOString().slice(0, 10)}.`,
+            link: '/exam-duty',
+          })
+          .catch(() => {});
       }
 
       return updated;
@@ -399,19 +405,23 @@ export function createExamDutyService(
         );
 
         if (notifier) {
-          notifier.notifyEmployee(duty.facultyId, {
-            kind: 'exam.duty.swap_approved',
-            title: 'Exam Duty Swap Approved',
-            body: `Your swap request for ${new Date(duty.date).toISOString().slice(0, 10)} has been approved.`,
-            link: '/exam-duty',
-          }).catch(() => {});
+          notifier
+            .notifyEmployee(duty.facultyId, {
+              kind: 'exam.duty.swap_approved',
+              title: 'Exam Duty Swap Approved',
+              body: `Your swap request for ${new Date(duty.date).toISOString().slice(0, 10)} has been approved.`,
+              link: '/exam-duty',
+            })
+            .catch(() => {});
 
-          notifier.notifyEmployee(duty.swapWithFacultyId, {
-            kind: 'exam.duty.assigned',
-            title: 'Exam Duty Reassigned (Swap Approved)',
-            body: `You are now assigned exam duty on ${new Date(duty.date).toISOString().slice(0, 10)}.`,
-            link: '/exam-duty',
-          }).catch(() => {});
+          notifier
+            .notifyEmployee(duty.swapWithFacultyId, {
+              kind: 'exam.duty.assigned',
+              title: 'Exam Duty Reassigned (Swap Approved)',
+              body: `You are now assigned exam duty on ${new Date(duty.date).toISOString().slice(0, 10)}.`,
+              link: '/exam-duty',
+            })
+            .catch(() => {});
         }
 
         return updated;
@@ -424,12 +434,14 @@ export function createExamDutyService(
       });
 
       if (notifier) {
-        notifier.notifyEmployee(duty.facultyId, {
-          kind: 'exam.duty.swap_rejected',
-          title: 'Exam Duty Swap Rejected',
-          body: `Your swap request for ${new Date(duty.date).toISOString().slice(0, 10)} was rejected.`,
-          link: '/exam-duty',
-        }).catch(() => {});
+        notifier
+          .notifyEmployee(duty.facultyId, {
+            kind: 'exam.duty.swap_rejected',
+            title: 'Exam Duty Swap Rejected',
+            body: `Your swap request for ${new Date(duty.date).toISOString().slice(0, 10)} was rejected.`,
+            link: '/exam-duty',
+          })
+          .catch(() => {});
       }
 
       return updated;

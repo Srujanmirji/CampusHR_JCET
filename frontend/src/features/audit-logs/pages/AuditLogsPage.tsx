@@ -184,9 +184,7 @@ export default function AuditLogsPage() {
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() =>
-                        setExpandedId(expanded ? null : item.id)
-                      }
+                      onClick={() => setExpandedId(expanded ? null : item.id)}
                     >
                       {expanded ? 'Hide payload' : 'Inspect payload'}
                     </Button>

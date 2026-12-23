@@ -59,7 +59,9 @@ export async function fetchMobileVersionPolicy(
   currentVersion: string,
 ): Promise<MobileVersionEvaluation | null> {
   try {
-    const response = await fetch(`${apiBaseUrl.replace(/\/+$/, '')}/app-version`);
+    const response = await fetch(
+      `${apiBaseUrl.replace(/\/+$/, '')}/app-version`,
+    );
     if (!response.ok) return null;
     const payload = z
       .object({ data: versionPolicySchema })

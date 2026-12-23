@@ -76,7 +76,12 @@ export interface LeavePolicyRecord {
 export interface LeaveBalanceAdjustmentRecord {
   id: string;
   employeeId: string;
-  employee?: { id: string; employeeCode: string; firstName: string; lastName: string };
+  employee?: {
+    id: string;
+    employeeCode: string;
+    firstName: string;
+    lastName: string;
+  };
   leaveTypeId: number | null;
   policyId: string | null;
   leaveCode: string;
@@ -128,9 +133,13 @@ export interface EmployeeWithCategoryRecord {
 }
 
 export interface LeavePolicyRepository {
-  findPolicies(where: Prisma.LeavePolicyWhereInput): Promise<LeavePolicyRecord[]>;
+  findPolicies(
+    where: Prisma.LeavePolicyWhereInput,
+  ): Promise<LeavePolicyRecord[]>;
   findPolicyById(id: string): Promise<LeavePolicyRecord | null>;
-  writePolicy<T>(write: (repository: LeavePolicyWrites) => Promise<T>): Promise<T>;
+  writePolicy<T>(
+    write: (repository: LeavePolicyWrites) => Promise<T>,
+  ): Promise<T>;
   findPolicyByCodeAndContext(
     code: string,
     policyYear: string,
@@ -139,27 +148,42 @@ export interface LeavePolicyRepository {
     policyGroupId?: string | null,
     referenceDate?: Date,
   ): Promise<LeavePolicyRecord | null>;
-  findPolicyGroups(category?: StaffCategoryType): Promise<Array<{
-    id: string;
-    name: string;
-    description: string | null;
-    employeeCategory: StaffCategoryType;
-    active: boolean;
-  }>>;
-  createPolicy(data: Prisma.LeavePolicyUncheckedCreateInput): Promise<LeavePolicyRecord>;
-  updatePolicy(id: string, data: Prisma.LeavePolicyUncheckedUpdateInput): Promise<LeavePolicyRecord>;
+  findPolicyGroups(category?: StaffCategoryType): Promise<
+    Array<{
+      id: string;
+      name: string;
+      description: string | null;
+      employeeCategory: StaffCategoryType;
+      active: boolean;
+    }>
+  >;
+  createPolicy(
+    data: Prisma.LeavePolicyUncheckedCreateInput,
+  ): Promise<LeavePolicyRecord>;
+  updatePolicy(
+    id: string,
+    data: Prisma.LeavePolicyUncheckedUpdateInput,
+  ): Promise<LeavePolicyRecord>;
   deletePolicy(id: string): Promise<LeavePolicyRecord>;
   findEmployee(id: string): Promise<EmployeeWithCategoryRecord | null>;
-  findActiveEmployees(departmentId?: number): Promise<EmployeeWithCategoryRecord[]>;
-  createAdjustment(data: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput): Promise<LeaveBalanceAdjustmentRecord>;
+  findActiveEmployees(
+    departmentId?: number,
+  ): Promise<EmployeeWithCategoryRecord[]>;
+  createAdjustment(
+    data: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput,
+  ): Promise<LeaveBalanceAdjustmentRecord>;
   executeRolloverAdjustments?(
     fromYear: number,
     toYear: number,
     entries: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput[],
   ): Promise<LeaveBalanceAdjustmentRecord[]>;
-  findAdjustments(where: Prisma.LeaveBalanceAdjustmentWhereInput): Promise<LeaveBalanceAdjustmentRecord[]>;
+  findAdjustments(
+    where: Prisma.LeaveBalanceAdjustmentWhereInput,
+  ): Promise<LeaveBalanceAdjustmentRecord[]>;
   findDutyMappings(): Promise<OnDutyDutyMappingRecord[]>;
-  findDutyMappingByCategory(dutyCategory: string): Promise<OnDutyDutyMappingRecord | null>;
+  findDutyMappingByCategory(
+    dutyCategory: string,
+  ): Promise<OnDutyDutyMappingRecord | null>;
   upsertDutyMapping(data: {
     dutyCategory: string;
     targetLeaveCode: string;
@@ -171,7 +195,11 @@ export interface LeavePolicyRepository {
 
 type LeavePolicyWrites = Pick<
   LeavePolicyRepository,
-  'findPolicies' | 'findPolicyById' | 'createPolicy' | 'updatePolicy' | 'deletePolicy'
+  | 'findPolicies'
+  | 'findPolicyById'
+  | 'createPolicy'
+  | 'updatePolicy'
+  | 'deletePolicy'
 >;
 
 const policyInclude = {
@@ -180,7 +208,9 @@ const policyInclude = {
   policyGroup: { select: { id: true, name: true } },
 } as const;
 
-function policyWrites(prisma: Pick<Prisma.TransactionClient, 'leavePolicy'>): LeavePolicyWrites {
+function policyWrites(
+  prisma: Pick<Prisma.TransactionClient, 'leavePolicy'>,
+): LeavePolicyWrites {
   return {
     async findPolicies(where: Prisma.LeavePolicyWhereInput) {
       return (await prisma.leavePolicy.findMany({
@@ -204,7 +234,10 @@ function policyWrites(prisma: Pick<Prisma.TransactionClient, 'leavePolicy'>): Le
       })) as unknown as LeavePolicyRecord;
     },
 
-    async updatePolicy(id: string, data: Prisma.LeavePolicyUncheckedUpdateInput) {
+    async updatePolicy(
+      id: string,
+      data: Prisma.LeavePolicyUncheckedUpdateInput,
+    ) {
       return (await prisma.leavePolicy.update({
         where: { id },
         data,
@@ -221,15 +254,16 @@ function policyWrites(prisma: Pick<Prisma.TransactionClient, 'leavePolicy'>): Le
   };
 }
 
-export function createLeavePolicyRepository(prisma: PrismaClient): LeavePolicyRepository {
+export function createLeavePolicyRepository(
+  prisma: PrismaClient,
+): LeavePolicyRepository {
   return {
     ...policyWrites(prisma),
     async writePolicy(write) {
       try {
-        return await prisma.$transaction(
-          (tx) => write(policyWrites(tx)),
-          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-        );
+        return await prisma.$transaction((tx) => write(policyWrites(tx)), {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        });
       } catch (error) {
         const prismaConflict =
           error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -265,7 +299,10 @@ export function createLeavePolicyRepository(prisma: PrismaClient): LeavePolicyRe
       const dateFilter: Prisma.LeavePolicyWhereInput = referenceDate
         ? {
             effectiveFrom: { lte: referenceDate },
-            OR: [{ effectiveTo: null }, { effectiveTo: { gte: referenceDate } }],
+            OR: [
+              { effectiveTo: null },
+              { effectiveTo: { gte: referenceDate } },
+            ],
           }
         : {};
 
@@ -285,7 +322,8 @@ export function createLeavePolicyRepository(prisma: PrismaClient): LeavePolicyRe
             include: policyInclude,
             orderBy: { version: 'desc' },
           });
-          if (groupDeptPolicy) return groupDeptPolicy as unknown as LeavePolicyRecord;
+          if (groupDeptPolicy)
+            return groupDeptPolicy as unknown as LeavePolicyRecord;
         }
 
         const groupPolicy = await prisma.leavePolicy.findFirst({
@@ -391,11 +429,20 @@ export function createLeavePolicyRepository(prisma: PrismaClient): LeavePolicyRe
       });
     },
 
-    async createAdjustment(data: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput) {
+    async createAdjustment(
+      data: Prisma.LeaveBalanceAdjustmentUncheckedCreateInput,
+    ) {
       return (await prisma.leaveBalanceAdjustment.create({
         data,
         include: {
-          employee: { select: { id: true, employeeCode: true, firstName: true, lastName: true } },
+          employee: {
+            select: {
+              id: true,
+              employeeCode: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
           actorUser: { select: { id: true, email: true } },
         },
       })) as unknown as LeaveBalanceAdjustmentRecord;
@@ -414,7 +461,10 @@ export function createLeavePolicyRepository(prisma: PrismaClient): LeavePolicyRe
               where: {
                 OR: [
                   { policyYear: String(toYear), rolloverFromYear: fromYear },
-                  { policyYear: String(toYear), reason: { startsWith: rolloverTag } },
+                  {
+                    policyYear: String(toYear),
+                    reason: { startsWith: rolloverTag },
+                  },
                 ],
               },
             });
@@ -430,7 +480,14 @@ export function createLeavePolicyRepository(prisma: PrismaClient): LeavePolicyRe
               const row = await tx.leaveBalanceAdjustment.create({
                 data: entry,
                 include: {
-                  employee: { select: { id: true, employeeCode: true, firstName: true, lastName: true } },
+                  employee: {
+                    select: {
+                      id: true,
+                      employeeCode: true,
+                      firstName: true,
+                      lastName: true,
+                    },
+                  },
                   actorUser: { select: { id: true, email: true } },
                 },
               });
@@ -458,7 +515,14 @@ export function createLeavePolicyRepository(prisma: PrismaClient): LeavePolicyRe
       return (await prisma.leaveBalanceAdjustment.findMany({
         where,
         include: {
-          employee: { select: { id: true, employeeCode: true, firstName: true, lastName: true } },
+          employee: {
+            select: {
+              id: true,
+              employeeCode: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
           actorUser: { select: { id: true, email: true } },
         },
         orderBy: { createdAt: 'desc' },

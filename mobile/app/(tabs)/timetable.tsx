@@ -119,9 +119,7 @@ export default function TimetableScreen() {
     queryKey: ['academic-calendar', 'overview', user?.id],
     queryFn: getCalendarOverview,
     enabled:
-      timetableAllowed &&
-      live &&
-      canReadHome(user, 'academic_calendar.read'),
+      timetableAllowed && live && canReadHome(user, 'academic_calendar.read'),
     retry: false,
     staleTime: 60_000,
   });
@@ -619,7 +617,8 @@ export default function TimetableScreen() {
                           month: 'short',
                           year: 'numeric',
                         })}{' '}
-                        · {item.isWorkingDay ? 'Working day' : 'Non-working day'}
+                        ·{' '}
+                        {item.isWorkingDay ? 'Working day' : 'Non-working day'}
                       </Text>
                     </View>
                     <View style={styles.calendarBadge}>

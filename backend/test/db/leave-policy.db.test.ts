@@ -62,10 +62,17 @@ test('concurrent institution-wide policy creation permits one overlapping save',
   });
   assert.equal(adjacent.version, 2);
   const rows = await prisma.leavePolicy.findMany({
-    where: { code: input.code.toUpperCase(), departmentId: null, policyGroupId: null },
+    where: {
+      code: input.code.toUpperCase(),
+      departmentId: null,
+      policyGroupId: null,
+    },
     orderBy: { version: 'asc' },
   });
-  assert.deepEqual(rows.map(({ version }) => version), [1, 2]);
+  assert.deepEqual(
+    rows.map(({ version }) => version),
+    [1, 2],
+  );
 });
 
 test('policy updates keep version identity unique even when scope fields are null', async () => {
@@ -77,7 +84,9 @@ test('policy updates keep version identity unique even when scope fields are nul
     effectiveTo: '2034-08-31',
   });
 
-  const edited = await first.updatePolicy(access, original.id, { name: 'Updated policy' });
+  const edited = await first.updatePolicy(access, original.id, {
+    name: 'Updated policy',
+  });
   assert.equal(edited.version, adjacent.version + 1);
 });
 
@@ -90,13 +99,18 @@ test('two otherwise valid edits cannot extend active ranges into each other', as
     effectiveTo: '2034-12-31',
   });
 
-  assertOneWrite(await Promise.allSettled([
-    first.updatePolicy(access, early.id, { effectiveTo: '2034-06-30' }),
-    second.updatePolicy(access, late.id, { effectiveFrom: '2034-06-01' }),
-  ]));
+  assertOneWrite(
+    await Promise.allSettled([
+      first.updatePolicy(access, early.id, { effectiveTo: '2034-06-30' }),
+      second.updatePolicy(access, late.id, { effectiveFrom: '2034-06-01' }),
+    ]),
+  );
   const [updatedEarly, updatedLate] = await Promise.all([
     prisma.leavePolicy.findUniqueOrThrow({ where: { id: early.id } }),
     prisma.leavePolicy.findUniqueOrThrow({ where: { id: late.id } }),
   ]);
-  assert.ok(updatedEarly.effectiveTo && updatedEarly.effectiveTo < updatedLate.effectiveFrom);
+  assert.ok(
+    updatedEarly.effectiveTo &&
+      updatedEarly.effectiveTo < updatedLate.effectiveFrom,
+  );
 });

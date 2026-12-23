@@ -42,7 +42,12 @@ export function createAuditLogsRouter(auth: AuthService, prisma: PrismaClient) {
       ...(query.search
         ? {
             OR: [
-              { action: { contains: query.search, mode: 'insensitive' as const } },
+              {
+                action: {
+                  contains: query.search,
+                  mode: 'insensitive' as const,
+                },
+              },
               {
                 resource: {
                   contains: query.search,

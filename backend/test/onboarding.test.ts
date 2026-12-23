@@ -23,11 +23,17 @@ function createMemoryOnboardingRepository(): {
   notifier: Notifier;
 } {
   const candidates: OnboardingCandidateRecord[] = [];
-  const employees: Array<{ id: string; employeeCode: string; email: string }> = [
-    { id: randomUUID(), employeeCode: 'JCET-CSE-001', email: 'existing@jcet.ac.in' },
-  ];
+  const employees: Array<{ id: string; employeeCode: string; email: string }> =
+    [
+      {
+        id: randomUUID(),
+        employeeCode: 'JCET-CSE-001',
+        email: 'existing@jcet.ac.in',
+      },
+    ];
   const users: Array<{ id: string; email: string; roleId: number }> = [];
-  const notifications: Array<{ employeeId: string; note: NewNotification }> = [];
+  const notifications: Array<{ employeeId: string; note: NewNotification }> =
+    [];
 
   const departments = [
     { id: 1, code: 'CSE', name: 'Computer Science and Engineering' },
@@ -54,11 +60,17 @@ function createMemoryOnboardingRepository(): {
   const repo: OnboardingRepository = {
     async list(where: Prisma.OnboardingCandidateWhereInput, { skip, take }) {
       let filtered = [...candidates];
-      const deptId = typeof where.departmentId === 'number' ? where.departmentId : (where.AND as Array<{ departmentId?: number }> | undefined)?.[0]?.departmentId;
+      const deptId =
+        typeof where.departmentId === 'number'
+          ? where.departmentId
+          : (where.AND as Array<{ departmentId?: number }> | undefined)?.[0]
+              ?.departmentId;
       if (deptId) {
         filtered = filtered.filter((c) => c.departmentId === deptId);
       }
-      const status = (where.status as string) ?? (where.AND as Array<{ status?: string }> | undefined)?.[1]?.status;
+      const status =
+        (where.status as string) ??
+        (where.AND as Array<{ status?: string }> | undefined)?.[1]?.status;
       if (status) {
         filtered = filtered.filter((c) => c.status === status);
       }
@@ -73,20 +85,26 @@ function createMemoryOnboardingRepository(): {
     },
 
     async findByEmail(email) {
-      return candidates.find((c) => c.email.toLowerCase() === email.toLowerCase()) ?? null;
+      return (
+        candidates.find((c) => c.email.toLowerCase() === email.toLowerCase()) ??
+        null
+      );
     },
 
     async getMetrics(where) {
       let filtered = [...candidates];
       if (where.departmentId) {
-        filtered = filtered.filter((c) => c.departmentId === where.departmentId);
+        filtered = filtered.filter(
+          (c) => c.departmentId === where.departmentId,
+        );
       }
       return {
         total: filtered.length,
         pending: filtered.filter((c) => c.status === 'OFFER_PENDING').length,
         issued: filtered.filter((c) => c.status === 'OFFER_ISSUED').length,
         accepted: filtered.filter(
-          (c) => c.status === 'OFFER_ACCEPTED' || c.status === 'DOCUMENTS_SUBMITTED',
+          (c) =>
+            c.status === 'OFFER_ACCEPTED' || c.status === 'DOCUMENTS_SUBMITTED',
         ).length,
         onboarded: filtered.filter((c) => c.status === 'ONBOARDED').length,
       };
@@ -94,14 +112,18 @@ function createMemoryOnboardingRepository(): {
 
     async nextRefNo(year) {
       const prefix = `JCET/APPT/${year}/`;
-      const matches = candidates.filter((c) => c.appointmentRefNo.startsWith(prefix));
+      const matches = candidates.filter((c) =>
+        c.appointmentRefNo.startsWith(prefix),
+      );
       const nextNum = matches.length + 1;
       return `${prefix}${String(nextNum).padStart(3, '0')}`;
     },
 
     async create(data: Prisma.OnboardingCandidateCreateInput) {
-      const deptId = (data.department as { connect: { id: number } }).connect.id;
-      const desigId = (data.designation as { connect: { id: number } }).connect.id;
+      const deptId = (data.department as { connect: { id: number } }).connect
+        .id;
+      const desigId = (data.designation as { connect: { id: number } }).connect
+        .id;
       const dept = departments.find((d) => d.id === deptId)!;
       const desig = designations.find((d) => d.id === desigId)!;
       const record: OnboardingCandidateRecord = {
@@ -115,7 +137,8 @@ function createMemoryOnboardingRepository(): {
         department: dept,
         designationId: desig.id,
         designation: desig,
-        employmentType: data.employmentType as OnboardingCandidateRecord['employmentType'],
+        employmentType:
+          data.employmentType as OnboardingCandidateRecord['employmentType'],
         qualification: data.qualification,
         specialization: data.specialization ?? null,
         experienceYears: data.experienceYears ?? 0,
@@ -123,7 +146,8 @@ function createMemoryOnboardingRepository(): {
         status: data.status as OnboardingCandidateRecord['status'],
         probationMonths: data.probationMonths ?? 12,
         noticePeriodMonths: data.noticePeriodMonths ?? 3,
-        documentsChecklist: (data.documentsChecklist as Record<string, unknown>) ?? null,
+        documentsChecklist:
+          (data.documentsChecklist as Record<string, unknown>) ?? null,
         employeeId: null,
         issuedById: null,
         issuedAt: null,
@@ -146,9 +170,15 @@ function createMemoryOnboardingRepository(): {
         lastName: (data.lastName as string) ?? current.lastName,
         email: (data.email as string) ?? current.email,
         phone: (data.phone as string) ?? current.phone,
-        status: (data.status as OnboardingCandidateRecord['status']) ?? current.status,
-        documentsChecklist: (data.documentsChecklist as Record<string, unknown>) ?? current.documentsChecklist,
-        issuedById: (data.issuedBy as { connect?: { id?: string } } | undefined)?.connect?.id ?? current.issuedById,
+        status:
+          (data.status as OnboardingCandidateRecord['status']) ??
+          current.status,
+        documentsChecklist:
+          (data.documentsChecklist as Record<string, unknown>) ??
+          current.documentsChecklist,
+        issuedById:
+          (data.issuedBy as { connect?: { id?: string } } | undefined)?.connect
+            ?.id ?? current.issuedById,
         issuedAt: data.issuedAt ? (data.issuedAt as Date) : current.issuedAt,
         notes: (data.notes as string) ?? current.notes,
         updatedAt: new Date(),
@@ -170,7 +200,9 @@ function createMemoryOnboardingRepository(): {
     },
 
     async findEmployeeByEmail(email) {
-      const emp = employees.find((e) => e.email.toLowerCase() === email.toLowerCase());
+      const emp = employees.find(
+        (e) => e.email.toLowerCase() === email.toLowerCase(),
+      );
       return emp ? { id: emp.id } : null;
     },
 
@@ -196,7 +228,8 @@ function createMemoryOnboardingRepository(): {
         users.push({
           id: randomUUID(),
           email: userInput.email,
-          roleId: (userInput as { role: { connect: { id: number } } }).role.connect.id,
+          roleId: (userInput as { role: { connect: { id: number } } }).role
+            .connect.id,
         });
       }
 
@@ -226,7 +259,11 @@ test('formatAppointmentLetter generates non-financial terms without salary detai
     email: 'ananya.bhat@gmail.com',
     phone: '9876543210',
     departmentId: 1,
-    department: { id: 1, code: 'CSE', name: 'Computer Science and Engineering' },
+    department: {
+      id: 1,
+      code: 'CSE',
+      name: 'Computer Science and Engineering',
+    },
     designationId: 1,
     designation: { id: 1, name: 'Assistant Professor', category: 'TEACHING' },
     employmentType: 'PERMANENT',

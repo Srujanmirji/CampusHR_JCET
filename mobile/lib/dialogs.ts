@@ -37,8 +37,16 @@ export function confirmAction(
       title,
       message,
       [
-        { text: 'Keep request', style: 'cancel', onPress: () => resolve(false) },
-        { text: confirmLabel, style: 'destructive', onPress: () => resolve(true) },
+        {
+          text: 'Keep request',
+          style: 'cancel',
+          onPress: () => resolve(false),
+        },
+        {
+          text: confirmLabel,
+          style: 'destructive',
+          onPress: () => resolve(true),
+        },
       ],
       { cancelable: true, onDismiss: () => resolve(false) },
     );

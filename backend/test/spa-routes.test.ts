@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import {
-  isRegisteredSpaRoute,
-  REGISTERED_SPA_ROUTES,
-} from '../src/app.js';
+import { isRegisteredSpaRoute, REGISTERED_SPA_ROUTES } from '../src/app.js';
 
 const VERCEL_JSON_PATH = new URL('../../vercel.json', import.meta.url);
 
